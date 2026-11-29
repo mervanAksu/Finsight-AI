@@ -65,7 +65,7 @@ RATIOS = [
     ("roa", "Aktif kârlılığı (ROA)", "Net kâr / Ortalama toplam varlıklar", "percent", True),
     ("roe", "Özkaynak kârlılığı (ROE)", "Net kâr / Ortalama özkaynak", "percent", True),
     ("current_ratio", "Cari oran", "Dönen varlıklar / Kısa vadeli yükümlülükler", "times", True),
-    ("debt_to_equity", "Borç / özkaynak", "Toplam yükümlülükler / Özkaynak", "times", False),
+    ("debt_to_equity", "Yükümlülük / özkaynak", "Toplam yükümlülükler / Özkaynak", "times", False),
     ("liabilities_to_assets", "Yükümlülük / varlık", "Toplam yükümlülükler / Toplam varlıklar",
      "percent", False),
     ("ocf_to_net_income", "Nakit akışı kalitesi", "İşletme nakit akışı / Net kâr", "times", True),
@@ -898,10 +898,10 @@ def build(tk: str, spec: dict) -> dict:
              "; ".join(f"{i['label']} {i['display']} → {tr_num(i['points'])} puan" for i in inds)
              + ". Eşikler: net marj %0–%20, faaliyet marjı %0–%25, ROA %0–%15, ROE %0–%25.")
         de, la = L["debt_to_equity"], L["liabilities_to_assets"]
-        inds = [indicator("debt_to_equity", "Borç / özkaynak", de, tr_num(de, 2), lin(de, 3.0, 0.5)),
+        inds = [indicator("debt_to_equity", "Yükümlülük / özkaynak", de, tr_num(de, 2), lin(de, 3.0, 0.5)),
                 indicator("liabilities_to_assets", "Yükümlülük / varlık", la, tr_pct(la), lin(la, 0.9, 0.3))]
         comp("leverage", "Kaldıraç ve borç", 20, inds,
-             f"Borç/özkaynak {tr_num(de, 2)} (eşik 3,0–0,5, ters → {tr_num(inds[0]['points'])} puan); "
+             f"Yükümlülük/özkaynak {tr_num(de, 2)} (eşik 3,0–0,5, ters → {tr_num(inds[0]['points'])} puan); "
              f"yükümlülük/varlık {tr_pct(la)} (eşik %90–%30, ters → {tr_num(inds[1]['points'])} puan).")
         cr = L["current_ratio"]
         inds = [indicator("current_ratio", "Cari oran", cr, tr_num(cr, 2), lin(cr, 0.5, 2.0))]

@@ -269,3 +269,12 @@ def test_roe_uses_period_end_when_prior_equity_negative():
     assert roe["note"] == NOTE_PRIOR_EQUITY
     facts["stockholders_equity"][-1] = fact("stockholders_equity", PREV, 0)
     assert value_at(compute_ratios(facts), "roe", END)["note"] == NOTE_PRIOR_EQUITY
+
+
+def test_debt_to_equity_label_says_total_liabilities():
+    """B1 (FR-06, NFR-06): oran faizli borcu değil toplam yükümlülüğü böler; etiket ve formül
+    bunu açıkça söylemeli ("Borç" yanıltıcıdır). Anahtar API uyumluluğu için değişmez."""
+    d = next(r for r in RATIO_DEFS if r["key"] == "debt_to_equity")
+    assert d["label"] == "Yükümlülük / özkaynak"
+    assert d["formula"] == "Toplam yükümlülükler / Özkaynak"
+    assert "borç" not in d["label"].lower()

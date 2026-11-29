@@ -2443,7 +2443,7 @@
    },
    {
     "key": "debt_to_equity",
-    "label": "Borç / özkaynak",
+    "label": "Yükümlülük / özkaynak",
     "formula": "Toplam yükümlülükler / Özkaynak",
     "unit": "times",
     "higher_is_better": false,
@@ -2886,7 +2886,7 @@
     "indicators": [
      {
       "key": "debt_to_equity",
-      "label": "Borç / özkaynak",
+      "label": "Yükümlülük / özkaynak",
       "value": 0.806,
       "display": "0,81",
       "points": 87.8
@@ -2899,7 +2899,7 @@
       "points": 75.5
      }
     ],
-    "explanation": "Borç/özkaynak 0,81 (eşik 3,0–0,5, ters → 87,8 puan); yükümlülük/varlık %44,7 (eşik %90–%30, ters → 75,5 puan)."
+    "explanation": "Yükümlülük/özkaynak 0,81 (eşik 3,0–0,5, ters → 87,8 puan); yükümlülük/varlık %44,7 (eşik %90–%30, ters → 75,5 puan)."
    },
    {
     "key": "liquidity",
@@ -3067,7 +3067,7 @@
     "indicators": [
      {
       "key": "debt_to_equity",
-      "label": "Borç / özkaynak",
+      "label": "Yükümlülük / özkaynak",
       "value": 0.806,
       "display": "0,81",
       "points": 87.8
@@ -3080,7 +3080,7 @@
       "points": 75.5
      }
     ],
-    "explanation": "Borç/özkaynak 0,81 (eşik 3,0–0,5, ters → 87,8 puan); yükümlülük/varlık %44,7 (eşik %90–%30, ters → 75,5 puan)."
+    "explanation": "Yükümlülük/özkaynak 0,81 (eşik 3,0–0,5, ters → 87,8 puan); yükümlülük/varlık %44,7 (eşik %90–%30, ters → 75,5 puan)."
    },
    {
     "key": "liquidity",
