@@ -78,7 +78,8 @@ testi (SUS).
   Gemini veya Groq.
 - Kalan güvenlik maddeleri bilinçli olarak açık:
   - SEC-01/A03: Origin başlığı olmayan gövdesiz POST, curl ile aynı isteğe denk.
-  - SEC-15: frontend kilit dosyası yok; npm erişimi gerektiriyor.
+  - SEC-15 30 Kasım 2026'da kapandı (`frontend/package-lock.json` + Dockerfile `npm ci`).
+    Bağımlılık eklerken/güncellerken kilit dosyası da commit edilir.
 
 ## Açık işler (öncelik sırası)
 

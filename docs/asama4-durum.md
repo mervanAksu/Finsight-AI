@@ -19,6 +19,8 @@ kullanıcı bilgisayarında doğrulanması gerekenler ayrı tutulmuştur; ikinci
 
 `878 passed, 13 skipped, 1 xfailed`; `ruff` temiz. Atlanan dosyalar FastAPI/SQLAlchemy gerektiriyor
 (bulutta kurulamıyor). Kalan xfail: frontend `package-lock.json` yok (SEC-15, kısmen açık).
+Güncelleme (30 Kasım 2026, kullanıcı bilgisayarı): kilit dosyası eklendi, Dockerfile `npm ci`
+kullanıyor; SEC-15 kapandı. Windows'ta tam test: 1024 geçti, 1 xfail (SEC-01/A03, bilinçli).
 
 Bulutta yapılan performans ölçümleri sentetik belgeler ve yedek modellerle yapılmıştır
 (metin hattı 3,7–4,3x); gerçek MSFT süresi kullanıcı bilgisayarında ölçülecek.
@@ -27,8 +29,8 @@ Bulutta yapılan performans ölçümleri sentetik belgeler ve yedek modellerle y
 
 - Denetim: 0 kritik, 0 yüksek, 7 orta, 9 düşük, 3 bilgi (+ RT-01, RT-02).
 - Kapatılan: SEC-11 ve CSV-DID dahil tümü; istisnalar: SEC-01/A03 (Origin başlığı olmayan gövdesiz
-  POST curl ile aynıdır, bilinçli olarak açık) ve SEC-15 (frontend kilit dosyası; npm erişimi
-  gerekiyor).
+  POST curl ile aynıdır, bilinçli olarak açık). SEC-15 (frontend kilit dosyası) 30 Kasım 2026'da
+  kapatıldı.
 - HTTP katmanı testleri (CSRF, Host, eşzamanlı ingest, 503) kod okumasına göre işaretlendi;
   kullanıcı bilgisayarında koşacak.
 

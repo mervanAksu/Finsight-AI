@@ -16,8 +16,6 @@ import pytest
 from finsight import config
 from finsight.config import ConfigError
 
-from .attack_support import xfail_until
-
 REPO = pathlib.Path(__file__).resolve().parents[3]
 
 # --------------------------------------------------------------------------- SEC-17 CORS
@@ -233,7 +231,6 @@ def test_sec15_requirements_pin_patched_starlette():
     assert tuple(int(x) for x in m.group(1).split(".")[:3]) >= (0, 49, 1), m.group(0)
 
 
-@xfail_until("SEC-15", "package-lock.json yok / npm ci kullanılmıyor")
 def test_sec15_frontend_lockfile_and_npm_ci():
     """SEC-15 (A08:2021) — Kilit dosyası olmadan her derleme farklı (ele geçirilmiş olabilecek)
     paket sürümleri çeker. Beklenen savunma: ``frontend/package-lock.json`` var ve Dockerfile
