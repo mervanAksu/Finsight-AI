@@ -34,6 +34,8 @@ STALE_JOB_ERROR = "İş yarıda kaldı (sunucu yeniden başlatılmış olabilir)
 # (FINSIGHT_MAX_QUEUED_JOBS) beklerken hata sayılıp aynı şirkete ikinci iş açılmasın. Yalnızca
 # sunucu yeniden başlatılınca sahipsiz kalan kuyruk işi için çok daha uzun bir süre uygulanır.
 STALE_QUEUED_AFTER = timedelta(hours=6)
+# B3: sunucu kapanırken JobRunner kuyruğundan iptal edilen iş (başlamadan).
+SHUTDOWN_JOB_ERROR = "Sunucu kapatıldığı için iş başlamadan iptal edildi; tekrar başlatın."
 
 
 def dumps(obj) -> str:
@@ -792,6 +794,34 @@ def update_job(session: Session, job_id: int, **fields) -> dict | None:
         _release_job_lock(session, row.id)
     session.commit()
     return job_dict(row)
+
+
+def abandon_queued_jobs(session: Session, job_ids: Iterable[int],
+                        error: str = SHUTDOWN_JOB_ERROR) -> list[int]:
+    """B3: hâlâ kuyruktaki (queued) işleri hata olarak kapatır ve şirket kilitlerini siler;
+    kapatılan iş kimliklerini döndürür.
+
+    Sunucu kapanırken iptal edilen kuyruk işi veritabanında "queued" kalırsa, aynı şirket için
+    yeni iş STALE_QUEUED_AFTER (6 sa) boyunca açılamaz ve arayüz ölü işi izler. Yalnızca
+    status='queued' satırlar değişir: bu arada başka süreçte başlamış (running) veya bitmiş iş
+    etkilenmez.
+    """
+    ids = sorted({int(i) for i in job_ids})
+    if not ids:
+        return []
+    now = utcnow()
+    rows = session.scalars(select(IngestionJob).where(IngestionJob.id.in_(ids),
+                                                      IngestionJob.status == "queued")).all()
+    closed = []
+    for row in rows:
+        row.status = "error"
+        row.error = error
+        row.finished_at = now
+        row.updated_at = now
+        _release_job_lock(session, row.id)
+        closed.append(row.id)
+    session.commit()
+    return closed
 
 
 def add_job_warning(session: Session, job_id: int, message: str) -> None:
