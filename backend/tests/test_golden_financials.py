@@ -1,0 +1,191 @@
+"""Altın değer testleri: gerçek SEC verisi ↔ 10-K / 10-Q tabloları (B4; FR-05, FR-06, NFR-06).
+
+Girdi: ``fixtures/real/*_companyfacts.json`` — SEC companyfacts API yanıtının küçültülmüş hali
+(yalnızca xbrl.METRICS etiketleri, USD, 10-K/10-Q, 2022-06 sonrası; kayıtlar değiştirilmedi).
+Ağa çıkılmaz.
+
+Beklenen değerler companyfacts'ten DEĞİL, başvurunun kendisinden alınmıştır: 10-K / 10-Q
+belgesindeki finansal tablolar (gelir tablosu, bilanço, nakit akış tablosu) satır satır
+okunmuş, milyon USD olarak buraya yazılmıştır:
+
+- MSFT 10-K, mali yıl sonu 2026-06-30, accession 0001193125-26-323660 (msft-20260630.htm)
+- MSFT 10-Q, çeyrek sonu 2026-09-30, accession 0001193125-26-436133 (msft-20260930.htm)
+- AAPL 10-K, mali yıl sonu 2026-09-26, accession 0000320193-26-000026 (aapl-20260926.htm)
+
+Böylece test, etiket seçimi, dönem eşleştirme, yeniden düzenleme (restatement) seçimi ve TTM
+formülünün gerçek veride tabloyla aynı sonucu verdiğini kanıtlar. Oranların beklenen değerleri
+de koddan değil, tablo değerlerinden elle (formülle) hesaplanır.
+"""
+
+from datetime import date
+
+import pytest
+from conftest import load
+
+from finsight.ratios import compute_ratios
+from finsight.xbrl import dynamic_from_companyfacts, extract_all
+
+M = 1_000_000  # tablolar milyon USD
+
+# ---- MSFT 10-K (FY2026, FY2025, FY2024 sütunları) ----
+MSFT_FY = {date(2026, 6, 30): "FY2026", date(2025, 6, 30): "FY2025", date(2024, 6, 30): "FY2024"}
+MSFT_10K_ACC = "0001193125-26-323660"
+MSFT_TABLE = {
+    "revenue": {"FY2026": 331_839, "FY2025": 281_724, "FY2024": 245_122},
+    "cost_of_revenue": {"FY2026": 106_374, "FY2025": 87_831, "FY2024": 74_114},
+    "gross_profit": {"FY2026": 225_465, "FY2025": 193_893, "FY2024": 171_008},
+    "operating_income": {"FY2026": 155_237, "FY2025": 128_528, "FY2024": 109_433},
+    "net_income": {"FY2026": 133_749, "FY2025": 101_832, "FY2024": 88_136},
+    "operating_cash_flow": {"FY2026": 182_935, "FY2025": 136_162, "FY2024": 118_548},
+    "capex": {"FY2026": 115_948, "FY2025": 64_551, "FY2024": 44_477},
+    "total_assets": {"FY2026": 758_376, "FY2025": 619_003},
+    "current_assets": {"FY2026": 207_710, "FY2025": 191_131},
+    "current_liabilities": {"FY2026": 168_825, "FY2025": 141_218},
+    "total_liabilities": {"FY2026": 315_989, "FY2025": 275_524},
+    "stockholders_equity": {"FY2026": 442_387, "FY2025": 343_479, "FY2024": 268_477},
+}
+
+# ---- MSFT 10-Q (Q1 FY2027: 2026-07-01..2026-09-30 ve önceki yılın aynı çeyreği) ----
+MSFT_10Q_ACC = "0001193125-26-436133"
+MSFT_Q = {
+    "revenue": (92_279, 77_673),
+    "net_income": (36_629, 27_747),
+    "operating_income": (45_915, 37_961),
+    "operating_cash_flow": (58_000, 45_057),
+}
+MSFT_Q_BALANCE = {"total_assets": 779_403, "total_liabilities": 308_894,
+                  "stockholders_equity": 470_509}
+
+# ---- AAPL 10-K (FY2026, FY2025, FY2024 sütunları) ----
+AAPL_FY = {date(2026, 9, 26): "FY2026", date(2025, 9, 27): "FY2025", date(2024, 9, 28): "FY2024"}
+AAPL_10K_ACC = "0000320193-26-000026"
+AAPL_TABLE = {
+    "revenue": {"FY2026": 478_834, "FY2025": 416_161, "FY2024": 391_035},
+    "cost_of_revenue": {"FY2026": 245_232, "FY2025": 220_960, "FY2024": 210_352},
+    "gross_profit": {"FY2026": 233_602, "FY2025": 195_201, "FY2024": 180_683},
+    "operating_income": {"FY2026": 158_063, "FY2025": 133_050, "FY2024": 123_216},
+    "net_income": {"FY2026": 132_175, "FY2025": 112_010, "FY2024": 93_736},
+    "operating_cash_flow": {"FY2026": 145_097, "FY2025": 111_482, "FY2024": 118_254},
+    "capex": {"FY2026": 9_041, "FY2025": 12_715, "FY2024": 9_447},
+    "total_assets": {"FY2026": 404_548, "FY2025": 359_241},
+    "current_assets": {"FY2026": 173_857, "FY2025": 147_957},
+    "current_liabilities": {"FY2026": 169_915, "FY2025": 165_631},
+    "total_liabilities": {"FY2026": 292_455, "FY2025": 285_508},
+    "stockholders_equity": {"FY2026": 112_093, "FY2025": 73_733, "FY2024": 56_950},
+}
+
+CASES = {
+    "MSFT": ("real/msft_companyfacts.json", MSFT_FY, MSFT_TABLE, MSFT_10K_ACC),
+    "AAPL": ("real/aapl_companyfacts.json", AAPL_FY, AAPL_TABLE, AAPL_10K_ACC),
+}
+
+
+def _facts(fixture: str) -> dict:
+    return extract_all(load(fixture), years=4)
+
+
+def _by_end(series: list[dict]) -> dict[date, dict]:
+    return {i["period_end"]: i for i in series}
+
+
+@pytest.mark.parametrize("ticker", sorted(CASES))
+def test_annual_items_match_10k_tables(ticker):
+    """Her kalem, her dönem: companyfacts'ten çıkarılan değer = 10-K tablosundaki değer."""
+    fixture, fy, table, _ = CASES[ticker]
+    facts = _facts(fixture)
+    mismatches = []
+    for metric, cols in table.items():
+        got = _by_end(facts[metric])
+        for end, label in fy.items():
+            if label not in cols:
+                continue
+            item = got.get(end)
+            value = item["value"] if item else None
+            if value != cols[label] * M:
+                mismatches.append(f"{metric} {label}: beklenen {cols[label] * M}, bulunan {value}")
+    assert not mismatches, "\n".join(mismatches)
+
+
+@pytest.mark.parametrize("ticker", sorted(CASES))
+def test_latest_annual_items_cite_the_10k(ticker):
+    """NFR-06: son mali yıl değerleri o yılın 10-K'sına (accession) izlenebilir olmalı."""
+    fixture, fy, table, acc = CASES[ticker]
+    facts = _facts(fixture)
+    latest_end = max(fy)
+    for metric in table:
+        item = _by_end(facts[metric])[latest_end]
+        assert item["accession_no"] == acc, metric
+        assert item["form"] == "10-K", metric
+        assert item["tag"], metric
+
+
+def _ratio(res: dict, key: str, end: date) -> dict:
+    r = next(r for r in res["ratios"] if r["key"] == key)
+    return next(v for v in r["values"] if v["period_end"] == end)
+
+
+@pytest.mark.parametrize("ticker", sorted(CASES))
+def test_latest_annual_ratios_match_hand_calculation(ticker):
+    """FR-06: 10 oran, tablo değerlerinden elle hesaplanan değere eşit (ROA/ROE ortalama payda)."""
+    fixture, fy, t, _ = CASES[ticker]
+    res = compute_ratios(_facts(fixture), periods=3)
+    end = max(fy)
+    cur, prev = "FY2026", "FY2025"
+    expected = {
+        "gross_margin": t["gross_profit"][cur] / t["revenue"][cur],
+        "operating_margin": t["operating_income"][cur] / t["revenue"][cur],
+        "net_margin": t["net_income"][cur] / t["revenue"][cur],
+        "roa": t["net_income"][cur] / ((t["total_assets"][cur] + t["total_assets"][prev]) / 2),
+        "roe": t["net_income"][cur] / ((t["stockholders_equity"][cur]
+                                        + t["stockholders_equity"][prev]) / 2),
+        "current_ratio": t["current_assets"][cur] / t["current_liabilities"][cur],
+        "debt_to_equity": t["total_liabilities"][cur] / t["stockholders_equity"][cur],
+        "liabilities_to_assets": t["total_liabilities"][cur] / t["total_assets"][cur],
+        "ocf_to_net_income": t["operating_cash_flow"][cur] / t["net_income"][cur],
+        "fcf_margin": (t["operating_cash_flow"][cur] - t["capex"][cur]) / t["revenue"][cur],
+    }
+    for key, value in expected.items():
+        entry = _ratio(res, key, end)
+        assert entry["status"] == "ok", (key, entry["reason"])
+        assert entry["value"] == pytest.approx(value, rel=1e-9), key
+        assert entry["note"] is None, (key, entry["note"])  # ortalama için önceki yıl bulundu
+
+
+def test_msft_ttm_matches_10k_plus_10q_tables():
+    """Aşama 4 TTM: TTM = 10-K yıllık + 10-Q bu yıl çeyrek − 10-Q geçen yıl aynı çeyrek
+    (MSFT'de Q1 = YTD). Bilanço kalemleri doğrudan 10-Q bilançosu. Dayanak 10-Q'ya izlenebilir."""
+    cf = load("real/msft_companyfacts.json")
+    dyn = dynamic_from_companyfacts(cf, extract_all(cf, years=0))
+    assert dyn["basis"] == "ttm"
+    assert dyn["as_of_period"] == date(2026, 9, 30)
+    assert dyn["annual_period"] == date(2026, 6, 30)
+    assert dyn["as_of_filing"]["accession_no"] == MSFT_10Q_ACC
+    latest = dyn["latest"]
+    for metric, (q_cur, q_prior) in MSFT_Q.items():
+        expected = (MSFT_TABLE[metric]["FY2026"] + q_cur - q_prior) * M
+        assert latest[metric]["basis"] == "ttm", metric
+        assert latest[metric]["value"] == expected, metric
+        roles = {p["role"]: p for p in latest[metric]["derived_from"]}
+        assert roles["annual"]["accession_no"] == MSFT_10K_ACC, metric
+        assert roles["ytd_current"]["accession_no"] == MSFT_10Q_ACC, metric
+    for metric, value in MSFT_Q_BALANCE.items():
+        assert latest[metric]["value"] == value * M, metric
+        assert latest[metric]["accession_no"] == MSFT_10Q_ACC, metric
+
+
+def test_msft_ttm_ratio_column_uses_ttm_values():
+    """TTM sütunundaki net kâr marjı ve cari olmayan oranlar TTM / 10-Q tablolarından elle
+    hesaplananla aynı."""
+    cf = load("real/msft_companyfacts.json")
+    facts = extract_all(cf, years=4)
+    dyn = dynamic_from_companyfacts(cf, extract_all(cf, years=0))
+    res = compute_ratios(facts, periods=3, dynamic=dyn)
+    e_q = date(2026, 9, 30)
+    assert res["periods"][-1] == e_q
+    rev = (331_839 + 92_279 - 77_673) * M
+    ni = (133_749 + 36_629 - 27_747) * M
+    assert _ratio(res, "net_margin", e_q)["value"] == pytest.approx(ni / rev, rel=1e-9)
+    assert _ratio(res, "debt_to_equity", e_q)["value"] == pytest.approx(308_894 / 470_509,
+                                                                        rel=1e-9)
+    assert _ratio(res, "liabilities_to_assets", e_q)["value"] == pytest.approx(
+        308_894 / 779_403, rel=1e-9)

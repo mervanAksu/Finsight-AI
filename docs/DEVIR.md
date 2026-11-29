@@ -59,8 +59,9 @@ testi (SUS).
 - GPU: kart MX130 ya da MX330 olabilir, doğrulanmadı (`nvidia-smi` ile kontrol edilmeli). torch 2.15
   bu kartlar için CUDA paketi yayımlamıyor; ekran kartını kullanmak için torch 2.14 + cu126
   gerekir. fp16 bu kartlarda hız kazandırmaz. Bu adım isteğe bağlı.
-- Kullanıcının Windows'ta tam `pytest` çıktısı: son 6 hata düzeltildi (commit 1223ffc), ancak
-  kullanıcı testleri yeniden çalıştırmadı. Bu yüzden düzeltmeler orada doğrulanmadı.
+- Windows'ta tam `pytest` (30 Kasım 2026, dc47560): 1011 geçti, 2 xfail, atlanan yok; commit
+  1223ffc düzeltmeleri doğrulandı. `fix/p0-dogruluk` dalında: 1023 geçti, 2 xfail.
+- `ruff` kullanıcı Python'unda kurulu değil (`pip install ruff` gerekir).
 
 ## Verilmiş kararlar (tekrar tartışma)
 
@@ -81,12 +82,24 @@ testi (SUS).
 
 ## Açık işler (öncelik sırası)
 
-1. Kullanıcıya yeniden çalıştırma: `python -m pytest -q -rf` (Windows doğrulaması).
-2. 4. rapor ölçümleri (`docs/asama4-durum.md` → "Ölçümler").
+1. ~~Windows `pytest` doğrulaması~~ (yapıldı, yukarıda).
+2. 4. rapor ölçümleri (`docs/asama4-durum.md` → "Ölçümler"): `pytest --cov`, `bench_api`,
+   `bench_pipeline`, `attack_sim`.
 3. FR-05 çeyrekten çeyreğe (QoQ) değişim ve FR-16 PDF dışa aktarma.
 4. Manuel doğrulamalar:
-   - XBRL değerlerinin 10-K tablolarıyla elle karşılaştırılması.
+   - XBRL ↔ 10-K tabloları: MSFT (FY2026 10-K + Q1 FY2027 10-Q) ve AAPL (FY2026 10-K) için
+     yapıldı → `tests/test_golden_financials.py` (12 kalem × 3 yıl, 10 oran, TTM). Diğer
+     şirketler (NVDA, AMD, NFLX…) aynı yöntemle eklenebilir.
    - FR-07: bölüm ayıklamanın 10 şirkette doğrulanması.
+
+P0 inceleme bulguları (30 Kasım, ChatGPT ↔ Claude karşılaştırması; dal `fix/p0-dogruluk`):
+- B1 yapıldı: `debt_to_equity` etiketi "Yükümlülük / özkaynak" (pay toplam yükümlülük; anahtar
+  API uyumluluğu için aynı).
+- B3 yapıldı: kapanışta kuyruktan iptal edilen iş veritabanında hata olarak kapanır, şirket
+  kilidi silinir (`JobRunner.shutdown(session_factory=…)`, `repo.abandon_queued_jobs`).
+- B4 yapıldı: altın değer testleri (yukarıda).
+- Sırada (P1): skora `coverage` alanı, finans sektörü (SIC 6000–6799) uyarısı, skor duyarlılık
+  analizi (`bench_score`); risk değişimi göstergesinin paragraf sayısına oranlanması kararı.
 5. Kullanıcı testi (5–8 kişi, SUS).
 6. 4. raporun yazımı (Claude Docs). Rapor 3'teki yer tutucular da doldurulmalı.
 7. LLM entegrasyonu: en son.
