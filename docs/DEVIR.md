@@ -1,0 +1,105 @@
+# Oturum devri (30 Kasım 2026)
+
+Yeni oturum önce `CLAUDE.md`'yi, sonra bu dosyayı okur. Ayrıntı gerektiğinde yalnızca ilgili
+belgeyi açar; tüm `docs/` klasörünü baştan okumaz.
+
+## Proje nerede
+
+- Rapor durumu (bölüm şablonu: `docs/kaynak/Tasarim_ara_raporlar_sablonu.docx`):
+  - 1. ara rapor teslim edildi (`docs/raporlar/01-…`).
+  - 2. rapor kaçırıldı (kullanıcı: "önemli değil").
+  - 3. rapor ("Uygulama ve Geliştirme") Claude Docs'ta yazıldı:
+    https://claude.ai/artifact/GXNy1hXWu2KPNMAuhM7tF5. Yer tutucular: ad, danışman, tarih,
+    gerçek MSFT ekran görüntüleri.
+  - 4. rapor ("Sonuçlandırma ve Değerlendirme") henüz yazılmadı. Şablon şunları istiyor:
+    kapsamlı testler (fonksiyonel, kullanıcı, performans ve yük), sonuçların yorumu, hedeflerin
+    gerçekleşme oranı, nihai mimari.
+- Aşama 4 geliştirmesi bitti ve GitHub'da (`mervanAksu/Finsight-AI`, main). Özet ve kullanıcı
+  komutları: `docs/asama4-durum.md`.
+  - **Güncel veri (TTM):** sözleşme `docs/asama4-sozlesme.md`.
+  - **Tazelik:** `/freshness`, `python -m finsight.refresh`.
+  - **Performans:** `docs/performans-asama4.md`.
+  - **Güvenlik:** `docs/guvenlik/` (denetim, saldırı simülasyonu, düzeltmeler; iki inceleme turu).
+  - **Arayüz:** "Dipnotlu tablo" tasarım dili (`.claude/skills/ui-design-system/SKILL.md`).
+  - **Test planı:** `docs/test-plani-asama4.md`; yük testi aracı `finsight.bench_api`.
+
+## Gerçek ölçümler (kullanıcı bilgisayarı, 25 Kasım 2026)
+
+Ortam: ASUS X515JF, CPU. MSFT analizinde kullanılan modeller FinBERT ve çok dilli MiniLM; ikisi de
+tam model.
+
+| Ölçüm | Değer |
+| --- | --- |
+| Skor | 82,7 Güçlü; TTM, dönem sonu 2026-09-30, dayanak 10-Q 0001193125-26-436133 |
+| Önceki skor (19 Kasım, yıllık veri) | 83,9; dönem sonu 2026-06-30 |
+| Risk farkı | 25 eklenen, 8 çıkarılan, 25 değişen, 52 aynı paragraf |
+| Cümle sayıları | 685 / 751 / 719 |
+| Toplam analiz | 126,2 sn |
+| Duygu analizi | 79,7 sn, model hızı 14,8 cümle/sn |
+| Gömme | 14,8 sn |
+| Model yükleme | 28,2 sn |
+
+Önceki ölçüm olan 193,7 sn, cümle önbelleği kapalıyken alınmıştı; bu değerle doğrudan
+karşılaştırılmaz.
+
+Bu ölçümler henüz alınmadı: yük testi, `bench_pipeline`, `attack_sim`, `pytest --cov`, kullanıcı
+testi (SUS).
+
+## Kullanıcı ortamı (Windows)
+
+- Python 3.12, sanal ortam yok; paketler ortak Python'a kurulu.
+- Sürümler: numpy 2.5, scipy 1.18, scikit-learn 1.9, pandas 3.1, torch 2.15+cpu.
+  - Streamlit, 3'ten eski bir pandas istiyor; bu uyarı FinSight'ı etkilemez.
+- `.env` depo kökünde; `SEC_USER_AGENT` tanımlı. LLM anahtarı yok, kullanıcı en sona bıraktı.
+- Veritabanı: `backend/finsight.db` (SQLite, 13 tablo). Önbellek: `backend/.sec_cache`.
+- Çalıştırma:
+  1. `frontend` klasöründe `npm run build`.
+  2. `backend` klasöründe `uvicorn finsight.api:app`.
+  3. Tarayıcıda http://127.0.0.1:8000 açılır. `0.0.0.0` adresi Host denetimi tarafından reddedilir.
+- GPU: kart MX130 ya da MX330 olabilir, doğrulanmadı (`nvidia-smi` ile kontrol edilmeli). torch 2.15
+  bu kartlar için CUDA paketi yayımlamıyor; ekran kartını kullanmak için torch 2.14 + cu126
+  gerekir. fp16 bu kartlarda hız kazandırmaz. Bu adım isteğe bağlı.
+- Kullanıcının Windows'ta tam `pytest` çıktısı: son 6 hata düzeltildi (commit 1223ffc), ancak
+  kullanıcı testleri yeniden çalıştırmadı. Bu yüzden düzeltmeler orada doğrulanmadı.
+
+## Verilmiş kararlar (tekrar tartışma)
+
+- **TTM kuralları:**
+  - Yalnızca yıllık serinin birincil XBRL etiketi kullanılır; başka etikete geçilmez.
+  - Yeniden düzenlenmiş karşılaştırma değerinde en son başvuru esas alınır ve `restated` olarak
+    işaretlenir.
+  - `basis` alanı yalnızca gelir veya net kâr gerçekten TTM ise `"ttm"` olur.
+- int8 kuantizasyon reddedildi: olumsuz cümlelerin %74'ü nötr çıktı.
+- COT verisinin skora eklenmesi önerilmedi; tavsiye niteliği taşıyor ve kapsam dışı.
+- `financial_ratio` tablosu kaldırıldı; oranlar her istekte hesaplanıyor. Raporlarda doğru sayı
+  "13 tablo"dur.
+- LLM ileride bağlanacak. Seçenekler: Anthropic (claude-haiku) ya da `OPENAI_BASE_URL` üzerinden
+  Gemini veya Groq.
+- Kalan güvenlik maddeleri bilinçli olarak açık:
+  - SEC-01/A03: Origin başlığı olmayan gövdesiz POST, curl ile aynı isteğe denk.
+  - SEC-15: frontend kilit dosyası yok; npm erişimi gerektiriyor.
+
+## Açık işler (öncelik sırası)
+
+1. Kullanıcıya yeniden çalıştırma: `python -m pytest -q -rf` (Windows doğrulaması).
+2. 4. rapor ölçümleri (`docs/asama4-durum.md` → "Ölçümler").
+3. FR-05 çeyrekten çeyreğe (QoQ) değişim ve FR-16 PDF dışa aktarma.
+4. Manuel doğrulamalar:
+   - XBRL değerlerinin 10-K tablolarıyla elle karşılaştırılması.
+   - FR-07: bölüm ayıklamanın 10 şirkette doğrulanması.
+5. Kullanıcı testi (5–8 kişi, SUS).
+6. 4. raporun yazımı (Claude Docs). Rapor 3'teki yer tutucular da doldurulmalı.
+7. LLM entegrasyonu: en son.
+
+## Çalışma tuzakları
+
+- Bulut oturumunda PyPI, npm ve SEC'e erişim yok; FastAPI ve SQLAlchemy kurulamıyor.
+  - Paketleri GitHub'dan klonlayıp kurma girişimi daha önce engellendi; tekrar deneme.
+  - API ve veritabanı testleri yalnızca kullanıcı bilgisayarında koşar. Bu kod yollarında
+    "zihinsel çalıştırma" incelemesi yap.
+- Kullanıcının pytest sürümü (9.2) bulut sürümünden yeni.
+  - Test içinde `builtins` fonksiyonlarını kalıcı yamalama; yamayı yalnızca ilgili çağrı süresince
+    uygula.
+  - lxml Windows'ta farklı davranıyor; ayrıştırma hatasında bs4 yoluna düşülüyor.
+- Kullanıcı Türkçe yazar, sonuçları ekran görüntüsüyle gönderir. Raporlar "insan eliyle
+  hazırlanmış" akademik Türkçe olmalı.

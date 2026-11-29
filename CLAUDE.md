@@ -10,6 +10,7 @@ Tasarımın tamamı: `docs/raporlar/00-Asama1-Analiz-ve-Tasarim-Planlama.md`
 (FR-01…FR-16, NFR-01…NFR-12, tablolar, oranlar, skor ağırlıkları).
 API sözleşmesi (backend ile frontend arasındaki tek doğruluk kaynağı): `docs/api-contract.md`.
 Aşama 4 (güncel/TTM veri, tazelik, önbellek politikası): `docs/asama4-sozlesme.md`.
+**Yeni oturum:** önce `docs/DEVIR.md` (güncel durum, kararlar, açık işler) okunur.
 
 ## Çalışma modeli: orkestra şefi + alt ajanlar
 
