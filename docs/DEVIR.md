@@ -106,8 +106,10 @@ Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
      MD&A tonu son 10-K'dan); arayüzde "Güncelle" ile yeniden analiz edilince v2'ye geçer
      (`/compare` artık bunu "farklı yöntem sürümü" notuyla gösteriyor). 4. rapor ekran
      görüntülerinden önce yapılmalı.
-   - Sırada: FR-05 QoQ (P2).
-3. FR-05 çeyrekten çeyreğe (QoQ) değişim ve FR-16 PDF dışa aktarma.
+   - FR-05 QoQ yapıldı (aşağıda 3. madde).
+3. ~~FR-05 QoQ~~ (dal `feat/fr05-ceyreklik`; sözleşme v1.7, `xbrl.extract_quarterly`,
+   `company.quarterly` JSON sütunu — tablo sayısı 13 kaldı). Mevcut şirketlerde veri
+   "Güncelle" ile çekilince görünür. Sırada: FR-16 PDF dışa aktarma.
 4. Manuel doğrulamalar:
    - XBRL ↔ 10-K tabloları: MSFT (FY2026 10-K + Q1 FY2027 10-Q) ve AAPL (FY2026 10-K) için
      yapıldı → `tests/test_golden_financials.py` (12 kalem × 3 yıl, 10 oran, TTM). Diğer
