@@ -88,6 +88,9 @@ def _ticker_lock(ticker: str) -> threading.Lock:
 
 class IngestRequest(BaseModel):
     analyze: bool = True
+    # v1.8 (FR-15): true → seçilen başvurular aynı modellerle analiz edilmiş olsa bile yeniden
+    # analiz edilir, skor yeniden hesaplanır. analyze=false iken yok sayılır.
+    force: bool = False
 
 
 class AskRequest(BaseModel):
@@ -267,6 +270,8 @@ def ingest(ticker: str, request: Request, background_tasks: BackgroundTasks,
     # Kayıtsız şirkette de CIK tabanlı iş kilidi (GOOG/GOOGL aynı anda iki iş açmasın).
     sec_cik = ((ticker_map or {}).get(t) or {}).get("cik")
     analyze = True if body is None else body.analyze
+    # v1.8: force yalnızca analizle anlamlıdır; çalışan iş varsa yok sayılır (onun kimliği döner).
+    force = analyze and body is not None and body.force
     runner: jobs.JobRunner = request.app.state.job_runner
     if request.app.state.check_sec_config:
         try:
@@ -314,7 +319,7 @@ def ingest(ticker: str, request: Request, background_tasks: BackgroundTasks,
         future = runner.submit(jobs.run_ingest_job, job["id"], t, analyze,
                                session_factory=request.app.state.session_factory,
                                client_factory=request.app.state.client_factory, fresh=True,
-                               track_job_id=job["id"])
+                               force=force, track_job_id=job["id"])
         # Yanıt gönderildikten sonra iş bitene kadar (iş parçacığı TUTMADAN) beklenir; TestClient
         # yanıtı işin sonunda döndürür (önceki BackgroundTasks davranışıyla aynı).
         background_tasks.add_task(_await_job, future)

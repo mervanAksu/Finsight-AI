@@ -445,6 +445,16 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                 warning(f"{label}: {entry['error']}")
                 log.debug("Başvuru analizi hatası", exc_info=True)
 
+        if force:
+            # v1.8: seçim dışında kalan eski analizler (ör. eski ayıklayıcıyla üretilmiş önceki
+            # 10-Q) temizlenir; ton sekmesi ve Soru-Cevap yalnızca yenilenen sonuçlara dayanır.
+            selected_ids = {f["id"] for f in selected}
+            for old_filing in all_filings:
+                if old_filing.get("analyzed") and old_filing["id"] not in selected_ids:
+                    repo.clear_filing_analysis(session, old_filing["id"])
+                    summary["notes"].append(
+                        f"{_filing_label(old_filing)}: eski analiz kaldırıldı (seçim dışında).")
+
         if not any(f["status"] in ("analyzed", "skipped") for f in summary["filings"]):
             # K2: analiz edilen başvuru yoksa eski/eksik verilerle skor yazılmaz.
             warning("Hiçbir başvuru analiz edilemedi; risk karşılaştırması ve skor güncellenmedi.")
@@ -458,6 +468,9 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                 comparison = compare_risk(repo.load_section_text(session, old["id"], "1A"),
                                           repo.load_section_text(session, new["id"], "1A"))
                 if comparison is None:
+                    if force:
+                        # v1.8: artık var olmayan bölümlere dayanan bayat fark gösterilmesin.
+                        repo.delete_risk_comparisons(session, company_id)
                     warning("Risk karşılaştırması yapılamadı: iki 10-K'nın birinde Item 1A yok.")
                 else:
                     repo.save_risk_comparison(session, company_id, old["id"], new["id"], comparison)
@@ -505,13 +518,18 @@ def run_ingest_job(job_id: int, ticker: str, analyze: bool = True, *,
                    session_factory: sessionmaker[Session] | None = None,
                    client_factory: Callable[[], SecClient] | None = None,
                    today: date | None = None, documents_dir: str | None = None,
-                   fresh: bool = False) -> None:
+                   fresh: bool = False, force: bool = False) -> None:
     """POST /ingest arka plan işi. Kendi oturumunu açar; FastAPI senkron görevi iş
     parçacığı havuzunda çalıştırır. Hata yükseltmez, sonucu işe yazar.
 
     fresh=True: submissions / companyfacts önbellek okunmadan SEC'ten alınır (yenileme ve
     "Güncelle" akışı; yeni 10-Q önbellekteki eski JSON yüzünden kaçmasın). Artımlıdır: önceden
-    aynı modellerle analiz edilmiş başvurular yeniden analiz edilmez."""
+    aynı modellerle analiz edilmiş başvurular yeniden analiz edilmez (force=False).
+
+    force=True (sözleşme v1.8, FR-15): seçilen başvurular aynı modellerle analiz edilmiş olsa
+    bile yeniden indirilip analiz edilir; eski bölüm / duygu / gömme kayıtları
+    ``save_analysis_document`` içinde silinip yeniden yazılır, aynı 10-K çiftinin risk
+    karşılaştırması değiştirilir ve skor yeniden hesaplanır. analyze=False iken yok sayılır."""
     factory = session_factory or default_session_factory()
     with factory() as session:
         client: SecClient | None = None
@@ -549,7 +567,7 @@ def run_ingest_job(job_id: int, ticker: str, analyze: bool = True, *,
                     repo.add_job_warning(session, job_id, message)
 
                 run_analysis_for_company(session, client, company_id, progress=progress,
-                                         warn=warn, documents_dir=documents_dir)
+                                         warn=warn, documents_dir=documents_dir, force=force)
             elif repo.is_company_analyzed(session, company_id):
                 # Analiz yoksa skor üretilmez (sözleşme: skor analiz yoksa null); önceden
                 # analiz edilmiş şirkette yeni finansal verilerle skor güncellenir.

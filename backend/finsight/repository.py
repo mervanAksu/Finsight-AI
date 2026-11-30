@@ -520,6 +520,33 @@ def save_analysis_document(session: Session, filing_id: int, analysis: dict,
     return {"sections": codes, "sentences": n_sentences, "chunks": n_chunks}
 
 
+def clear_filing_analysis(session: Session, filing_id: int) -> None:
+    """Başvurunun analiz kayıtlarını siler ve "analiz edilmedi" olarak işaretler (v1.8).
+
+    Zorla yeniden analizde seçim dışında kalan eski analizler (eski ayıklayıcıyla üretilmiş
+    olabilir) ton ve Soru-Cevap kaynaklarında görünmesin diye kullanılır.
+    """
+    filing = session.get(Filing, filing_id)
+    if filing is None:
+        return
+    delete_filing_analysis(session, filing_id)
+    filing.analyzed = False
+    filing.analyzed_at = utcnow()  # view_cache damgası değişsin
+    session.commit()
+
+
+def delete_risk_comparisons(session: Session, company_id: int) -> None:
+    """Şirketin tüm risk karşılaştırmalarını siler (v1.8: yeniden analizde 1A yoksa bayat fark
+    gösterilmesin)."""
+    opts = {"synchronize_session": "fetch"}
+    ids = select(RiskComparison.id).where(RiskComparison.company_id == company_id)
+    session.execute(delete(RiskChange).where(RiskChange.comparison_id.in_(ids)),
+                    execution_options=opts)
+    session.execute(delete(RiskComparison).where(RiskComparison.company_id == company_id),
+                    execution_options=opts)
+    session.commit()
+
+
 def load_section_text(session: Session, filing_id: int, item_code: str) -> str | None:
     return session.scalar(select(FilingSection.text).where(
         FilingSection.filing_id == filing_id, FilingSection.item_code == item_code))

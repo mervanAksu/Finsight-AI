@@ -5,6 +5,7 @@ FR-15 (arka plan işi), NFR-02 (paylaşılan hız sınırı), NFR-10 (gizli bilg
 """
 
 import pytest
+from datetime import date
 from pathlib import Path
 
 pytest.importorskip("sqlalchemy")
@@ -660,3 +661,180 @@ def test_shutdown_without_session_factory_keeps_old_behaviour():
     """Geriye uyumluluk: session_factory verilmezse yalnızca kuyruk iptal edilir."""
     runner = jobs.JobRunner(max_running=1, max_queued=1)
     assert runner.shutdown() == []
+
+
+# --------------------------------------------------------------------------- v1.8 force (FR-15)
+
+
+def run_forced(factory, sec, analyze=True, force=True) -> dict:
+    with factory() as s:
+        job = repo.create_job(s, TICKER, analyze)
+    jobs.run_ingest_job(job["id"], TICKER, analyze, session_factory=factory,
+                        client_factory=sec, fresh=True, force=force)
+    with factory() as s:
+        return repo.get_job(s, job["id"])
+
+
+ANALYSIS_MODELS = (FilingSection, SentimentResult, TextChunk, ChunkEmbedding, RiskComparison)
+
+
+def _analysis_snapshot(s) -> dict:
+    return {
+        "counts": {m: count(s, m) for m in ANALYSIS_MODELS},
+        "section_ids": set(s.scalars(select(FilingSection.id))),
+        "risk_created": set(s.scalars(select(RiskComparison.created_at))),
+        "texts": {(f.accession_no, sec_.item_code): sec_.text for sec_, f in s.execute(
+            select(FilingSection, Filing).join(Filing))},
+    }
+
+
+def test_force_false_job_is_incremental(factory):
+    """v1.8: force=False (varsayılan) → aynı modellerle analiz edilmiş başvurular atlanır."""
+    sec = FakeSec()
+    run(factory, sec)
+    n_docs = len(sec.document_calls())
+    job = run_forced(factory, sec, force=False)
+    assert job["status"] == "done"
+    assert len(sec.document_calls()) == n_docs
+
+
+def test_force_true_reanalyzes_and_replaces_rows_without_duplicates(factory):
+    """v1.8: force=True → seçilen 3 başvuru yeniden indirilip analiz edilir; eski bölüm /
+    duygu / parça / gömme / risk satırları silinip yenileri yazılır (yineleme yok), skor
+    yeniden hesaplanır, view_cache damgası (sentiment_version) değişir."""
+    sec = FakeSec()
+    run(factory, sec)
+    with factory() as s:
+        before = _analysis_snapshot(s)
+        company_id = repo.load_company(s, TICKER)["id"]
+        version_before = repo.sentiment_version(s, company_id)
+        analyzed_at_before = repo.load_company(s, TICKER)["analysis_updated_at"]
+    n_docs = len(sec.document_calls())
+
+    job = run_forced(factory, sec, force=True)
+    assert job["status"] == "done" and job["warnings"] == []
+    assert sorted(sec.document_calls()[n_docs:]) == sorted(
+        [doc_url(ACC_K_NEW), doc_url(ACC_K_OLD), doc_url(ACC_Q)])
+    with factory() as s:
+        after = _analysis_snapshot(s)
+        assert after["counts"] == before["counts"]  # yineleme yok
+        assert after["counts"][RiskComparison] == 1
+        # SQLite silinen en büyük kimliği yeniden kullanabilir; kimlik yerine zaman damgası ve
+        # yetim kayıt denetimi (bayat metin senaryosu ayrıca aşağıdaki testte).
+        assert after["risk_created"].isdisjoint(before["risk_created"])  # kayıt değiştirildi
+        assert after["texts"] == before["texts"]
+        assert count(s, CompanyScore) == 2  # skor yeniden hesaplandı (geçmiş tutulur)
+        assert repo.sentiment_version(s, company_id) != version_before
+        assert repo.load_company(s, TICKER)["analysis_updated_at"] >= analyzed_at_before
+        # Yetim kayıt yok: her duygu / parça satırı var olan bir bölüme, her gömme bir parçaya ait
+        section_ids = set(s.scalars(select(FilingSection.id)))
+        assert set(s.scalars(select(SentimentResult.section_id))) <= section_ids
+        assert set(s.scalars(select(TextChunk.section_id))) <= section_ids
+        assert set(s.scalars(select(ChunkEmbedding.chunk_id))) == set(
+            s.scalars(select(TextChunk.id)))
+
+
+def test_force_true_replaces_stale_extraction(factory):
+    """Bölüm ayıklayıcı düzeltildikten sonraki senaryo: eski (bozuk) bölüm metni, duygu ve
+    risk farkı force=True ile belgeden yeniden üretilir."""
+    sec = FakeSec()
+    run(factory, sec)
+    with factory() as s:
+        good = _analysis_snapshot(s)
+        company_id = repo.load_company(s, TICKER)["id"]
+        good_risk = repo.load_risk(s, company_id)["counts"]
+        # Eski ayıklayıcının çıktısını taklit et: metin ve cümleler bozuk, risk farkı yanlış.
+        for section in s.scalars(select(FilingSection)):
+            section.text = "STALE " + section.text[:20]
+        for r in s.scalars(select(SentimentResult)):
+            r.sentence = "stale sentence"
+        risk_row = s.scalar(select(RiskComparison))
+        risk_row.added = 999
+        s.commit()
+
+    # force=False bozuk veriyi düzeltmez (artımlı: atlanır)
+    run_forced(factory, sec, force=False)
+    with factory() as s:
+        assert repo.load_section_text(s, s.scalar(select(Filing.id).where(
+            Filing.accession_no == ACC_K_NEW)), "1A").startswith("STALE ")
+
+    assert run_forced(factory, sec, force=True)["status"] == "done"
+    with factory() as s:
+        fixed = _analysis_snapshot(s)
+        assert fixed["texts"] == good["texts"]
+        assert fixed["counts"] == good["counts"]
+        assert "stale sentence" not in set(s.scalars(select(SentimentResult.sentence)))
+        assert repo.load_risk(s, company_id)["counts"] == good_risk
+
+
+def test_analyze_false_ignores_force(factory):
+    """v1.8: analyze=False iken force yok sayılır; yalnızca veri çekilir, belge inmez."""
+    sec = FakeSec()
+    job = run_forced(factory, sec, analyze=False, force=True)
+    assert job["status"] == "done"
+    assert sec.document_calls() == []
+    with factory() as s:
+        assert count(s, FilingSection) == 0 and count(s, CompanyScore) == 0
+        assert count(s, FinancialFact) > 0
+
+
+def test_analyze_false_force_on_analyzed_company_keeps_analysis(factory):
+    """Analiz edilmiş şirkette analyze=False + force=True: belge inmez, analiz satırları
+    değişmez; skor yeni finansal verilerle güncellenir (mevcut analyze=False davranışı)."""
+    sec = FakeSec()
+    run(factory, sec)
+    with factory() as s:
+        before = _analysis_snapshot(s)
+    n_docs = len(sec.document_calls())
+    assert run_forced(factory, sec, analyze=False, force=True)["status"] == "done"
+    assert len(sec.document_calls()) == n_docs
+    with factory() as s:
+        after = _analysis_snapshot(s)
+        assert after["section_ids"] == before["section_ids"]
+        assert after["counts"] == before["counts"]
+        assert count(s, CompanyScore) == 2
+
+
+def test_force_clears_stale_analysis_outside_selection(factory):
+    """v1.8 (inceleme bulgusu): force=True iken seçim dışında kalan eski analizler (ör. eski
+    ayıklayıcıyla analiz edilmiş önceki 10-Q) silinir ve "analiz edilmedi" olarak işaretlenir;
+    ton sekmesi ve Soru-Cevap bayat bölümlere dayanmaz."""
+    sec = FakeSec()
+    run(factory, sec)
+    with factory() as s:
+        company_id = repo.load_company(s, TICKER)["id"]
+        stale = Filing(company_id=company_id, accession_no="0000000000-20-000001", form="10-Q",
+                       filing_date=date(2020, 5, 1), report_date=date(2020, 3, 31),
+                       primary_document="old.htm", analyzed=True)
+        s.add(stale)
+        s.flush()
+        s.add(FilingSection(filing_id=stale.id, item_code="2", title="MD&A",
+                            text="Pages 18-29", word_count=2))
+        s.commit()
+        stale_id = stale.id
+
+    job = run_forced(factory, sec, force=True)
+    assert job["status"] == "done"
+    with factory() as s:
+        assert s.get(Filing, stale_id).analyzed is False
+        assert s.scalar(select(func.count()).select_from(FilingSection)
+                        .where(FilingSection.filing_id == stale_id)) == 0
+        # Seçilen başvurular analizli kalır
+        assert s.scalar(select(func.count()).select_from(Filing)
+                        .where(Filing.analyzed.is_(True))) == 3
+
+
+def test_force_removes_stale_risk_comparison_when_1a_missing(factory, monkeypatch):
+    """v1.8 (inceleme bulgusu): yeniden analizde risk karşılaştırması yapılamazsa (Item 1A yok)
+    eski karşılaştırma silinir; artık var olmayan bölümlere dayanan fark gösterilmez."""
+    sec = FakeSec()
+    run(factory, sec)
+    with factory() as s:
+        company_id = repo.load_company(s, TICKER)["id"]
+        assert repo.load_risk(s, company_id) is not None
+    monkeypatch.setattr(jobs, "compare_risk", lambda old, new: None)
+    job = run_forced(factory, sec, force=True)
+    assert job["status"] == "done"
+    assert any("Item 1A yok" in w for w in job["warnings"])
+    with factory() as s:
+        assert repo.load_risk(s, company_id) is None

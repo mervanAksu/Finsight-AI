@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.7)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.8)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -378,6 +378,30 @@ farkı 45 günden fazla (farklı çeyrek sonları; 52–53 haftalık mali yıl k
 aylık mali yıl sonu farkı da not almaz, ör. Ocak sonu ↔ Aralık sonu),
 `method_version` farklı, bir şirketin `applicability` değeri `"limited"` (bu not skoru olan
 tek şirket olsa da verilir). Skoru olmayan şirket nota girmez.
+
+## v1.8 — Zorla yeniden analiz (yalnızca ekleme)
+
+`POST /api/companies/{ticker}/ingest` gövdesine isteğe bağlı `force` alanı eklenir:
+
+```json
+{"analyze": true, "force": true}
+```
+
+- `force` varsayılan `false`: mevcut artımlı davranış (aynı modellerle analiz edilmiş başvuru
+  atlanır). `true`: analize seçilen başvurular (son iki 10-K + son 10-K'dan sonraki en son
+  10-Q) aynı modellerle analiz edilmiş olsa bile belgeden (disk önbelleğinden; SEC'e yeniden
+  gidilmez) **yeniden** ayıklanır; duygu, gömme ve risk karşılaştırması yeniden yazılır (duygu
+  sonuçları aynı cümle için cümle önbelleğinden yeniden kullanılabilir); skor yeniden
+  hesaplanır. Seçim dışında kalan eski analizler silinir ve `analyzed: false` olur; risk
+  karşılaştırması yapılamazsa (Item 1A yok) şirketin eski karşılaştırmaları silinir. Kullanım: bölüm
+  ayıklayıcı düzeltildikten sonra eski sonuçları yenilemek, eski yöntemle (v1) hesaplanmış
+  skoru güncellemek.
+- `analyze: false` ile `force: true` birlikte gelirse `force` yok sayılır (yalnızca veri çekilir).
+- Çalışan iş, 429 / 409 / 503 kuralları ve yanıt şekli (`{"job_id", "status"}`) değişmez.
+  Aynı şirket için çalışan iş varsa onun kimliği döner; `force` o işi değiştirmez.
+- Arayüz: şirket sayfası başlığında, yeni rapor olsun olmasın her zaman görünen
+  "Yeniden analiz et" düğmesi (onay metniyle: birkaç dakika sürebilir). Tazelik bandındaki
+  "Güncelle" (artımlı, `force: false`) aynen kalır.
 
 ## v1.7 — Çeyreklik seri ve çeyrekten çeyreğe değişim (FR-05, yalnızca ekleme)
 
