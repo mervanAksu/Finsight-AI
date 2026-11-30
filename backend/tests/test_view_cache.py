@@ -81,7 +81,9 @@ def test_cache_returns_same_data_and_loads_once(analyzed, loads):
         first = cache.get(s, cid)
         second = cache.get(s, cid)
     assert first == expected
-    assert second is first
+    assert second == first
+    # Bölüm verisi paylaşılır (yeniden yüklenmez); dış liste ve bölüm sözlükleri her istekte yeni.
+    assert second is not first and second[0]["sentences"] is first[0]["sentences"]
     assert loads == [cid]
     assert (cache.hits, cache.misses) == (1, 1)
     # Görünüm önbellekli veriyle önbelleksiz veriyle aynı sonucu üretir.
@@ -200,3 +202,124 @@ def test_api_overview_and_sentiment_use_cache_and_see_changes(own_db):
         changed = c.get(f"/api/companies/{TICKER}/sentiment").json()
         assert changed != first
         assert changed == views.json_safe(expected)
+
+
+# --------------------------------------------------------------------------- inceleme bulguları
+
+
+def test_filing_metadata_change_is_fresh_without_reload(own_db, loads):
+    """İnceleme bulgusu 1 (NFR-06): save_collected analiz edilmiş başvurunun meta verisini
+    (url, report_date, form) yeniden yazabilir. Önbellekli yanıt bu değişikliği hemen gösterir
+    (bölüm verisi yeniden yüklenmeden)."""
+    from datetime import date
+
+    from finsight.models import Filing
+
+    factory, cid = own_db
+    cache = SentimentSectionsCache(clock=Clock())
+    with factory() as s:
+        cache.get(s, cid)
+        row = s.scalars(select(Filing).where(Filing.company_id == cid,
+                                             Filing.analyzed.is_(True))).first()
+        row.url = "https://www.sec.gov/Archives/edgar/data/1/duzeltilmis.htm"
+        row.report_date = date(2001, 2, 3)
+        s.commit()
+        after = cache.get(s, cid)
+        assert loads == [cid]  # bölüm verisi yeniden yüklenmedi
+        assert after == repo.load_sentiment_sections(s, cid)
+    changed = [x["filing"] for x in after if x["filing"]["id"] == row.id]
+    assert changed and all(f["url"].endswith("duzeltilmis.htm") for f in changed)
+    assert all(f["report_date"] == date(2001, 2, 3) for f in changed)
+
+
+def _rewrite_with_flipped_labels(s, filing_id: int) -> None:
+    """Başvurunun analizini aynı bölüm ve cümle sayısıyla, ters etiketlerle yeniden yazar
+    (save_analysis_document; SQLite silinen kimlikleri yeniden verir)."""
+    sections = s.scalars(select(FilingSection).where(FilingSection.filing_id == filing_id)
+                         .order_by(FilingSection.id)).all()
+    flip = {"positive": "negative", "negative": "positive", "neutral": "positive"}
+    analysis = {"sentiment_model": "yeniden-analiz-modeli", "embedding_model": "hashing",
+                "embedding_dim": 4, "sections": []}
+    for sec in sections:
+        results = s.scalars(select(SentimentResult).where(SentimentResult.section_id == sec.id)
+                            .order_by(SentimentResult.sentence_index)).all()
+        analysis["sections"].append({
+            "item_code": sec.item_code, "title": sec.title, "text": sec.text,
+            "char_start": sec.char_start, "char_end": sec.char_end, "word_count": sec.word_count,
+            "sentences": [{"index": r.sentence_index, "sentence": r.sentence,
+                           "label": flip[r.label], "score": r.score} for r in results],
+            "chunks": []})
+    repo.save_analysis_document(s, filing_id, analysis)
+
+
+def test_same_id_rewrite_invalidates_immediately(own_db):
+    """İnceleme bulgusu 2: en son başvurunun yeniden analizi aynı kimlikleri yeniden kullanır
+    (sayı ve en büyük kimlik değişmez). Damga analyzed_at ile yine değişir; touch_analysis'i ve
+    süre sınırını beklemeden yeni etiketler görünür."""
+    factory, cid = own_db
+    cache = SentimentSectionsCache(clock=Clock())
+    with factory() as s:
+        before = cache.get(s, cid)
+        version_before = repo.sentiment_version(s, cid)
+        last = s.scalars(select(SentimentResult).order_by(SentimentResult.id.desc())).first()
+        filing_id = s.get(FilingSection, last.section_id).filing_id
+        _rewrite_with_flipped_labels(s, filing_id)
+        version_after = repo.sentiment_version(s, cid)
+        # Açığın gerçek olduğunu göster: sayılar ve en büyük kimlikler aynı kaldı.
+        assert version_after[0] == version_before[0] and version_after[1] == version_before[1]
+        assert version_after != version_before  # analyzed_at farkı
+        after = cache.get(s, cid)
+        assert after == repo.load_sentiment_sections(s, cid)
+    models_after = {x["model"] for x in after if x["filing"]["id"] == filing_id}
+    assert models_after == {"yeniden-analiz-modeli"}
+    assert after != before
+
+
+def test_views_do_not_mutate_cached_sections(analyzed):
+    """Önbellekteki veri paylaşılır; görünümler onu değiştirmemeli (aksi halde sonraki istekler
+    bozuk veri alır)."""
+    import copy
+
+    factory, cid = analyzed
+    cache = SentimentSectionsCache(clock=Clock())
+    with factory() as s:
+        sections = cache.get(s, cid)
+        snapshot = copy.deepcopy(cache._entries[cid][2])
+        views.sentiment_view(sections)
+        views.sentiment_summary_view(sections)
+        views.json_safe(sections)
+    assert cache._entries[cid][2] == snapshot
+
+
+def test_concurrent_misses_load_once(monkeypatch):
+    """İnceleme bulgusu 3: aynı şirket için eşzamanlı eksik okumalarda yükleme bir kez yapılır;
+    diğer istekler bekleyip aynı sonucu alır."""
+    import threading
+    import time as _time
+
+    calls = []
+    data = [{"filing": {"id": 1}, "item_code": "7", "sentences": []}]
+
+    def slow_load(_session, company_id):
+        calls.append(company_id)
+        _time.sleep(0.2)
+        return data
+
+    monkeypatch.setattr(repo, "sentiment_version", lambda _s, _c: ("v",))
+    monkeypatch.setattr(repo, "analyzed_filings", lambda _s, _c: {})
+    monkeypatch.setattr(repo, "load_sentiment_sections", slow_load)
+    cache = SentimentSectionsCache()
+    results, barrier = [], threading.Barrier(8)
+
+    def worker():
+        barrier.wait()
+        results.append(cache.get(None, 7))
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert calls == [7]
+    assert len(results) == 8 and all(r == data for r in results)
+    assert (cache.misses, cache.hits) == (1, 7)

@@ -71,6 +71,10 @@ class Filing(Base):
     url: Mapped[str | None] = mapped_column(String(512))
     # Aşama 3: NULL eski kayıtlarda "analiz edilmedi" demektir.
     analyzed: Mapped[bool | None] = mapped_column(Boolean, nullable=True, default=False)
+    # NFR-04: analiz kayıtlarının yazıldığı an; save_analysis_document ile AYNI commit'te
+    # güncellenir. view_cache damgası bu alanla yeniden analizi hemen fark eder (SQLite silinen
+    # kimlikleri yeniden verebildiği için sayı / en büyük kimlik tek başına yetmez).
+    analyzed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     company: Mapped[Company] = relationship(back_populates="filings")
 
