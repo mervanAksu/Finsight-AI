@@ -12,8 +12,10 @@ Bölüm yapısı (bkz. `.claude/skills/sec-edgar/SKILL.md`):
 
 İçindekiler tablosu tuzağı: başlıklar önce içindekilerde geçer. Yalnızca "başlık benzeri"
 satırlar aday sayılır (çapraz atıflar — "see Item 1A. Risk Factors, of this report" — elenir);
-bitiş başlığına kadar 50 kelimeden kısa adaylar içindekiler satırıdır. Kalanların ilki seçilir;
-hiç aday kalmazsa en uzun aday yedeğine dönülür.
+gövdesi sayfa numaralı satırlardan oluşan adaylar (içindekiler, "Form 10-K Cross-Reference
+Index") elenir. ≥ 200 kelimelik ilk aday seçilir; yoksa kısa düzyazı bölüm (10-Q "önemli
+değişiklik yok"); o da yoksa "Item" başlığı kullanmayan raporlar (Intel, JPM MD&A) için çıplak
+başlık ("Risk Factors") yedeği. Hiçbiri yoksa bölüm döndürülmez (FR-07).
 """
 
 from __future__ import annotations
@@ -274,7 +276,10 @@ def html_to_text(html: str | bytes, backend: str | None = None) -> str:
 _PART_PREFIX = r"(?:part[ \t]+i{1,3}[ \t]*[.,:\-–—]?[ \t]*)?"
 _TITLE_SEP = r"[\s.:\-–—]*"
 _APOS = "'’`´ʼ"
+# "Item 1A. Risk<br>Factors" başlıkları satır sonunu geçebilir (\s+); çıplak başlık ise tek
+# satırdır, satır sonunu geçmez ([ \t]+).
 _RISK_TITLE = r"risk\s+factors"
+_RISK_TITLE_LINE = r"risk[ \t]+factors"
 # MD&A başlığının tamamı (varsa) başlığa dahildir; böylece satırın kalanı gövde cümlesi
 # ise ayrıca tanınabilir.
 _MDNA_TITLE = (
@@ -395,12 +400,20 @@ def _start_heading(text: str, m: re.Match) -> int | None:
     return le
 
 
-def _find_end(text: str, pos: int, end_re: re.Pattern, part_ii: bool) -> int:
-    ends = [m.start() for m in end_re.finditer(text, pos) if _is_end_heading(text, m)][:1]
-    if part_ii:
-        ends += [m.start() for m in _PART_II.finditer(text, pos)][:1]
+def _find_end(text: str, pos: int, end_m: _NextMatch, part_m: _NextMatch | None,
+              any_m: _NextMatch) -> int:
+    """Bölüm bitişi: bitiş "Item" başlığı, (gerekirse) PART II veya herhangi bir "Item".
+
+    Eşleştiriciler (`_NextMatch`) aday döngüsünün dışında bir kez kurulur; artan `pos`
+    sorgularında metin yeniden taranmaz (SEC-08: binlerce aday karesel zamana girmez).
+    """
+    ends = [e for e in (end_m.first_after(pos),
+                        part_m.first_after(pos) if part_m is not None else None)
+            if e is not None]
     if not ends:
-        ends = [m.start() for m in _ANY_ITEM.finditer(text, pos) if _is_end_heading(text, m)][:1]
+        e = any_m.first_after(pos)
+        if e is not None:
+            ends.append(e)
     return min(ends) if ends else len(text)
 
 
@@ -434,49 +447,408 @@ def _strip_span(text: str, start: int, end: int) -> tuple[int, int]:
     return start, end
 
 
+# FR-07: bu kadar kelimeden kısa aday "zayıf" sayılır; önce daha iyi aday aranır. Gerçek
+# 10-K risk / MD&A bölümleri binlerce kelimedir; 10-Q'daki "önemli değişiklik yok" atıfları
+# ise 30-140 kelimedir (NFLX, WVE, COHR, INTC). 200, ikisini güvenle ayırır.
+STRONG_SECTION_WORDS = 200
+INDEX_LINE_SHARE = 0.5  # gövde kelimelerinin en az yarısı dizin satırındaysa gövde dizindir
+TOC_PROBE_LINES = 3  # çıplak başlıktan sonraki bu kadar satırın çoğu dizin satırıysa içindekiler
+INDEX_TAIL_CHARS = 60  # dizin göstergesi yalnızca satırın son bu kadar karakterinde aranır
+NOISE_LINE_MAX_CHARS = 120  # bundan uzun satır sayfa üst/alt bilgisi olamaz
+BARE_MIN_END_WORDS = 50  # çıplak başlık yolunda bitiş başlığı en az bu kadar kelime sonra aranır
+TOC_TITLE_MAX_CHARS = 80
+
+# Dizin satırı göstergeleri (satır sonuna sabitli; SEC-08/CWE-1333: yalnızca satırın son
+# `INDEX_TAIL_CHARS` karakterine uygulanır, böylece çok uzun satırda geri izleme sınırlıdır).
+# Güçlü: açık sayfa göstergesi ("Pages 18-29", "Page 45", "Pages 34-36, 65-72") veya
+# "None" / "Not applicable" / "(a)".
+_PAGE_LIST = r"\d{1,3}(?:[ \t]*[-–][ \t]*\d{1,3})?(?:[ \t]*,[ \t]+\d{1,3}(?:[ \t]*[-–][ \t]*\d{1,3})?){0,6}"
+_STRONG_INDEX_TAIL = re.compile(
+    rf"(?:^|[ \t])(?:pages?[ \t]*{_PAGE_LIST}|none|not[ \t]+applicable|\([a-z]\))[ \t]*$", re.I
+)
+# Zayıf: satır tek bir sayfa numarasıyla biter ve satırda başka sayı yoktur ("Risk Factors 37").
+# Tablo satırları ("Revenue 1,234 987", "$ 856,357") iki ve daha fazla sayı içerir.
+_WEAK_INDEX_TAIL = re.compile(r"(?:^|[ \t])\d{1,3}[ \t]*$")
+_DIGIT_RUN = re.compile(r"\d+")
+# Kısa "Item" gövdesindeki sayfa aralığı atfı: bölüm raporun başka bir yerindedir
+# ("Management's discussion and analysis ... appears on pages 46–160", JPM 10-K).
+_PAGE_POINTER = re.compile(r"\bpages?[ \t]+\d{1,3}[ \t]*(?:[-–—]|through|to)[ \t]*\d{1,3}", re.I)
+
+
+def _index_kind(line: str) -> int:
+    """0: dizin değil, 1: zayıf (tek sayıyla biter), 2: güçlü (açık sayfa göstergesi)."""
+    line = line.strip()
+    if not line or line.endswith((".", "!", "?")) or "$" in line or "%" in line:
+        return 0
+    tail = line[-INDEX_TAIL_CHARS:]
+    if _STRONG_INDEX_TAIL.search(tail):
+        return 2
+    if _WEAK_INDEX_TAIL.search(tail) and len(_DIGIT_RUN.findall(line)) == 1:
+        return 1
+    return 0
+
+
+def _is_index_line(line: str) -> bool:
+    """Tek satır içindekiler / çapraz referans satırı olabilir mi ("Risk Factors 37")?"""
+    return _index_kind(line) > 0
+
+
+_PAGES_TAIL = re.compile(rf"(?:^|[ \t])pages?[ \t]*{_PAGE_LIST}[ \t]*$", re.I)
+
+
+def _is_page_index_line(line: str) -> bool:
+    """Sayfa göstergeli dizin satırı mı ("Item 1. Legal Proceedings Pages 24 - 28",
+    "Item 4. Controls 45")? "None" / "Not applicable" ile biten satırlar sayılmaz."""
+    kind = _index_kind(line)
+    return kind == 1 or (kind == 2 and bool(_PAGES_TAIL.search(line.strip()[-INDEX_TAIL_CHARS:])))
+
+
+# Boş madde gövdesi: "None", "None.", "Not applicable", "N/A", "(a)".
+_EMPTY_ITEM = re.compile(r"(?:none|not[ \t]+applicable|n/?a|\([a-z]\))[ \t]*\.?", re.I)
+EMPTY_ITEM_MAX_CHARS = 40
+
+
+def _is_empty_item(text: str) -> bool:
+    text = text.strip()
+    return len(text) <= EMPTY_ITEM_MAX_CHARS and bool(_EMPTY_ITEM.fullmatch(text))
+
+
+def _is_index_like(body: str) -> bool:
+    """Gövde çapraz referans dizini / içindekiler satırlarından mı oluşuyor? (FR-07)
+
+    Intel 10-K'sındaki "Form 10-K Cross-Reference Index" gibi tablolarda madde başlığından
+    sonra yalnızca "Results of operations Pages 18-29" gibi sayfa göstergeli satırlar gelir.
+    Tek sayıyla biten satır ("Employees 164") ancak komşu satır da dizin satırıysa dizin
+    sayılır (içindekiler satırları art arda gelir; tablodaki tek satır gelmez). Oran kelime
+    ağırlıklıdır: uzun düzyazı paragrafları kısa satırlara baskın gelir.
+    """
+    lines = [ln.strip() for ln in body.split("\n") if ln.strip()]
+    if not lines:
+        return True
+    kinds = [_index_kind(ln) for ln in lines]
+    total = index_words = 0
+    for i, (ln, kind) in enumerate(zip(lines, kinds)):
+        n = len(ln.split())
+        total += n
+        if kind == 2 or (kind == 1 and ((i > 0 and kinds[i - 1]) or
+                                        (i + 1 < len(kinds) and kinds[i + 1]))):
+            index_words += n
+    return index_words / total >= INDEX_LINE_SHARE
+
+
+# Bölüm sonundaki sayfa üst/alt bilgisi satırları (bölüme ait değil): "PART II",
+# "PART I Item 1B, 1C", "Item 7A", "Risk Factors 51", "MD&A 36",
+# "Apple Inc. | 2026 Form 10-K | 19", "160 JPMorgan Chase & Co./2025 Form 10-K".
+# Yalnızca bilinen kalıplar: "Employees 164" gibi gerçek bir son satır kırpılmaz.
+_TRAILING_NOISE = re.compile(
+    # "PART II", "Parts I and II", "PART I Item 1B, 1C" (cümle değil: nokta / ek metin yok)
+    r"(?:parts?[ \t]+i{1,3}(?:[ \t]+and[ \t]+i{1,3})?"
+    r"(?:[ \t]*[-–—,:]?[ \t]*item[ \t]*\d{1,2}[a-c]?(?:[ \t]*,[ \t]*\d{1,2}[a-c]?){0,4})?"
+    r"|item[ \t]*\d{1,2}[a-c]?(?:[ \t]*,[ \t]*\d{1,2}[a-c]?){0,4}"
+    r"|(?:risk[ \t]+factors(?:[ \t]+and[ \t]+other[ \t]+key[ \t]+information)?|md[ \t]*&[ \t]*a"
+    r"|other[ \t]+key[ \t]+information|table[ \t]+of[ \t]+contents)[ \t]+\d{1,3}"
+    # "Apple Inc. | 2026 Form 10-K | 19"
+    r"|[^|\n]{0,60}\|[^|\n]{0,40}form[ \t]+10-[kq][^|\n]{0,10}\|[ \t]*\d{1,3}"
+    # "JPMorgan Chase & Co./2025 Form 10-K 160" ve "160 JPMorgan Chase & Co./2025 Form 10-K"
+    r"|[^\n]{0,50}/\d{4}[ \t]+form[ \t]+10-[kq][ \t]+\d{1,3}"
+    r"|\d{1,3}[ \t]+[^\n]{0,50}/\d{4}[ \t]+form[ \t]+10-[kq])",
+    re.I,
+)
+
+
+def _trim_trailing_noise(text: str, start: int, end: int) -> int:
+    """Bölüm sonundaki sayfa başlığı / altlığı satırlarını atar; yeni bitişi döner."""
+    while end > start:
+        ls = text.rfind("\n", start, end) + 1
+        if ls <= start:
+            break  # tek satır kaldı; gövde tümden silinmez
+        line = text[ls:end].strip()
+        if len(line) > NOISE_LINE_MAX_CHARS or not _TRAILING_NOISE.fullmatch(line):
+            break
+        end = _strip_span(text, start, ls)[1]
+    return end
+
+
+def _final_span(text: str, start: int, end: int) -> tuple[int, int]:
+    start, end = _strip_span(text, start, end)
+    return start, _trim_trailing_noise(text, start, end)
+
+
 def _select_span(
     text: str, start_re: re.Pattern, end_re: re.Pattern, part_ii: bool, min_pos: int
-) -> tuple[int, int] | None:
-    """Başlık benzeri ve içindekiler satırı olmayan İLK adayı seçer.
+) -> tuple[tuple[int, int] | None, bool]:
+    """"Item" başlıklı adaylardan bölüm seçer (FR-07). Dönüş: (aralık, gerçek_başlık_var).
 
-    İçindekiler: başlangıç ile bitiş arası `TOC_MAX_WORDS` kelimeden kısa. Hiç uygun aday
-    yoksa eski kurala (tüm adaylar arasından en uzun gövde) dönülür.
+    Yalnızca başlık benzeri adaylar değerlendirilir; başlık satırı sayfa göstergeli
+    ("Item 1A. Risk Factors Pages 37-51") veya gövdesi dizin satırlarından oluşan adaylar
+    içindekiler / çapraz referans satırıdır ve elenir. Gövdesi `STRONG_SECTION_WORDS` ve
+    üzeri ilk aday hemen seçilir. Yoksa `MIN_SECTION_WORDS` ile `STRONG_SECTION_WORDS`
+    arasındaki düzyazı adaylardan en uzunu döner ("önemli değişiklik yok" türü 10-Q bölümü).
+
+    `gerçek_başlık_var`: dizin olmayan, sayfa atfı olmayan bir "Item" başlığı bulundu
+    (gövdesi "None." / "Not applicable." gibi kısa olsa bile). Bu durumda çıplak başlık
+    yedeğine düşülmez: madde raporda vardır, yalnızca boştur.
     """
-    longest: tuple[int, int] | None = None
-    for m in start_re.finditer(text):
-        if m.start() < min_pos:
-            continue
+    weak: tuple[int, int] | None = None
+    weak_words = 0
+    real_heading = False
+    end_m = _NextMatch(end_re, text, _is_end_heading)
+    part_m = _NextMatch(_PART_II, text) if part_ii else None
+    any_m = _NextMatch(_ANY_ITEM, text, _is_end_heading)
+    for m in start_re.finditer(text, min_pos):
         body_start = _start_heading(text, m)
-        heading_like = body_start is not None
-        if body_start is None:
-            body_start = m.end()
-        span = _strip_span(text, body_start, _find_end(text, body_start, end_re, part_ii))
-        if heading_like and len(text[span[0]:span[1]].split()) >= TOC_MAX_WORDS:
+        if body_start is None:  # çapraz atıf ("see Item 1A ... of this report")
+            continue
+        ls, le = _line_bounds(text, m.start())
+        heading_rest = _REST_SEP.sub("", text[m.end():le]).strip()
+        span = _final_span(text, body_start, _find_end(text, body_start, end_m, part_m, any_m))
+        body = text[span[0]:span[1]]
+        if _is_empty_item(heading_rest) or _is_empty_item(body):
+            # "Item 1A. Risk Factors / None" (noktalı/noktasız, ayrı satırda veya aynı tablo
+            # satırında): madde var ama boş. Dizin denetiminden ÖNCE: "None" dizin satırı da
+            # olabilir, ama gövdesi yalnızca bu olan madde çıplak başlık yedeğine düşmemeli.
+            real_heading = True
+            continue
+        if body_start >= le and _is_index_line(text[ls:le]):
+            continue  # içindekiler / çapraz referans satırı ("Item 1A. Risk Factors 12")
+        if _is_index_like(body):
+            continue
+        n = len(body.split())
+        if n >= STRONG_SECTION_WORDS:
+            return span, True
+        if _PAGE_POINTER.search(body):
+            continue  # "... appears on pages 46–160": bölüm başka yerde (JPM), atıf bölüm değil
+        real_heading = True
+        if n >= MIN_SECTION_WORDS and n > weak_words:
+            weak, weak_words = span, n
+    return weak, real_heading
+
+
+# --------------------------------------------------------------------------- başlık yedeği
+# Bazı şirketler (ör. Intel) gövdede "Item 1A" / "Item 7" başlığı kullanmaz; bölümler kendi
+# adlarıyla ("Risk Factors", "Management's Discussion and Analysis") başlar ve maddelerin yeri
+# raporun sonundaki "Form 10-K Cross-Reference Index" tablosunda sayfa numarasıyla verilir.
+# "Item" adayı bulunamazsa bu çıplak başlık satırlarına düşülür. Çıplak başlık: satırın
+# tamamı başlıktır (sayfa numaralı "Risk Factors 37" sayfa başlığı / içindekiler satırıdır).
+
+
+def _bare_line(alternatives: str) -> re.Pattern:
+    return re.compile(rf"^[ \t]*(?:{alternatives})[ \t]*[.:]?[ \t]*$", re.I | re.M)
+
+
+def _paged_line(alternatives: str) -> re.Pattern:
+    """Başlık + sayfa numarası satırı ("Risk Factors 31"): içindekiler / sayfa üst bilgisi."""
+    return re.compile(rf"^[ \t]*(?:{alternatives})[ \t]+\d{{1,3}}[ \t]*$", re.I | re.M)
+
+
+_WS = r"[ \t]+"
+_BARE_TITLES: dict[str, str] = {
+    "1A": _RISK_TITLE_LINE,
+    "7": rf"{_MDNA_TITLE}(?:[ \t]*\(md[ \t]*&[ \t]*a\))?",
+}
+_BARE_TITLES["2"] = _BARE_TITLES["7"]
+_COMMON_ENDS = (
+    rf"other{_WS}key{_WS}information"
+    rf"|(?:consolidated{_WS})?financial{_WS}statements(?:{_WS}and{_WS}supplement\w*{_WS}\w+)?"
+    rf"|report{_WS}of{_WS}independent{_WS}registered{_WS}public{_WS}accounting{_WS}firm"
+    rf"|management[{_APOS}]?s{_WS}report{_WS}on{_WS}internal{_WS}control{_WS}over"
+    rf"{_WS}financial{_WS}reporting"
+    rf"|controls{_WS}and{_WS}procedures|legal{_WS}proceedings|exhibits|signatures"
+)
+# Risk faktörlerinin bitişi: 10-K'da Item 1B…5 konuları, 10-Q'da Part II Item 2…6 konuları.
+_BARE_RISK_END = _bare_line(
+    rf"{_COMMON_ENDS}|{_MDNA_TITLE}"
+    rf"|unresolved{_WS}staff{_WS}comments|cybersecurity|properties"
+    rf"|quantitative{_WS}and{_WS}qualitative{_WS}disclosures?{_WS}about{_WS}market{_WS}risks?"
+    rf"|unregistered{_WS}sales{_WS}of{_WS}equity{_WS}securities[^\n]*"
+    rf"|issuer{_WS}purchases{_WS}of{_WS}equity{_WS}securities"
+    rf"|defaults{_WS}upon{_WS}senior{_WS}securities|mine{_WS}safety{_WS}disclosures"
+    rf"|selected{_WS}financial{_WS}data|market{_WS}for{_WS}(?:the{_WS})?(?:registrant|our)[^\n]*"
+)
+# MD&A'nın bitişi. Intel MD&A'sı "Properties" ve "Quantitative and Qualitative Disclosures
+# About Market Risk" alt başlıklarını da içerir (çapraz referans dizininde Item 7 sayfa
+# 18-36); bu yüzden bunlar MD&A bitişi sayılmaz, bölüm sonraki ana bölümde biter.
+_BARE_MDNA_END = _bare_line(
+    rf"{_COMMON_ENDS}|{_RISK_TITLE_LINE}(?:{_WS}and{_WS}other{_WS}key{_WS}information)?"
+)
+_BARE_SPECS: dict[str, tuple[re.Pattern, re.Pattern, re.Pattern]] = {
+    code: (_bare_line(title), _paged_line(title),
+           _BARE_RISK_END if code == "1A" else _BARE_MDNA_END)
+    for code, title in _BARE_TITLES.items()
+}
+_TOC_PAGE_SUFFIX = re.compile(r"[ \t]+\d{1,3}[ \t]*$")
+_NTH_WORD = re.compile(rf"\s*(?:\S+\s+){{{BARE_MIN_END_WORDS}}}")
+
+
+def _prev_nonempty_line(text: str, pos: int, max_lines: int = 3) -> str:
+    """`pos` konumundaki satırdan önceki ilk dolu satır (en fazla `max_lines` geriye; O(satır))."""
+    end = text.rfind("\n", 0, pos)
+    for _ in range(max_lines):
+        if end <= 0:
+            return ""
+        start = text.rfind("\n", 0, end) + 1
+        line = text[start:end].strip()
+        if line:
+            return line
+        end = start - 1
+    return ""
+
+
+def _next_nonempty_line(text: str, pos: int, max_lines: int = 3) -> str:
+    """`pos` konumundaki satırdan sonraki ilk dolu satır (en fazla `max_lines` ileri)."""
+    start = text.find("\n", pos)
+    for _ in range(max_lines):
+        if start == -1:
+            return ""
+        end = text.find("\n", start + 1)
+        line = text[start + 1:(len(text) if end == -1 else end)].strip()
+        if line:
+            return line
+        start = end
+    return ""
+
+
+LINE_PROBE_CHARS = 2000
+
+
+def _lines_after(text: str, pos: int, count: int) -> list[str]:
+    """`pos`'tan sonraki ilk `count` dolu satır (sınırlı dilimde; O(1))."""
+    window = text[pos:pos + LINE_PROBE_CHARS].split("\n")
+    return [ln.strip() for ln in window if ln.strip()][:count]
+
+
+def _toc_next_title_re(text: str, code: str) -> re.Pattern | None:
+    """İçindekilerde bölümden SONRA gelen başlığı çıplak bitiş başlığı olarak döner (FR-07).
+
+    Intel 2024 10-K'sında risk faktörlerinden sonra "Sales and Marketing" gelir; bu başlık
+    sabit listede yoktur. İçindekiler satırı ("Risk Factors 31") sayfa numaralıdır ve önceki
+    ya da sonraki satırı da sayfa numaralı bir içindekiler satırıdır; aynı biçimdeki sayfa üst
+    bilgisi ("Risk Factors 37") ise düzyazı arasında kalır ve bu yüzden dikkate alınmaz.
+    """
+    start_re, paged_re, _ = _BARE_SPECS[code]
+    titles: list[str] = []
+    for m in paged_re.finditer(text):
+        prev = _prev_nonempty_line(text, m.start())
+        nxt = _next_nonempty_line(text, m.start())
+        if not (_is_index_line(prev) or _is_index_line(nxt)):
+            continue
+        if not nxt or len(nxt) > TOC_TITLE_MAX_CHARS or nxt.endswith((".", "!", "?", ",")):
+            continue
+        title = _TOC_PAGE_SUFFIX.sub("", nxt).strip()
+        if title and not start_re.fullmatch(title):
+            titles.append(r"[ \t]+".join(re.escape(w) for w in title.split()))
+    return _bare_line("|".join(dict.fromkeys(titles))) if titles else None
+
+
+class _NextMatch:
+    """Bir desenin `pos` sonrasındaki ilk (koşullu) eşleşmesi; sonuç önbelleklenir.
+
+    Artan `pos` sorgularında önceki sonuç `pos`'tan sonraysa yeniden aranmaz; hiç eşleşme
+    yoksa sonraki sorgular da boş döner. Böylece çok sayıda aday (her sayfadaki
+    "Management's discussion and analysis" üst bilgisi) metni bir kez tarar.
+    """
+
+    def __init__(self, rx: re.Pattern, text: str, accept=None) -> None:
+        self.rx, self.text, self.accept = rx, text, accept
+        self.last_pos = -1
+        self.found: int | None = None
+
+    def first_after(self, pos: int) -> int | None:
+        if self.last_pos >= 0 and pos >= self.last_pos and \
+                (self.found is None or self.found >= pos):
+            return self.found
+        self.last_pos = pos
+        self.found = next((e.start() for e in self.rx.finditer(self.text, pos)
+                           if self.accept is None or self.accept(self.text, e)), None)
+        return self.found
+
+
+def _select_bare_title_span(
+    text: str, code: str, item_end_re: re.Pattern, min_pos: int
+) -> tuple[int, int] | None:
+    """Çıplak başlık satırından ("Risk Factors") başlayan gerçek bölümü seçer (FR-07).
+
+    Bitiş: içindekilerde bölümden sonra gelen başlık varsa o (bölüm içi alt başlıklarla
+    çakışma riski en düşük olan), yoksa sabit listedeki sonraki ana bölümün çıplak başlığı;
+    her durumda başlık benzeri bitiş "Item" satırı da bitiştir. Bitiş başlığı en az
+    `BARE_MIN_END_WORDS` kelime sonra aranır (gövdenin başındaki alt başlıklar bitiş sayılmaz).
+    Bitişi bulunamayan aday reddedilir; dizin gövdeleri elenir. `STRONG_SECTION_WORDS` ve
+    üzeri ilk aday seçilir; yoksa `TOC_MAX_WORDS` ve üzeri en uzun düzyazı aday (Intel
+    10-Q'sundaki 10-K'ya atıf yapan kısa risk bölümü).
+    """
+    start_re, _paged, fixed_end_re = _BARE_SPECS[code]
+    toc_end_re = _toc_next_title_re(text, code)
+    item_end = _NextMatch(item_end_re, text, _is_end_heading)
+    primary = _NextMatch(toc_end_re, text) if toc_end_re is not None else None
+    fixed = _NextMatch(fixed_end_re, text)
+    weak: tuple[int, int] | None = None
+    weak_words = 0
+    for m in start_re.finditer(text, min_pos):
+        body_start = _line_bounds(text, m.start())[1]
+        probe = _lines_after(text, body_start, TOC_PROBE_LINES)
+        if probe and sum(map(_is_index_line, probe)) * 2 > len(probe):
+            continue  # içindekiler grup başlığı ("Management's discussion and analysis:")
+        nth = _NTH_WORD.match(text, body_start)
+        search_from = nth.end() if nth else len(text)
+        ends = [e for e in (item_end.first_after(search_from),
+                            primary.first_after(search_from) if primary else None)
+                if e is not None]
+        if primary is None or primary.first_after(search_from) is None:
+            e = fixed.first_after(search_from)
+            if e is not None:
+                ends.append(e)
+        if not ends:
+            continue
+        span = _final_span(text, body_start, min(ends))
+        body = text[span[0]:span[1]]
+        if _is_index_like(body):
+            continue
+        n = len(body.split())
+        if n >= STRONG_SECTION_WORDS:
             return span
-        if longest is None or (span[1] - span[0]) > (longest[1] - longest[0]):
-            longest = span
-    return longest
+        if n >= TOC_MAX_WORDS and n > weak_words:
+            weak, weak_words = span, n
+    return weak
+
+
+def _first_part_ii(text: str) -> int | None:
+    """İlk gerçek PART II başlığı; ardından SAYFA GÖSTERGELİ dizin satırları gelen ("Item 1.
+    Legal Proceedings Pages 24 - 28") içindekiler / çapraz referans satırları atlanır. "Item 1.
+    Legal Proceedings None" gibi boş madde satırları gerçek Part II'dir, atlanmaz. Intel
+    10-Q'sunda tek "Part II" sondaki çapraz referans dizinindedir ve atlanır."""
+    for m in _PART_II.finditer(text):
+        probe = _lines_after(text, m.end(), 2)
+        if probe and all(map(_is_page_index_line, probe)):
+            continue
+        return m.start()
+    return None
 
 
 def extract_sections(text: str, form: str) -> dict[str, dict]:
-    """Düz metinden risk faktörleri ve MD&A bölümlerini çıkarır.
+    """Düz metinden risk faktörleri ve MD&A bölümlerini çıkarır (FR-07, FR-08).
 
     Dönüş: `{"1A": {"item_code", "title", "text", "char_start", "char_end"}, ...}`.
     `text == kaynak[char_start:char_end]`; başlık satırı ("Item 1A. Risk Factors") hariçtir.
     Bulunamayan veya "not applicable" geçilen bölüm sözlükte yer almaz.
 
-    Başlangıç/bitiş başlıkları "başlık benzeri satır" olmalıdır (≤ 150 karakter, başlıktan
-    sonra ", of this ..." / "contains ..." gibi cümle devamı yok). İçindekiler satırları
-    elenir ve kalan adaylardan ilki seçilir.
+    Seçim sırası:
+    1. Başlık benzeri "Item" adayı; gövdesi ≥ `STRONG_SECTION_WORDS` kelime ve dizin değil
+       (içindekiler / çapraz referans satırları elenir, kalanların ilki).
+    2. Kısa ama düzyazı "Item" bölümü (10-Q'daki "önemli değişiklik yok" atıfları).
+    3. Gerçek bir "Item" başlığı hiç yoksa (Intel, JPM MD&A) çıplak başlık yedeği; 10-Q
+       Part II bölümlerinde yedek de yalnızca Part II içinde aranır.
+    Hiçbiri yoksa bölüm döndürülmez; sayfa numaralı dizin satırı bölüm sayılmaz.
     """
     base = _base_form(form)
     if base is None or not text:
         return {}
-    first_part_ii = next((m.start() for m in _PART_II.finditer(text)), None)
+    first_part_ii = _first_part_ii(text)
     result: dict[str, dict] = {}
     for code, start_re, end_re, end_part_ii, needs_part_ii in _SPECS[base]:
         min_pos = first_part_ii if (needs_part_ii and first_part_ii is not None) else 0
-        best = _select_span(text, start_re, end_re, end_part_ii, min_pos)
+        best, real_heading = _select_span(text, start_re, end_re, end_part_ii, min_pos)
+        if best is None and not real_heading:
+            best = _select_bare_title_span(text, code, end_re, min_pos)
         if best is None:
             continue
         body = text[best[0]:best[1]]

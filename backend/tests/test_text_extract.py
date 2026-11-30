@@ -368,3 +368,339 @@ def test_split_title_heading_and_toc_rows_are_skipped():
     assert sections["7"]["text"].startswith("Revenue increased primarily")
     # içindekiler satırı (Item 1A → Item 1B arası 0 kelime) seçilmez
     assert sections["1A"]["char_start"] > html_to_text(_doc()).index("PART I")
+
+
+# --------------------------------------------------------------------------- FR-07 çapraz referans
+# Intel tarzı 10-K: gövdede "Item 1A" / "Item 7" başlığı yok; bölümler kendi adlarıyla başlar,
+# madde yerleri raporun sonundaki "Form 10-K Cross-Reference Index" tablosunda sayfa numarasıyla
+# verilir. Eski davranış: Item 7 = 17 kelimelik dizin satırları, Item 1A bulunamıyordu.
+
+
+def _prose(tag: str, n: int = 40) -> str:
+    """`n` paragraflık (12 kelime/paragraf) sentetik düzyazı."""
+    return "".join(
+        f"<p>The {tag} discussion covers topic number {i} and its expected effect on results.</p>"
+        for i in range(n)
+    )
+
+
+def _cross_ref_10k(risk_body: bool = True, mdna_body: bool = True,
+                   after_risk: str = "Other Key Information") -> str:
+    toc = ("<p>Page</p><p>Overview 3</p><p>Management's Discussion and Analysis</p>"
+           "<p>Consolidated Results of Operations 5</p><p>Liquidity and Capital Resources 9</p>"
+           f"<p>Risk Factors 12</p><p>{after_risk} 20</p><p>Financial Statements 22</p>")
+    mdna = ("<p>Management's Discussion and Analysis</p>"
+            + _prose("MDNABODY", 30) + "<p>MD&amp;A 8</p>" + _prose("MDNABODY", 10)
+            + "<p>MD&amp;A 11</p>") if mdna_body else ""
+    risk = ("<p>Risk Factors</p>" + _prose("RISKBODY", 30) + "<p>Risk Factors 13</p>"
+            + _prose("RISKBODY", 10) + "<p>Risk Factors 19</p>") if risk_body else ""
+    index = ("<p>Form 10-K Cross-Reference Index</p><p>Item Number Item</p><p>Part I</p>"
+             "<p>Item 1A. Risk Factors Pages 12-19</p>"
+             "<p>Item 1B. Unresolved Staff Comments None</p><p>Part II</p>"
+             "<p>Item 7. Management's Discussion and Analysis of Financial Condition and "
+             "Results of Operations:</p>"
+             "<p>Liquidity and capital resources Pages 9-11</p>"
+             "<p>Results of operations Pages 5-9</p>"
+             "<p>Critical accounting estimates Pages 10-11, 30-32</p>"
+             "<p>Item 7A. Quantitative and Qualitative Disclosures About Market Risk Page 21</p>"
+             "<p>Item 8. Financial Statements and Supplementary Data Pages 22-40</p>")
+    return ("<html><body>" + toc + "<p>Overview</p>" + _prose("OVERVIEW", 5) + mdna + risk
+            + f"<p>{after_risk}</p>" + _prose("OTHERKEY", 5)
+            + "<p>Financial Statements</p>" + _prose("STATEMENTS", 5) + index + "</body></html>")
+
+
+def test_fr07_cross_reference_index_is_not_a_section_and_bare_titles_are_used():
+    text = html_to_text(_cross_ref_10k())
+    sections = extract_sections(text, "10-K")
+    assert set(sections) == {"1A", "7"}
+    mdna, risk = sections["7"]["text"], sections["1A"]["text"]
+    assert mdna.startswith("The MDNABODY discussion covers topic number 0")
+    assert "RISKBODY" not in mdna and "Pages" not in mdna and "OVERVIEW" not in mdna
+    assert risk.startswith("The RISKBODY discussion covers topic number 0")
+    assert "OTHERKEY" not in risk and "Pages" not in risk
+    # Sondaki sayfa üst bilgisi ("Risk Factors 19", "MD&A 11") bölüme dahil değildir.
+    assert risk.endswith("results.") and mdna.endswith("results.")
+    for s in sections.values():
+        assert text[s["char_start"]:s["char_end"]] == s["text"]
+
+
+def test_fr07_next_title_from_toc_ends_risk_section():
+    # Intel 2024: risk faktörlerinden sonra sabit listede olmayan "Sales and Marketing" gelir;
+    # bitiş başlığı içindekilerden ("Risk Factors 12" → "Sales and Marketing 20") çıkarılır.
+    text = html_to_text(_cross_ref_10k(after_risk="Sales and Marketing"))
+    risk = extract_sections(text, "10-K")["1A"]["text"]
+    assert "OTHERKEY" not in risk and risk.endswith("results.")
+
+
+def test_fr07_cross_reference_only_returns_no_fake_short_section():
+    # Gövdede bölüm yoksa dizin satırları ("Results of operations Pages 5-9") bölüm sayılmaz:
+    # eksik veri sıfır değildir; sahte kısa bölüm üretilmez.
+    text = html_to_text(_cross_ref_10k(risk_body=False, mdna_body=False))
+    assert extract_sections(text, "10-K") == {}
+
+
+def test_fr07_toc_rows_and_short_index_section_are_skipped_for_real_section():
+    toc = ("<p>Item 1A. Risk Factors 5</p><p>Item 1B. Unresolved Staff Comments 9</p>"
+           "<p>Item 7. Management's Discussion and Analysis 10</p>"
+           "<p>Overview 10</p><p>Results of Operations 11</p><p>Liquidity 12</p>"
+           "<p>Item 7A. Quantitative and Qualitative Disclosures About Market Risk 14</p>")
+    body = ("<p>Item 1A. Risk Factors</p>" + _prose("RISKBODY", 25)
+            + "<p>Item 1B. Unresolved Staff Comments</p><p>None.</p>"
+            + "<p>Item 7. Management's Discussion and Analysis</p>" + _prose("MDNABODY", 25)
+            + "<p>Item 7A. Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + _prose("MARKETRISK", 3))
+    sections = extract_sections(html_to_text(f"<html><body>{toc}{body}</body></html>"), "10-K")
+    assert sections["7"]["text"].startswith("The MDNABODY")
+    assert "Overview 10" not in sections["7"]["text"]
+    assert sections["1A"]["text"].startswith("The RISKBODY")
+
+
+_JPM_LIKE = (
+    "<html><body><p>Item 7. Management's Discussion and Analysis of Financial Condition"
+    " and Results of Operations.</p><p>Management's discussion and analysis of financial"
+    " condition and results of operations, entitled “Management's discussion and"
+    " analysis,” appears on pages 46–160. Such information should be read with"
+    " the Consolidated Financial Statements.</p>"
+    "<p>Item 7A. Quantitative and Qualitative Disclosures About Market Risk.</p>"
+    + _prose("MARKETRISK", 3)
+    + "<p>Management's discussion and analysis:</p><p>Introduction 46</p>"
+    "<p>Executive Overview 47</p><p>Credit Portfolio 111</p>"
+    "<p>Management’s discussion and analysis</p>" + _prose("MDNABODY", 30)
+    + "<p>160 JPMorgan Chase &amp; Co./2025 Form 10-K</p>"
+    "<p>Management's report on internal control over financial reporting</p>"
+    + _prose("ICFR", 5) + "</body></html>"
+)
+
+
+def test_fr07_page_pointer_item_falls_back_to_bare_title_body():
+    # JPM 10-K: "Item 7" yalnızca "... appears on pages 46–160" der; asıl MD&A gövdesi
+    # kendi başlığıyla gelir ve "Management's report on internal control" ile biter.
+    mdna = extract_sections(html_to_text(_JPM_LIKE), "10-K")["7"]["text"]
+    assert mdna.startswith("The MDNABODY") and "ICFR" not in mdna
+    assert "appears on pages" not in mdna and "Form 10-K" not in mdna
+    assert "Introduction 46" not in mdna  # içindekiler grup başlığı aday değildir
+
+
+def test_fr07_page_pointer_without_body_is_omitted():
+    pointer_only = _JPM_LIKE.split("<p>Management's discussion and analysis:</p>")[0]
+    assert "7" not in extract_sections(html_to_text(pointer_only + "</body></html>"), "10-K")
+
+
+def test_fr07_short_no_material_change_10q_risk_section_is_kept():
+    # Regresyon (NFLX/WVE 10-Q): 30-40 kelimelik "önemli değişiklik yok" bölümü gerçek bir
+    # bölümdür; kısa-bölüm eşiği onu atmaz ve başlık yedeğine geçilmez.
+    html = ("<html><body><p>PART I</p><p>Item 2. Management's Discussion and Analysis</p>"
+            + _prose("MDNABODY", 25)
+            + "<p>Item 3. Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + _prose("MARKETRISK", 2) + "<p>PART II</p><p>Item 1A. Risk Factors</p>"
+            "<p>There have been no material changes from the risk factors previously disclosed"
+            " under the heading Risk Factors in the Annual Report on Form 10-K for the year"
+            " ended December 31, 2025.</p>"
+            "<p>Item 2. Unregistered Sales of Equity Securities and Use of Proceeds</p>"
+            "<p>None.</p><p>Risk Factors</p>" + _prose("STRAY", 25) + "<p>Exhibits</p>"
+            "</body></html>")
+    sections = extract_sections(html_to_text(html), "10-Q")
+    assert sections["1A"]["text"].startswith("There have been no material changes")
+    assert "STRAY" not in sections["1A"]["text"]
+
+
+def test_fr07_financial_table_rows_do_not_make_mdna_index_like():
+    # Regresyon (bench_pipeline sentetik 10-K): sayıyla biten tablo satırları
+    # ("Line item 7 $ 856,357 $ 625,603") çapraz referans dizini satırı sayılmaz.
+    rows = "".join(f"<tr><td>Line item {i}</td><td>$ 856,357</td><td>$ 625,603</td></tr>"
+                   for i in range(60))
+    html = ("<html><body><p>Item 7. Management's Discussion and Analysis</p>"
+            + _prose("MDNABODY", 5) + f"<table>{rows}</table>" + _prose("MDNABODY", 5)
+            + "<p>Item 7A. Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + "</body></html>")
+    assert "7" in extract_sections(html_to_text(html), "10-K")
+
+
+def test_fr07_trailing_page_header_lines_are_trimmed():
+    html = ("<html><body><p>Item 1A. Risk Factors</p>" + _prose("RISKBODY", 25)
+            + "<p>Apple Inc. | 2026 Form 10-K | 19</p><p>PART I</p><p>Item 1B, 1C</p>"
+            "<p>Item 1B. Unresolved Staff Comments</p><p>None.</p></body></html>")
+    risk = extract_sections(html_to_text(html), "10-K")["1A"]["text"]
+    assert risk.endswith("expected effect on results.")
+
+
+# --------------------------------------------------------------------------- FR-07 inceleme turu
+# Bağımsız incelemede bulunan durumlar: çıplak başlık yedeği Part II kısıtını ve boş "Item"
+# bölümlerini yok saymamalı; tek sayılı tablo satırları ve gerçek son satırlar korunmalı;
+# bitiş başlıkları bölüm içi alt başlıklarla çakışmamalı.
+
+
+_EMPTY_BODIES = ["None.", "None", "Not applicable.", "Not applicable", "N/A", "(a)"]
+
+
+def _empty_items(empty: str, layout: str, items: list[tuple[str, str]]) -> str:
+    """Boş maddeler: ayrı paragraf ("Item 1A. Risk Factors" / "None") veya aynı tablo satırı
+    ("Item 1A." | "Risk Factors" | "None")."""
+    if layout == "paragraph":
+        return "".join(f"<p>Item {no}. {title}</p><p>{empty}</p>" for no, title in items)
+    rows = "".join(f"<tr><td>Item {no}.</td><td>{title}</td><td>{empty}</td></tr>"
+                   for no, title in items)
+    return f"<table>{rows}</table>"
+
+
+@pytest.mark.parametrize("layout", ["paragraph", "table"])
+@pytest.mark.parametrize("empty", _EMPTY_BODIES)
+def test_fr07_10q_bare_fallback_respects_part_ii_and_empty_item(empty, layout):
+    # Part I MD&A içinde tek satırlık "Risk Factors" alt başlığı + "Legal Proceedings";
+    # Part II'de "Item 1A. Risk Factors / None" (noktalı/noktasız, tablo satırında) → 1A
+    # döndürülmez (MD&A metni 1A olamaz). Part II'nin ilk satırları "… None" olsa da Part II
+    # gerçek başlıktır, içindekiler sayılıp atlanmaz.
+    html = ("<html><body><p>PART I</p><p>Item 2. Management's Discussion and Analysis</p>"
+            + _prose("MDNABODY", 10) + "<p>Risk Factors</p>" + _prose("MDNARISK", 25)
+            + "<p>Legal Proceedings</p>" + _prose("MDNALEGAL", 5)
+            + "<p>Item 3. Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + _prose("MARKETRISK", 2) + "<p>PART II - OTHER INFORMATION</p>"
+            + _empty_items(empty, layout, [("1", "Legal Proceedings"), ("1A", "Risk Factors")])
+            + "<p>Item 6. Exhibits</p>" + _prose("EXHIBITS", 2) + "</body></html>")
+    sections = extract_sections(html_to_text(html), "10-Q")
+    assert "1A" not in sections
+    assert "MDNARISK" in sections["2"]["text"]
+
+
+def test_fr07_part_ii_with_empty_first_items_is_real_part_ii():
+    # "PART II" + "Item 1. Legal Proceedings None" + "Item 1A. Risk Factors None": sayfa
+    # göstergesi yok → gerçek Part II. Sayfa göstergeli satırlar ("Pages 24 - 28") ise dizindir.
+    from finsight.text_extract import _first_part_ii
+    real = ("Part I body.\nPART II\nItem 1. Legal Proceedings None\n"
+            "Item 1A. Risk Factors None\nItem 6. Exhibits\n")
+    assert _first_part_ii(real) == real.index("PART II")
+    index = ("Part I body.\nPart II - Other Information\nItem 1. Legal Proceedings Pages 24 - 28\n"
+             "Item 1A. Risk Factors Page 45\n")
+    assert _first_part_ii(index) is None
+
+
+def test_fr07_10q_bare_fallback_only_searches_part_ii():
+    # Part II'de 1A maddesi hiç yok; yedek Part I'deki "Risk Factors" alt başlığını almaz.
+    html = ("<html><body><p>PART I</p><p>Item 2. Management's Discussion and Analysis</p>"
+            + _prose("MDNABODY", 10) + "<p>Risk Factors</p>" + _prose("MDNARISK", 25)
+            + "<p>Legal Proceedings</p>" + _prose("MDNALEGAL", 5)
+            + "<p>Item 3. Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + _prose("MARKETRISK", 2) + "<p>PART II - OTHER INFORMATION</p>"
+            "<p>Item 6. Exhibits</p>" + _prose("EXHIBITS", 2) + "</body></html>")
+    assert "1A" not in extract_sections(html_to_text(html), "10-Q")
+
+
+@pytest.mark.parametrize("layout", ["paragraph", "table"])
+@pytest.mark.parametrize("empty", _EMPTY_BODIES)
+def test_fr07_10k_not_applicable_item_does_not_fall_back_to_bare_title(empty, layout):
+    # Küçük şirket: "Item 1A. Risk Factors / Not applicable" (noktalı/noktasız, tablo
+    # satırında). Belgede başka yerde geçen çıplak "Risk Factors" başlığı (ör. ileriye dönük
+    # ifadeler bölümünde) 1A sayılmaz.
+    html = ("<html><body><p>Risk Factors</p>" + _prose("FORWARD", 25)
+            + "<p>Properties</p>" + _prose("PROPS", 5)
+            + _empty_items(empty, layout, [("1A", "Risk Factors")])
+            + "<p>Item 1B. Unresolved Staff Comments</p><p>None.</p>"
+            "<p>Item 7. Management's Discussion and Analysis</p>" + _prose("MDNABODY", 25)
+            + "<p>Item 7A. Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + "</body></html>")
+    sections = extract_sections(html_to_text(html), "10-K")
+    assert "1A" not in sections and sections["7"]["text"].startswith("The MDNABODY")
+
+
+def test_fr07_10q_mdna_bare_title_fallback():
+    # Intel 10-Q: Part I Item 2 başlığı yok; MD&A kendi adıyla başlar ve "Risk Factors and
+    # Other Key Information" grubunda biter. Tek "Part II" satırı sondaki dizindedir.
+    html = ("<html><body><p>Management's Discussion and Analysis (MD&amp;A)</p>"
+            "<p>Operating Segments Trends and Results 33</p><p>Liquidity 43</p>"
+            "<p>Risk Factors and Other Key Information</p><p>Risk Factors 45</p>"
+            "<p>Quantitative and Qualitative Disclosures About Market Risk 45</p>"
+            "<p>Financial Statements</p>" + _prose("STATEMENTS", 5)
+            + "<p>Management's Discussion and Analysis</p>" + _prose("MDNABODY", 30)
+            + "<p>MD&amp;A 44</p><p>Risk Factors and Other Key Information</p>"
+            "<p>Risk Factors</p>" + _prose("RISKBODY", 12)
+            + "<p>Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + _prose("MARKETRISK", 3)
+            + "<p>Form 10-Q Cross-Reference Index</p><p>Part I - Financial Information</p>"
+            "<p>Item 2. Management's Discussion and Analysis of Financial Condition and "
+            "Results of Operations</p><p>Results of operations Pages 33 - 42</p>"
+            "<p>Item 3. Quantitative and Qualitative Disclosures About Market Risk Page 45</p>"
+            "<p>Part II - Other Information</p><p>Item 1. Legal Proceedings Pages 24 - 28</p>"
+            "<p>Item 1A. Risk Factors Page 45</p>"
+            "<p>Item 2. Unregistered Sales of Equity Securities Page 45</p></body></html>")
+    sections = extract_sections(html_to_text(html), "10-Q")
+    mdna = sections["2"]["text"]
+    assert mdna.startswith("The MDNABODY") and "RISKBODY" not in mdna
+    assert mdna.endswith("results.")  # "MD&A 44" sayfa üst bilgisi kırpıldı
+    risk = sections["1A"]["text"]
+    assert risk.startswith("The RISKBODY") and "MARKETRISK" not in risk
+
+
+def test_fr07_single_number_table_rows_are_not_index_lines():
+    # "Revenue 1,234 987" (iki sayı) ve tek başına "Employees 164" dizin satırı değildir;
+    # tablo ağırlıklı kısa MD&A elenmez.
+    rows = "".join(f"<tr><td>Segment {chr(65 + i % 26)} revenue</td><td>1,234</td>"
+                   f"<td>987</td></tr>" for i in range(40))
+    html = ("<html><body><p>Item 7. Management's Discussion and Analysis</p>"
+            + _prose("MDNABODY", 4) + f"<table>{rows}</table>"
+            + "<p>Employees 164</p>" + _prose("MDNABODY", 4)
+            + "<p>Item 7A. Quantitative and Qualitative Disclosures About Market Risk</p>"
+            + "</body></html>")
+    assert "7" in extract_sections(html_to_text(html), "10-K")
+    from finsight.text_extract import _is_index_like
+    assert not _is_index_like("Segment A revenue 1,234 987\nSegment B revenue 1,250 990")
+    assert not _is_index_like("We grew in all markets.\nEmployees 164\nWe hired more staff.")
+    assert _is_index_like("Overview 3\nOur Strategy 5\nRisk Factors 12")
+
+
+def test_fr07_real_last_line_with_number_is_not_trimmed():
+    html = ("<html><body><p>Item 1A. Risk Factors</p>" + _prose("RISKBODY", 25)
+            + "<p>Employees 164</p><p>Item 1B. Unresolved Staff Comments</p><p>None.</p>"
+            "</body></html>")
+    assert extract_sections(html_to_text(html), "10-K")["1A"]["text"].endswith("Employees 164")
+
+
+def test_fr07_bare_end_prefers_toc_title_over_inner_subheading():
+    # Risk bölümü içinde "Properties" ve "Cybersecurity" alt başlıkları var; içindekiler
+    # bölümden sonra "Other Key Information" geldiğini söylüyor → bitiş o başlıktır.
+    html = _cross_ref_10k().replace(
+        "<p>Risk Factors 13</p>",
+        "<p>Cybersecurity</p>" + _prose("RISKBODY", 3) + "<p>Properties</p><p>Risk Factors 13</p>")
+    risk = extract_sections(html_to_text(html), "10-K")["1A"]["text"]
+    assert "Properties" in risk and "OTHERKEY" not in risk and risk.endswith("results.")
+
+
+def test_fr07_bare_end_heading_not_searched_right_after_start():
+    # İçindekiler yokken bile gövdenin başındaki alt başlık ("Cybersecurity") bitiş sayılmaz.
+    html = ("<html><body><p>Risk Factors</p><p>Cybersecurity</p>" + _prose("RISKBODY", 25)
+            + "<p>Properties</p>" + _prose("PROPS", 5) + "</body></html>")
+    risk = extract_sections(html_to_text(html), "10-K")["1A"]["text"]
+    assert risk.startswith("Cybersecurity") and "PROPS" not in risk
+
+
+def test_fr07_item_heading_with_line_break_inside_title():
+    # "Item 1A. Risk<br>Factors": "Item" başlığında başlık satır sonunu geçebilir (\s+);
+    # çıplak başlık deseni ise tek satırlıktır.
+    html = ("<html><body><p>Item 1A. Risk<br>Factors</p>" + _prose("RISKBODY", 25)
+            + "<p>Item 1B. Unresolved Staff Comments</p><p>None.</p></body></html>")
+    risk = extract_sections(html_to_text(html), "10-K")["1A"]["text"]
+    assert risk.startswith("The RISKBODY")
+
+
+@pytest.mark.parametrize("last_line", [
+    "Part III of this report.",
+    "Part II, Item 8 of this Form 10-K",
+    "We describe these matters in our Annual Report on Form 10-K 2025",
+    "See our 2025 Form 10-K",
+])
+def test_fr07_real_last_line_mentioning_part_or_form_is_not_trimmed(last_line):
+    html = ("<html><body><p>Item 1A. Risk Factors</p>" + _prose("RISKBODY", 25)
+            + f"<p>{last_line}</p><p>Item 1B. Unresolved Staff Comments</p><p>None.</p>"
+            "</body></html>")
+    risk = extract_sections(html_to_text(html), "10-K")["1A"]["text"]
+    assert risk.endswith(last_line)
+
+
+@pytest.mark.parametrize("footer", [
+    "PART II", "Parts I and II", "PART I Item 1B, 1C",
+    "JPMorgan Chase & Co./2025 Form 10-K 160", "160 JPMorgan Chase & Co./2025 Form 10-K",
+])
+def test_fr07_known_page_footers_are_trimmed(footer):
+    html = ("<html><body><p>Item 1A. Risk Factors</p>" + _prose("RISKBODY", 25)
+            + f"<p>{footer}</p><p>Item 1B. Unresolved Staff Comments</p><p>None.</p>"
+            "</body></html>")
+    assert extract_sections(html_to_text(html), "10-K")["1A"]["text"].endswith("results.")

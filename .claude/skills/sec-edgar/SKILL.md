@@ -46,6 +46,12 @@ description: SEC EDGAR'a (submissions, companyfacts, belge arşivi) erişen veya
 Başlıklar içindekiler tablosunda da geçer: ilk eşleşme genelde içindekilerdir. Kural
 (`text_extract.py`): yalnızca **başlık benzeri** satırlar aday olur (≤ 150 karakter, başlıktan
 sonra virgül/küçük harfle devam eden cümle yok, önceki satırın devamı değil — "see Item 1A of
-this report" gibi çapraz atıflar elenir). Bitişine 50 kelimeden az olan aday içindekiler
-sayılır; kalanlardan **ilki** seçilir, hiçbiri yoksa en uzun adaya düşülür. Küçük şirketler (smaller reporting company) Item 1A'yı
-"Not applicable" diye geçebilir; bu durumda bölüm boş kabul edilir.
+this report" gibi çapraz atıflar elenir). Kelimelerinin en az yarısı dizin satırı ("Pages 18-29",
+sayfa no, "None") olan aday ve sayfa aralığı atfı ("appears on pages 46–160") bölüm sayılmaz.
+200 kelime ve üzerindeki **ilk** aday seçilir; yoksa en az 15 kelimelik en uzun düzyazı aday
+(10-Q'lardaki kısa "önemli değişiklik yok" bölümleri). Hiç "Item" başlığı kullanmayan raporlarda
+(Intel, JPM) satırın tamamı "Risk Factors" / "Management's Discussion and Analysis" olan
+başlıklara düşülür; bitiş belgenin içindekiler tablosundan çıkarılır. Uygun aday yoksa bölüm
+döndürülmez (sahte kısa bölüm üretilmez). Doğrulama: `docs/olcumler/fr07-bolum-dogrulama.md`.
+Küçük şirketler (smaller reporting company) Item 1A'yı "Not applicable" diye geçebilir; bu
+durumda bölüm boş kabul edilir.
