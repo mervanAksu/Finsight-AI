@@ -592,3 +592,71 @@ def test_ingest_cli_uses_shared_limiter_and_prints_device(monkeypatch, tmp_path,
                            "embedding_model": "hashing-fallback", "llm": None, "filings": [],
                            "sentiment_device": "CPU (ONNX Runtime)"})
     assert "(GPU kullanılmıyor)" in capsys.readouterr().out
+
+
+# --------------------------------------------------------------------------- B3: kapanışta kuyruk
+
+
+def test_shutdown_closes_cancelled_queued_jobs_and_releases_lock(factory):
+    """B3 (FR-15): sunucu kapanırken kuyruktan iptal edilen iş veritabanında "queued" kalmaz;
+    hata olarak kapanır, şirket kilidi silinir ve aynı şirket için hemen yeni iş açılabilir.
+    Çalışmakta olan iş etkilenmez."""
+    import threading
+
+    from finsight.models import JobLock
+
+    with factory() as s:
+        running_job, _ = repo.create_job_if_idle(s, "AAA")
+        queued_job, created = repo.create_job_if_idle(s, "BBB")
+        assert created
+    runner = jobs.JobRunner(max_running=1, max_queued=1)
+    started, gate = threading.Event(), threading.Event()
+
+    def busy() -> None:
+        with factory() as s:
+            assert repo.claim_job(s, running_job["id"])
+        started.set()
+        gate.wait(10)
+
+    assert runner.try_reserve() and runner.try_reserve()
+    first = runner.submit(busy, track_job_id=running_job["id"])
+    second = runner.submit(lambda: None, track_job_id=queued_job["id"])
+    assert started.wait(5)
+    try:
+        closed = runner.shutdown(session_factory=factory)
+    finally:
+        gate.set()
+    first.result(timeout=5)
+
+    assert second.cancelled()
+    assert closed == [queued_job["id"]]
+    with factory() as s:
+        q = repo.get_job(s, queued_job["id"])
+        assert q["status"] == "error" and q["error"] == repo.SHUTDOWN_JOB_ERROR
+        assert repo.get_job(s, running_job["id"])["status"] == "running"
+        assert s.scalar(select(JobLock).where(JobLock.job_id == queued_job["id"])) is None
+        assert repo.find_running_job(s, "BBB") is None
+        again, created = repo.create_job_if_idle(s, "BBB")
+        assert created and again["id"] != queued_job["id"]
+
+
+def test_abandon_queued_jobs_ignores_started_or_finished_jobs(factory):
+    """B3: yalnızca hâlâ "queued" olan iş kapatılır (bu arada başka süreçte başlamış veya
+    bitmiş iş değişmez)."""
+    with factory() as s:
+        queued, _ = repo.create_job_if_idle(s, "AAA")
+        started, _ = repo.create_job_if_idle(s, "BBB")
+        done, _ = repo.create_job_if_idle(s, "CCC")
+        assert repo.claim_job(s, started["id"])
+        repo.update_job(s, done["id"], status="done")
+        closed = repo.abandon_queued_jobs(s, [queued["id"], started["id"], done["id"], 999])
+        assert closed == [queued["id"]]
+        assert repo.get_job(s, started["id"])["status"] == "running"
+        assert repo.get_job(s, done["id"])["status"] == "done"
+        assert repo.abandon_queued_jobs(s, []) == []
+
+
+def test_shutdown_without_session_factory_keeps_old_behaviour():
+    """Geriye uyumluluk: session_factory verilmezse yalnızca kuyruk iptal edilir."""
+    runner = jobs.JobRunner(max_running=1, max_queued=1)
+    assert runner.shutdown() == []

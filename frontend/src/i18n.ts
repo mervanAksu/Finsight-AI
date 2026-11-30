@@ -772,7 +772,7 @@ const RATIO_EN: Record<string, string> = {
   roa: "Return on assets (ROA)",
   roe: "Return on equity (ROE)",
   current_ratio: "Current ratio",
-  debt_to_equity: "Debt to equity",
+  debt_to_equity: "Liabilities to equity",
   liabilities_to_assets: "Liabilities to assets",
   ocf_to_net_income: "Cash flow quality",
   fcf_margin: "Free cash flow margin",

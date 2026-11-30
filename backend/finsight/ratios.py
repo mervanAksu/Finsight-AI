@@ -47,7 +47,9 @@ RATIO_DEFS: list[dict] = [
     {"key": "current_ratio", "label": "Cari oran",
      "formula": "Dönen varlıklar / Kısa vadeli yükümlülükler", "unit": "times",
      "higher_is_better": True},
-    {"key": "debt_to_equity", "label": "Borç / özkaynak",
+    # B1: pay faizli borç değil TOPLAM yükümlülüktür (ertelenmiş gelir, ticari borçlar dahil);
+    # etiket bunu söyler. Anahtar API uyumluluğu için "debt_to_equity" olarak kalır.
+    {"key": "debt_to_equity", "label": "Yükümlülük / özkaynak",
      "formula": "Toplam yükümlülükler / Özkaynak", "unit": "times",
      "higher_is_better": False},
     {"key": "liabilities_to_assets", "label": "Yükümlülük / varlık",

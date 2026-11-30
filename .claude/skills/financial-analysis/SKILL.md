@@ -57,7 +57,7 @@ ortalama yerine dönem sonu değeri".
 | roa | Aktif kârlılığı (ROA) | net_income / ort. total_assets | percent | evet |
 | roe | Özkaynak kârlılığı (ROE) | net_income / ort. stockholders_equity | percent | evet |
 | current_ratio | Cari oran | current_assets / current_liabilities | times | evet |
-| debt_to_equity | Borç / özkaynak | total_liabilities / stockholders_equity | times | hayır |
+| debt_to_equity | Yükümlülük / özkaynak (anahtar adı tarihsel; pay faizli borç değil toplam yükümlülük) | total_liabilities / stockholders_equity | times | hayır |
 | liabilities_to_assets | Yükümlülük / varlık | total_liabilities / total_assets | percent | hayır |
 | ocf_to_net_income | Nakit akışı kalitesi | operating_cash_flow / net_income | times | evet |
 | fcf_margin | Serbest nakit akışı marjı | (operating_cash_flow − capex) / revenue | percent | evet |

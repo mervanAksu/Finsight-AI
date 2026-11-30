@@ -17,8 +17,9 @@
 # ---- 1. aşama: arayüzü derle ---------------------------------------------------------------
 FROM node:22-slim AS frontend
 WORKDIR /build/frontend
-COPY frontend/package.json ./
-RUN npm install --no-audit --no-fund
+# SEC-15: yalnızca kilit dosyasındaki sürümler, bütünlük özetleri doğrulanarak kurulur.
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
 COPY frontend/build.mjs frontend/index.html frontend/tsconfig.json ./
 COPY frontend/src ./src
 # Üretimde API aynı sunucudadır (göreli /api yolları).

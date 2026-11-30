@@ -587,6 +587,9 @@ class JobRunner:
                                             thread_name_prefix="finsight-job")
         self._lock = threading.Lock()
         self._active = 0
+        # B3: henüz bitmemiş işlerin future → ingestion_job kimliği (kapanışta iptal edilenler
+        # veritabanında "queued" kalmasın diye).
+        self._job_ids: dict[Future, int] = {}
 
     @property
     def active(self) -> int:
@@ -606,8 +609,11 @@ class JobRunner:
         with self._lock:
             self._active = max(self._active - 1, 0)
 
-    def submit(self, fn: Callable, *args, **kwargs) -> Future:
-        """Önceden ayrılmış yerle işi kuyruğa koyar; iş bitince yer bırakılır."""
+    def submit(self, fn: Callable, *args, track_job_id: int | None = None, **kwargs) -> Future:
+        """Önceden ayrılmış yerle işi kuyruğa koyar; iş bitince yer bırakılır.
+
+        track_job_id: işin ``ingestion_job`` kimliği; verilirse kapanışta (``shutdown``)
+        başlamadan iptal edilen iş veritabanında hata olarak kapatılır (B3)."""
         def run() -> None:
             try:
                 fn(*args, **kwargs)
@@ -615,10 +621,38 @@ class JobRunner:
                 self.release()
 
         try:
-            return self._executor.submit(run)
+            future = self._executor.submit(run)
         except BaseException:
             self.release()
             raise
+        if track_job_id is not None:
+            with self._lock:
+                self._job_ids[future] = track_job_id
+            future.add_done_callback(self._forget)
+        return future
 
-    def shutdown(self) -> None:
+    def _forget(self, future: Future) -> None:
+        # İptal edilen future'ın kimliği shutdown okuyana kadar tutulur.
+        if not future.cancelled():
+            with self._lock:
+                self._job_ids.pop(future, None)
+
+    def shutdown(self, session_factory: sessionmaker[Session] | None = None) -> list[int]:
+        """Kuyruktaki işleri iptal eder (SEC-02). session_factory verilirse iptal edilen işler
+        veritabanında hata olarak kapatılır ve şirket kilitleri silinir (B3); kapatılan iş
+        kimlikleri döner. Çalışmakta olan iş kesilmez."""
         self._executor.shutdown(wait=False, cancel_futures=True)
+        with self._lock:
+            cancelled = [job_id for f, job_id in self._job_ids.items() if f.cancelled()]
+            self._job_ids.clear()
+        if session_factory is None or not cancelled:
+            return []
+        try:
+            with session_factory() as session:
+                closed = repo.abandon_queued_jobs(session, cancelled)
+        except Exception:
+            log.exception("Kapanışta iptal edilen işler veritabanına yazılamadı: %s", cancelled)
+            return []
+        if closed:
+            log.info("Kapanışta kuyruktan iptal edilen işler hata olarak kapatıldı: %s", closed)
+        return closed

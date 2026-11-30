@@ -1,0 +1,34 @@
+{
+  "timings": {
+    "html_to_text": 2.7297470000048634,
+    "sections": 0.0933843000093475,
+    "sentences": 0.1563456999429036,
+    "sentiment": 156.0287996000261,
+    "chunking": 0.08043840000755154,
+    "embedding": 16.932300099986605,
+    "risk": 0.14041130000259727
+  },
+  "counts": {
+    "documents": 3,
+    "bytes": 22226773,
+    "sentences": 2155,
+    "predicted": 2132,
+    "chunks": 213,
+    "risk_paragraph_pairs": 0
+  },
+  "risk": {
+    "added": 25,
+    "removed": 8,
+    "modified": 25,
+    "unchanged": 52
+  },
+  "label_counts": {
+    "negative": 731,
+    "neutral": 1099,
+    "positive": 325
+  },
+  "total_seconds": 176.16142639997997,
+  "sentiment_model": "ProsusAI/finbert",
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "repeats": 3
+}

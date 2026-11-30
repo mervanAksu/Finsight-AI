@@ -291,15 +291,16 @@ kaynağından AST ile alınıp Starlette `TestClient` ile) bulutta koşturuldu.
   finsight-ai_hfcache` (yalnızca önbellek). Kapsayıcı içinde uvicorn `0.0.0.0`'a bağlanır
   (port yönlendirmesi için gerekli); Host denetimi `localhost:8000` ile gelen istekleri kabul eder.
 
-### SEC-15 — Bağımlılıklar (Düşük) — kısmen
+### SEC-15 — Bağımlılıklar (Düşük) — kapatıldı (kilit dosyası 30 Kasım 2026)
 
 - **Değişiklik:** `backend/requirements.txt:3` `starlette>=0.49.1` (CVE-2025-62727).
 - **Test:** `test_attack_config.py::test_sec15_requirements_pin_patched_starlette` (bulutta
   kanıtlandı); `::test_sec15_installed_starlette_not_vulnerable` (kurulu 1.7.0).
-- **Açık:** `::test_sec15_frontend_lockfile_and_npm_ci` xfail kalır: `frontend/package-lock.json`
-  arayüz ajanının alanında ve npm kayıt deposu bulutta erişilemez. Kilit dosyası üretildikten
-  sonra `Dockerfile:18` `npm install` → `npm ci` yapılmalı (kilit olmadan `npm ci` derlemeyi
-  bozar, bu yüzden şimdi değiştirilmedi). `pip-audit` / `requirements.lock` önerisi açık.
+- **Kilit dosyası (30 Kasım 2026, kullanıcı bilgisayarı):** `frontend/package-lock.json`
+  (lockfileVersion 3; 51 paket, tümü `registry.npmjs.org`, tümünde `integrity` özeti) depoya
+  eklendi; `Dockerfile` kilit dosyasını kopyalayıp `npm ci` ile kurar.
+  `::test_sec15_frontend_lockfile_and_npm_ci` xfail işareti kaldırıldı, geçiyor.
+- **Açık kalan öneri:** `pip-audit` / `requirements.lock` (Python tarafı hâlâ `>=` aralıkları).
 
 ### SEC-17 — Yapılandırma (Bilgi) — kapatıldı
 
@@ -346,7 +347,7 @@ v1.4 `latest` alanı API yanıtına girer. Test: `tests/test_api_facts_latest.py
 | --- | --- | --- |
 | SEC-01 / A03 | `test_sec01_bodiless_ingest_requires_json` | Bilinçli: Origin'siz gövdesiz POST = curl; sözleşmede geçerli. Tarayıcı CSRF'i Origin denetimiyle kapalı (§3). |
 | SEC-11 | `test_sec11_malformed_hash_does_not_crash_router` | `frontend/` arayüz ajanında. Öneri aşağıda. |
-| SEC-15 (kilit) | `test_sec15_frontend_lockfile_and_npm_ci` | `package-lock.json` arayüz alanında + npm bulutta erişilemez; sonra `npm ci`. |
+| ~~SEC-15 (kilit)~~ | ~~`test_sec15_frontend_lockfile_and_npm_ci`~~ | 30 Kasım 2026'da kapatıldı (kilit dosyası + `npm ci`; bkz. SEC-15 bölümü). |
 | CSV-DID | `test_csv_formula_injection_neutralized[6]` | `views.py` bu ajanın dosya sahipliği dışında. Bugün sömürülebilir değil (serbest metin dışa aktarılmıyor). Öneri: `views.export_csv` içinde yalnızca **str** hücreler `= + - @ \t \r` ile başlıyorsa `"'" + değer`; sayılar (`-1250.0`) dokunulmadan (`test_csv_negative_numbers_not_mangled`). |
 
 **SEC-11 önerisi (arayüz ajanı için, `frontend/src/router.ts`):**

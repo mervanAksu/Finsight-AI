@@ -312,7 +312,8 @@ def ingest(ticker: str, request: Request, background_tasks: BackgroundTasks,
         # fresh=True: "Güncelle" akışında yeni 10-Q önbellekteki eski JSON yüzünden kaçmasın.
         future = runner.submit(jobs.run_ingest_job, job["id"], t, analyze,
                                session_factory=request.app.state.session_factory,
-                               client_factory=request.app.state.client_factory, fresh=True)
+                               client_factory=request.app.state.client_factory, fresh=True,
+                               track_job_id=job["id"])
         # Yanıt gönderildikten sonra iş bitene kadar (iş parçacığı TUTMADAN) beklenir; TestClient
         # yanıtı işin sonunda döndürür (önceki BackgroundTasks davranışıyla aynı).
         background_tasks.add_task(_await_job, future)
@@ -749,7 +750,8 @@ def create_app(*, database_url: str | None = None,
         finally:
             if refresher is not None:
                 refresher.stop()
-            app_.state.job_runner.shutdown()  # SEC-02: kuyruktaki işler iptal
+            # SEC-02: kuyruktaki işler iptal; B3: iptal edilenler veritabanında kapatılır.
+            app_.state.job_runner.shutdown(session_factory=app_.state.session_factory)
 
     app = FastAPI(title="FinSight AI", version=__version__,
                   description="SEC raporlarından finansal analiz. " + DISCLAIMER,

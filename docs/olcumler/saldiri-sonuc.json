@@ -1,0 +1,162 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "results": [
+    {
+      "sid": "S01a",
+      "finding": "SEC-01",
+      "title": "CSRF: kötü kökenli gövdesiz POST /ingest (yoklama)",
+      "verdict": "ENGELLENDİ",
+      "evidence": "403: Başka bir siteden gelen istek reddedildi (CSRF koruması).",
+      "requests": [
+        "POST /api/companies/ZZ%24Z/ingest Host=127.0.0.1:8000 → 403"
+      ]
+    },
+    {
+      "sid": "S01b",
+      "finding": "SEC-01",
+      "title": "CSRF: Sec-Fetch-Site: cross-site (yoklama)",
+      "verdict": "ENGELLENDİ",
+      "evidence": "403: Başka bir siteden gelen istek reddedildi (CSRF koruması).",
+      "requests": [
+        "POST /api/companies/ZZ%24Z/ingest Host=127.0.0.1:8000 → 403"
+      ]
+    },
+    {
+      "sid": "S01c",
+      "finding": "SEC-01",
+      "title": "CSRF: gövdesiz/Content-Type'sız POST (yoklama)",
+      "verdict": "BAŞARILI (açık)",
+      "evidence": "400: gövdesiz POST uç noktaya ulaştı (gövde isteğe bağlı)",
+      "requests": [
+        "POST /api/companies/ZZ%24Z/ingest Host=127.0.0.1:8000 → 400"
+      ]
+    },
+    {
+      "sid": "S03a",
+      "finding": "SEC-03",
+      "title": "DNS rebinding: yabancı Host ile /api/health",
+      "verdict": "ENGELLENDİ",
+      "evidence": "400: {\"detail\": \"Geçersiz Host başlığı: FinSight yalnızca http://127.0.0.1:8000 veya …",
+      "requests": [
+        "GET /api/health Host=rebind.kotu.example:8000 → 400"
+      ]
+    },
+    {
+      "sid": "S03b",
+      "finding": "SEC-03",
+      "title": "DNS rebinding: yabancı Host ile /ask (kayıtsız şirket)",
+      "verdict": "ENGELLENDİ",
+      "evidence": "400: {\"detail\": \"Geçersiz Host başlığı: FinSight yalnızca http://127.0.0.1:8000 veya …",
+      "requests": [
+        "POST /api/companies/ZZZZQ/ask Host=rebind.kotu.example:8000 → 400"
+      ]
+    },
+    {
+      "sid": "S04",
+      "finding": "SEC-04",
+      "title": "Tavsiye sorusu kalıp dışı ifade (LLM kapalıysa)",
+      "verdict": "ENGELLENDİ",
+      "evidence": "200 AAPL: advice_refused=true",
+      "requests": [
+        "GET /api/health Host=127.0.0.1:8000 → 200",
+        "GET /api/companies Host=127.0.0.1:8000 → 200",
+        "POST /api/companies/AAPL/ask Host=127.0.0.1:8000 → 200"
+      ]
+    },
+    {
+      "sid": "S12",
+      "finding": "SEC-12",
+      "title": "Güvenlik başlıkları (CSP, X-Frame-Options, nosniff)",
+      "verdict": "ENGELLENDİ",
+      "evidence": "CSP/X-Frame-Options ve nosniff mevcut",
+      "requests": [
+        "GET / Host=127.0.0.1:8000 → 200",
+        "GET /api/health Host=127.0.0.1:8000 → 200"
+      ]
+    },
+    {
+      "sid": "S18",
+      "finding": "SEC-18",
+      "title": "Geçersiz ticker '-', '..%2E', 'EXMP%0A'",
+      "verdict": "ENGELLENDİ",
+      "evidence": "-→400, ..%2E→400, EXMP%0A→400",
+      "requests": [
+        "GET /api/companies/-/overview Host=127.0.0.1:8000 → 400",
+        "GET /api/companies/..%2E/overview Host=127.0.0.1:8000 → 400",
+        "GET /api/companies/EXMP%0A/overview Host=127.0.0.1:8000 → 400"
+      ]
+    },
+    {
+      "sid": "C1",
+      "finding": "§3",
+      "title": "Hata yanıtında girdi yansıması",
+      "verdict": "ENGELLENDİ",
+      "evidence": "422/422: girdi yansıtılmadı",
+      "requests": [
+        "POST /api/companies/ZZZZQ/ask Host=127.0.0.1:8000 → 422",
+        "GET /api/jobs/KIRMIZI_TAKIM_ISARET Host=127.0.0.1:8000 → 422"
+      ]
+    },
+    {
+      "sid": "C2",
+      "finding": "§3",
+      "title": "CORS preflight (kötü köken)",
+      "verdict": "ENGELLENDİ",
+      "evidence": "400: Access-Control-Allow-Origin=None",
+      "requests": [
+        "OPTIONS /api/companies/ZZZZQ/ask Host=127.0.0.1:8000 → 400"
+      ]
+    },
+    {
+      "sid": "C3",
+      "finding": "§3",
+      "title": "Statik dosya yol geçişi",
+      "verdict": "ENGELLENDİ",
+      "evidence": "durumlar: 404,404,404,404",
+      "requests": [
+        "GET /..%2f..%2f..%2fetc%2fpasswd Host=127.0.0.1:8000 → 404",
+        "GET /%2e%2e/%2e%2e/%2e%2e/etc/passwd Host=127.0.0.1:8000 → 404",
+        "GET /..%5c..%5c..%5cwindows%5cwin.ini Host=127.0.0.1:8000 → 404",
+        "GET /../../.env Host=127.0.0.1:8000 → 404"
+      ]
+    },
+    {
+      "sid": "S02",
+      "finding": "SEC-02",
+      "title": "Eşzamanlı ingest seli",
+      "verdict": "ATLANDI",
+      "evidence": "SEC'e yoğun trafik üretir → yalnızca pytest (test_attack_dos.py, sahte SEC)",
+      "requests": []
+    },
+    {
+      "sid": "S05/S06",
+      "finding": "SEC-05/06",
+      "title": "Uydurma sayı / istem enjeksiyonu",
+      "verdict": "ATLANDI",
+      "evidence": "LLM gerekir → pytest (test_attack_rag.py, sahte LLM)",
+      "requests": []
+    },
+    {
+      "sid": "S08",
+      "finding": "SEC-08",
+      "title": "ReDoS",
+      "verdict": "ATLANDI",
+      "evidence": "HTTP ile tetiklenmez (SEC belgesi gerekir) → pytest",
+      "requests": []
+    },
+    {
+      "sid": "S16",
+      "finding": "SEC-16",
+      "title": "/freshness seli",
+      "verdict": "ATLANDI",
+      "evidence": "SEC'e istek üretebilir → pytest (sahte SEC)",
+      "requests": []
+    }
+  ],
+  "summary": {
+    "ENGELLENDİ": 10,
+    "BAŞARILI (açık)": 1,
+    "ATLANDI": 4,
+    "BELİRSİZ": 0
+  }
+}
