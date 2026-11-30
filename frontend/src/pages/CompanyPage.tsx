@@ -3,21 +3,26 @@
 // Sözleşme v1.1: işlenmemiş şirket 404 → "henüz işlenmedi" + veri çekme (FR-15);
 // analyzed=false → yalnızca finansal veri var, künyede "Metin analizini çalıştır".
 // Aşama 4: skorun dayanağı (TTM · dönem · form) ve /freshness → "Yeni rapor yayımlandı" bandı.
+// v1.8: başlıkta her zaman görünen "Yeniden analiz et" (POST /ingest {"analyze": true, "force": true}).
+// FR-16: "PDF olarak kaydet" → yazdırma modu: Soru-Cevap dışındaki tüm sekmeler alt alta render
+// edilir, veriler yüklenince window.print() çağrılır (tarayıcının "PDF olarak kaydet" yolu).
 import { useEffect, useRef, useState } from "react";
-import { LuCloudDownload, LuDownload, LuScanText } from "react-icons/lu";
+import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { LuCloudDownload, LuDownload, LuFileText, LuRotateCcw, LuScanText } from "react-icons/lu";
 import { api, ApiError } from "../api";
 import { ScoreScale } from "../charts/ScoreGauge";
 import { FreshnessBand, FreshnessStatus, freshnessOrNull } from "../components/Freshness";
 import type { FreshnessState } from "../components/Freshness";
 import { IngestPanel } from "../components/IngestPanel";
-import { EmptyState, ErrorCard, Skeleton, Tip, cx } from "../components/ui";
+import { Disclaimer, EmptyState, ErrorCard, FormBadge, Skeleton, Tip, cx } from "../components/ui";
 import { fmtBasisLine, fmtDate, fmtDateTime, fmtFiscalYearEnd, fmtPercent, fmtScore, scoreTone } from "../format";
 import { bandLabel, useI18n } from "../i18n";
 import type { MsgKey } from "../i18n";
 import { useAsync } from "../lib/useAsync";
 import { COMPANY_TABS, hrefFor } from "../router";
 import type { CompanyTab } from "../router";
-import type { Overview, ScoreSummary } from "../types";
+import type { FilingStamp, Overview, ScoreSummary } from "../types";
 import { AskTab } from "./company/AskTab";
 import { FilingsTab } from "./company/FilingsTab";
 import { FinancialsTab } from "./company/FinancialsTab";
@@ -35,6 +40,13 @@ const TAB_LABEL: Record<CompanyTab, MsgKey> = {
   ask: "tab.ask",
   filings: "tab.filings",
 };
+
+/** Yazdırmada (FR-16) basılan sekmeler: Soru-Cevap etkileşimli olduğu için dahil değildir. */
+const PRINT_TABS: CompanyTab[] = COMPANY_TABS.filter((k) => k !== "ask");
+
+/** Yazdırma modu: içerik yüklenene kadar en fazla bu kadar beklenir, sonra yine de yazdırılır. */
+const PRINT_WAIT_MS = 15000;
+const PRINT_POLL_MS = 250;
 
 /** Backend api.TICKER_RE ile aynı: harf, rakam, nokta, tire; en fazla 10 karakter. */
 const TICKER_RE = /^[A-Za-z0-9.-]{1,10}$/;
@@ -125,6 +137,10 @@ function CompanyLoaded({
   const hasData = hasFinancialData(overview);
   const canRunText = hasData && !overview.analyzed;
   const [textRun, setTextRun] = useState(false);
+  const [reanalyze, setReanalyze] = useState(false);
+  const [printAll, setPrintAll] = useState(false);
+  const [printedAt, setPrintedAt] = useState(() => new Date().toISOString());
+  const printRef = useRef<HTMLDivElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   // Dar ekranda etkin sekme kaydırılabilir şeritte görünür kalsın.
   useEffect(() => {
@@ -139,14 +155,89 @@ function CompanyLoaded({
     hasData,
   ]);
 
+  // Ctrl+P dahil her yazdırmada tarih güncellenir; yazdırma bitince yazdırma modu kapanır.
+  useEffect(() => {
+    const before = () => flushSync(() => setPrintedAt(new Date().toISOString()));
+    const after = () => setPrintAll(false);
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+
+  // Yazdırma modu açıldı: tüm sekmelerin verisi gelene (iskelet kalmayana) kadar bekle, sonra yazdır.
+  useEffect(() => {
+    if (!printAll) return undefined;
+    let cancelled = false;
+    let timer = 0;
+    let clean = 0;
+    const started = Date.now();
+    const check = () => {
+      if (cancelled) return;
+      const root = printRef.current;
+      const busy = root?.querySelector(".skeleton, .skeleton-block, [aria-busy='true']") != null;
+      clean = busy ? 0 : clean + 1;
+      if (clean >= 2 || Date.now() - started > PRINT_WAIT_MS) {
+        void document.fonts.ready.then(() => {
+          // İki kare bekle: grafik genişlikleri (ResizeObserver) yerleşsin.
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+              if (cancelled) return;
+              window.print();
+              // Yedek: afterprint gelmeyen ortamlarda (bazı mobil tarayıcılar) yazdırma modu
+              // takılı kalmasın. Masaüstünde print() iletişim kutusu kapanana kadar bekler.
+              setPrintAll(false);
+            }),
+          );
+        });
+        return;
+      }
+      timer = window.setTimeout(check, PRINT_POLL_MS);
+    };
+    timer = window.setTimeout(check, PRINT_POLL_MS);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [printAll]);
+
+  const renderTab = (k: CompanyTab): ReactNode => {
+    switch (k) {
+      case "overview":
+        return <OverviewTab ticker={ticker} overview={overview} />;
+      case "financials":
+        return <FinancialsTab ticker={ticker} cik={overview.company.cik} />;
+      case "ratios":
+        return <RatiosTab ticker={ticker} />;
+      case "tone":
+        return <ToneTab ticker={ticker} />;
+      case "risk":
+        return <RiskTab ticker={ticker} />;
+      case "ask":
+        return <AskTab ticker={ticker} analyzed={overview.analyzed} />;
+      case "filings":
+        return <FilingsTab ticker={ticker} />;
+    }
+  };
+
   return (
-    <div className="page company">
+    <div className={cx("page company", printAll && "is-print-all")}>
+      <PrintHead overview={overview} printedAt={printedAt} all={printAll} />
       <Masthead
         overview={overview}
         hasData={hasData}
         fresh={fresh.state}
         onRetryFresh={fresh.reload}
         onRunText={canRunText && !textRun ? () => setTextRun(true) : undefined}
+        reanalyzeOpen={reanalyze}
+        onReanalyze={() => setReanalyze(true)}
+        printing={printAll}
+        onPrint={() => {
+          setPrintedAt(new Date().toISOString());
+          setPrintAll(true);
+        }}
       />
       <FreshnessBand
         state={fresh.state}
@@ -157,6 +248,24 @@ function CompanyLoaded({
           fresh.reload();
         }}
       />
+      {reanalyze && (
+        <IngestPanel
+          className="text-run reanalyze"
+          ticker={ticker}
+          name={overview.company.name}
+          heading={t("company.reanalyzeHeading")}
+          explain={t("company.reanalyzeConfirm")}
+          startLabel={t("company.reanalyzeStart")}
+          analyze
+          force
+          onCancel={() => setReanalyze(false)}
+          onDone={() => {
+            setReanalyze(false);
+            reload();
+            fresh.reload();
+          }}
+        />
+      )}
       {canRunText && textRun && (
         <IngestPanel
           className="text-run"
@@ -187,15 +296,23 @@ function CompanyLoaded({
               ))}
             </div>
           </nav>
-          <div className="tab-panel" key={`${ticker}-${tab}`}>
-            {tab === "overview" && <OverviewTab ticker={ticker} overview={overview} />}
-            {tab === "financials" && <FinancialsTab ticker={ticker} cik={overview.company.cik} />}
-            {tab === "ratios" && <RatiosTab ticker={ticker} />}
-            {tab === "tone" && <ToneTab ticker={ticker} />}
-            {tab === "risk" && <RiskTab ticker={ticker} />}
-            {tab === "ask" && <AskTab ticker={ticker} analyzed={overview.analyzed} />}
-            {tab === "filings" && <FilingsTab ticker={ticker} />}
-          </div>
+          {printAll ? (
+            <div className="print-all" ref={printRef}>
+              {PRINT_TABS.map((k) => (
+                <section key={k} className="print-section" aria-labelledby={`print-${k}`}>
+                  <h2 id={`print-${k}`} className="print-section-title">
+                    {t(TAB_LABEL[k])}
+                  </h2>
+                  {renderTab(k)}
+                </section>
+              ))}
+            </div>
+          ) : (
+            <div className="tab-panel" key={`${ticker}-${tab}`}>
+              {renderTab(tab)}
+            </div>
+          )}
+          <PrintSources overview={overview} />
         </>
       ) : (
         <div className="not-analyzed">
@@ -203,7 +320,73 @@ function CompanyLoaded({
           <IngestPanel ticker={ticker} name={overview.company.name} onDone={reload} />
         </div>
       )}
+      <p className="print-runfoot" aria-hidden="true">
+        {t("print.runningFoot", { ticker: overview.company.ticker })}
+      </p>
     </div>
+  );
+}
+
+/** Yalnızca yazdırmada görünen üst bilgi: ürün, şirket, ticker, yazdırma tarihi (FR-16). */
+function PrintHead({ overview, printedAt, all }: { overview: Overview; printedAt: string; all: boolean }) {
+  const { t } = useI18n();
+  const c = overview.company;
+  return (
+    <header className="print-head print-only">
+      <p className="print-head-line">
+        <strong>FinSight AI</strong> · {t("print.title")}: {c.name} ({c.ticker}) · CIK {c.cik}
+      </p>
+      <p className="print-head-meta">
+        {t("print.printedAt", { date: fmtDateTime(printedAt) })}
+        {all && <> · {t("print.scope")}</>}
+      </p>
+    </header>
+  );
+}
+
+/** Yalnızca yazdırmada: belgedeki değerlerin dayandığı başvurular (accession) + uyarı (NFR-06, NFR-12). */
+function PrintSources({ overview }: { overview: Overview }) {
+  const { t } = useI18n();
+  const seen = new Set<string>();
+  const rows: FilingStamp[] = [];
+  const add = (f: FilingStamp | null | undefined) => {
+    if (!f || seen.has(f.accession_no)) return;
+    seen.add(f.accession_no);
+    rows.push(f);
+  };
+  add(overview.score?.as_of_filing);
+  add(overview.latest_filing);
+  overview.latest_filings.forEach(add);
+  return (
+    <section className="print-sources print-only" aria-labelledby="print-sources-title">
+      <h2 id="print-sources-title" className="print-section-title">
+        {t("print.sources")}
+      </h2>
+      <p className="print-sources-note">{t("print.sourcesNote")}</p>
+      {rows.length > 0 && (
+        <table className="data-table print-sources-table">
+          <thead>
+            <tr>
+              <th scope="col">{t("filings.form")}</th>
+              <th scope="col">{t("filings.filed")}</th>
+              <th scope="col">{t("filings.accession")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((f) => (
+              <tr key={f.accession_no}>
+                <td>
+                  <FormBadge form={f.form} />
+                </td>
+                <td className="nowrap">{fmtDate(f.filing_date)}</td>
+                <td className="tnum">{f.accession_no}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <Disclaimer text={overview.disclaimer} />
+    </section>
   );
 }
 
@@ -292,12 +475,20 @@ function Masthead({
   fresh,
   onRetryFresh,
   onRunText,
+  reanalyzeOpen,
+  onReanalyze,
+  printing,
+  onPrint,
 }: {
   overview: Overview;
   hasData: boolean;
   fresh: FreshnessState;
   onRetryFresh: () => void;
   onRunText?: () => void;
+  reanalyzeOpen: boolean;
+  onReanalyze: () => void;
+  printing: boolean;
+  onPrint: () => void;
 }) {
   const { t, lang } = useI18n();
   const c = overview.company;
@@ -388,6 +579,29 @@ function Masthead({
               <LuDownload aria-hidden="true" />
               {t("company.downloadCsv")}
             </a>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onPrint}
+              disabled={printing}
+              aria-label={t("company.savePdfLabel", { ticker: c.ticker })}
+            >
+              <LuFileText aria-hidden="true" />
+              {printing ? t("company.preparingPdf") : t("company.savePdf")}
+            </button>
+            {overview.analyzed && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={onReanalyze}
+              disabled={reanalyzeOpen}
+              aria-expanded={reanalyzeOpen}
+              title={t("company.reanalyzeHint")}
+            >
+              <LuRotateCcw aria-hidden="true" />
+              {t("company.reanalyze")}
+            </button>
+            )}
           </div>
         </div>
       )}

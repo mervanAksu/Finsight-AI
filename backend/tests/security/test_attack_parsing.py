@@ -72,6 +72,51 @@ def test_sec08_normal_text_still_split():
     assert len(out) == 3
 
 
+# FR-07 bölüm ayıklayıcı (``extract_sections``): dizin satırı / sayfa bilgisi desenleri ve
+# çıplak başlık yedeği. Önceki sürümde ``_INDEX_LINE`` satır sonuna sabitlenmemiş iç içe
+# niceleyiciyle O(L²) idi ("1, " * 5000 → 4,1 sn; 100 KB'lık satır dakikalar). Sınır, süreç
+# açılışı ve yük altındaki makine için cömert tutuldu; doğrusal sürüm 0,7 sn altındadır.
+FR07_LIMIT_SECONDS = 3.0
+_FR07_PAYLOADS = {
+    # Tek satırda 100 KB virgüllü sayı dizisi; "Item" gövdesi olarak dizin denetiminden geçer.
+    "index_line_item": "'Item 1A. Risk Factors\\n' + '1, ' * 33_334 + 'x\\n"
+                       "Item 1B. Unresolved Staff Comments\\nNone.\\n'",
+    # Aynı satır çıplak başlık yedeğinde (Intel tarzı) ve 10-Q yolunda.
+    "index_line_bare": "'Risk Factors\\n' + 'word ' * 60 + '\\n' + '1, ' * 33_334 + 'x\\nExhibits\\n'",
+    # Bölüm sonundaki 100 KB'lık "item 1, item 1, ..." satırı sayfa bilgisi kırpmasından geçer.
+    "trailing_noise": "'Item 1A. Risk Factors\\n' + 'word ' * 300 + '\\n' + 'item 1, ' * 12_500 + "
+                      "'\\nItem 1B. Unresolved Staff Comments\\nNone.\\n'",
+    # 8000 satırlık içindekiler ("Risk Factors 12"): her eşleşmede metnin başını bölmek karesel.
+    "toc_lines": "'\\n'.join(['Overview 3', 'Risk Factors 12'] * 4000) + '\\nRisk Factors\\n' + "
+                 "'word ' * 300 + '\\nExhibits\\n'",
+    # Bitişi olmayan 8000 çıplak MD&A başlığı: her aday metnin kalanını yeniden taramamalı.
+    "bare_starts": "'\\n'.join([\"Management's Discussion and Analysis\", 'word ' * 60] * 8000)",
+    # Binlerce kısa "Item" adayı: her aday için bitiş / PART II / herhangi "Item" araması
+    # metnin başından taranmamalı (önceki sürüm: sırasıyla 36,8 / 7,3 / 6,2 sn).
+    "item2_short_10q": "\"Item 2. Management's Discussion and Analysis\\nshort.\\nItem 3. Quant\\n\""
+                       " * 8000",
+    "item1a_short_10k": "'Item 1A. Risk Factors\\nshort.\\nItem 1B. Unresolved\\n' * 4000",
+    "item1a_no_end": "'Item 1A. Risk Factors\\nshort words here now.\\n' * 4000",
+}
+
+
+@pytest.mark.parametrize("name", sorted(_FR07_PAYLOADS))
+def test_sec08_fr07_section_extraction_is_linear(name):
+    """SEC-08 (CWE-1333) / FR-07 — Saldırganın amacı: ayıklayıcının dizin satırı ve sayfa
+    bilgisi desenlerini uzun satır veya çok sayıda başlıkla karesel zamana sokup analiz işini
+    kilitlemek. Hedef: ``text_extract.extract_sections`` (10-K ve 10-Q). Beklenen: < 3 sn."""
+    # Süre içe aktarmadan (bs4/lxml ~0,6 sn) ve yük kurulumundan SONRA başlar: yalnızca
+    # ayıklayıcı ölçülür, yüklü CI makinesinde de kararlı kalır.
+    elapsed = _run_with_limit(
+        "from finsight.text_extract import extract_sections, _trim_trailing_noise\n"
+        f"t = {_FR07_PAYLOADS[name]}\n"
+        "t0 = time.perf_counter()\n"
+        "_trim_trailing_noise(t, 0, len(t))\n"
+        "extract_sections(t, '10-K'); extract_sections(t, '10-Q')", FR07_LIMIT_SECONDS)
+    assert elapsed is not None and elapsed < FR07_LIMIT_SECONDS, \
+        f"extract_sections sınırı aştı ({name}): {elapsed!r} sn (None = süreç öldürüldü)"
+
+
 # --------------------------------------------------------------------------- SEC-18
 
 

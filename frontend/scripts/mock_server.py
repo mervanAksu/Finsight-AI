@@ -30,6 +30,10 @@ kapasitesi dolu, Retry-After 30), `ingest-503` (veritabanı meşgul, Retry-After
 (dakikalık soru sınırı, Retry-After 42), `post-403` (başka siteden istek; tüm POST'lar).
 Metinler backend `api.py` ile aynıdır.
 
+v1.8: `POST /ingest` gövdesinde `{"analyze": true, "force": true}` kabul edilir (zorla yeniden
+analiz; iş adımları gerçek backend'deki gibi aynıdır). `analyze: false` iken
+`force` yok sayılır. Çalışan iş varsa onun kimliği döner.
+
 Soru-Cevap: soruda "bulunamadı"/"kripto" → `not_found`, "alıntı" → `extractive`, "gömme" →
 `warning` alanı; "almalı mıyım" gibi tavsiye soruları → `advice_refused: true` ve cevabın başında
 sabit ret cümlesi. Metin analizi yapılmamış şirkette her soru `not_found` döner.
@@ -307,7 +311,10 @@ class Handler(SimpleHTTPRequestHandler):
             if company_record(ticker) is None:
                 self._error(404, f"'{ticker}' SEC şirket listesinde bulunamadı.")
                 return
-            analyze = self._body().get("analyze", True) is not False
+            body = self._body()
+            analyze = body.get("analyze", True) is not False
+            # v1.8: force yalnızca analyze ile anlamlı; analyze: false iken yok sayılır.
+            force = analyze and body.get("force") is True
             with STATE_LOCK:
                 for job in JOBS.values():
                     if job["ticker"] == ticker and job_view(job)["status"] in ("queued", "running"):
@@ -316,7 +323,7 @@ class Handler(SimpleHTTPRequestHandler):
                 jid = NEXT_JOB[0]
                 NEXT_JOB[0] += 1
                 JOBS[jid] = {"id": jid, "ticker": ticker, "t0": time.time(), "started_at": now_iso(),
-                             "analyze": analyze}
+                             "analyze": analyze, "force": force}
             self._json({"job_id": jid, "status": "queued"}, 202)
             return
         if len(parts) == 4 and parts[:2] == ["api", "companies"] and parts[3] == "ask":

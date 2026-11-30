@@ -3134,3 +3134,236 @@ table {
   left: 0;
   display: inline-block;
 }
+
+/* ------------------------------------------------------------------ Yeniden analiz (v1.8) */
+.ingest-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.reanalyze .ingest-explain {
+  max-width: 72ch;
+}
+
+/* ------------------------------------------------------------------ Yazdırma / PDF (FR-16) */
+/* Ekranda yalnızca yazdırmaya ait öğeler gizli; yazdırma modunda (tüm sekmeler) bölüm başlıkları görünür. */
+.print-only,
+.print-runfoot {
+  display: none;
+}
+.print-all {
+  display: grid;
+  gap: 40px;
+}
+.print-section-title {
+  margin: 0 0 16px;
+  padding-top: 10px;
+  border-top: 2px solid var(--rule-strong);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@page {
+  size: A4;
+  margin: 12mm 11mm 14mm;
+}
+
+@media print {
+  /* Açık tema zorunlu: koyu temada da yazdırma açık tokenlarla yapılır. */
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --paper: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #eef0ec;
+    --latest-bg: #eef4f5;
+    --rule: #d8dcd5;
+    --rule-ctl: #828b93;
+    --rule-strong: #1a1f24;
+    --ink: #161a1f;
+    --ink-2: #48515b;
+    --ink-3: #5f6872;
+    --accent: #0b5a73;
+    --accent-hover: #084558;
+    --accent-soft: #e2eef1;
+    --on-accent: #ffffff;
+    --mark: #fbe38e;
+    --mark-soft: #fdf3c9;
+    --mark-ink: #161a1f;
+    --positive: #17784a;
+    --positive-soft: #e3f1e9;
+    --negative: #b3261e;
+    --negative-soft: #fbe8e6;
+    --warning: #8a5a00;
+    --warning-soft: #fff3d1;
+    --warning-rule: #c98f12;
+    --chart-1: #0b5a73;
+    --chart-2: #7fa9b6;
+    --chart-3: #a1661b;
+    --chart-4: #5e5a99;
+    --neutral-seg: #c3c9c5;
+    --gutter: 14px;
+  }
+  html,
+  body {
+    background: #ffffff;
+  }
+  body {
+    font-size: 12.5px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Gezinme, düğmeler, arama, sekme çubuğu, ipuçları ve iş panelleri basılmaz. */
+  .topbar,
+  .footer,
+  .skip-link,
+  .tabs,
+  .mh-actions,
+  .fresh-band,
+  .ingest,
+  .btn,
+  .icon-btn,
+  .text-btn,
+  .icon-link,
+  .segmented,
+  .tip-bubble,
+  .source-hint,
+  .back-link {
+    display: none !important;
+  }
+  .print-only {
+    display: block;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+  /* Uyarı satırı her sayfanın altında tekrarlanır (tablo alt bilgisi grubu, Chromium). */
+  .page.company {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+  }
+  .print-runfoot {
+    display: table-footer-group;
+    color: var(--ink-3);
+    font-size: 10px;
+  }
+  .print-runfoot::before {
+    content: "";
+    display: block;
+    height: 6px;
+  }
+
+  .print-head {
+    padding-bottom: 6px;
+    border-bottom: 2px solid var(--rule-strong);
+  }
+  .print-head p {
+    margin: 0;
+  }
+  .print-head-line {
+    font-size: 13px;
+  }
+  .print-head-meta {
+    color: var(--ink-2);
+    font-size: 11px;
+  }
+
+  .masthead {
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 12px 24px;
+    /* Sağdaki bant etiketi ("Zayıf") sayfa kenarında kırpılmasın. */
+    padding: 14px 6px 12px 0;
+  }
+  .mh-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mh-name {
+    font-size: 26px;
+  }
+  .mh-score-num {
+    font-size: 42px;
+  }
+
+  /* Izgara: yan yana iki sütun en fazla; dar bölümler tam genişlik. */
+  .grid-12 {
+    gap: var(--gutter);
+  }
+  .span-4,
+  .span-5,
+  .span-6,
+  .span-7,
+  .span-8 {
+    grid-column: span 12;
+  }
+  .panel-sheet {
+    padding: 12px 14px 14px;
+  }
+
+  .print-all {
+    display: block;
+  }
+  .print-section + .print-section,
+  .print-sources {
+    break-before: page;
+  }
+  .print-section-title {
+    font-size: 19px;
+    break-after: avoid;
+  }
+  .panel-head,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  /* Grafikler sayfaya sığar (viewBox ile ölçeklenir); satırlar ve küçük bloklar bölünmez. */
+  .chart {
+    height: auto !important;
+  }
+  svg {
+    max-width: 100%;
+    height: auto;
+  }
+  .chart,
+  .score-scale,
+  .mh-score,
+  .disclaimer,
+  .state-card,
+  tr,
+  li {
+    break-inside: avoid;
+  }
+  thead {
+    display: table-header-group;
+  }
+  .table-wrap {
+    overflow: visible;
+  }
+  .data-table {
+    width: 100%;
+    font-size: 11.5px;
+  }
+  .figure {
+    text-decoration: none;
+    border-bottom: 0;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .print-sources-note {
+    max-width: 72ch;
+    color: var(--ink-2);
+  }
+  .print-sources-table {
+    margin: 8px 0 16px;
+  }
+}

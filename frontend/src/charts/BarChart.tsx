@@ -88,7 +88,7 @@ export function BarChart({ periods, series, height = 260, ariaLabel, showValueLa
   return (
     <div className="chart" ref={ref} style={{ height }}>
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={ariaLabel}>
+        <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel}>
           <defs>
             {series.map((s) => (
               <pattern key={s.key} id={`${uid}-h-${s.key}`} width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
