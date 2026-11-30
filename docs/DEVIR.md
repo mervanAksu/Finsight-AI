@@ -46,7 +46,7 @@ karşılaştırılmaz.
 
 | Ölçüm | Değer |
 | --- | --- |
-| Testler / kapsam | 1024 geçti, 1 xfail; satır kapsamı %94,9 |
+| Testler / kapsam | 1024 geçti, 1 xfail; satır kapsamı %94,9 (dal `feat/fr07-ayiklama` sonrası 1184 geçti) |
 | `bench_pipeline` (MSFT, önbelleksiz) | 176,2 sn; duygu %88,6, 13,7 cümle/sn; model yükleme 78,9 sn |
 | Yük testi (10 kullanıcı), önce | NFR-04 sağlanmadı: özet ekranı p95 3,09 sn (`/ask` hariç 2,44 sn) |
 | | NFR-05 başarılı isteklerde sağlandı: p95 1,56 sn; `/ask` hataları hep 429 (SEC-03 sınırı) |
@@ -72,7 +72,9 @@ Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
   gerekir. fp16 bu kartlarda hız kazandırmaz. Bu adım isteğe bağlı.
 - Windows'ta tam `pytest` (30 Kasım 2026, dc47560): 1011 geçti, 2 xfail, atlanan yok; commit
   1223ffc düzeltmeleri doğrulandı. `fix/p0-dogruluk` dalında: 1023 geçti, 2 xfail.
-- `ruff` kullanıcı Python'unda kurulu değil (`pip install ruff` gerekir).
+- `ruff` 0.17.6 kurulu (30 Kasım 2026).
+- `tests/security/test_attack_parsing.py` içindeki eski 1 sn'lik SEC-08 zaman testleri makine
+  yüklüyken (paralel ajanlar) ara sıra düşer; tek başına geçer.
 
 ## Verilmiş kararlar (tekrar tartışma)
 
@@ -102,19 +104,24 @@ Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
      `score_notes` (sözleşme v1.6), arayüzde gösterim; `finsight.bench_score` duyarlılık
      analizi (`docs/olcumler/README.md` §6: sıralama kararlı, eksik bileşen en etkili,
      sınıra yakın bant kırılgan).
-   - Kayıtlı skorların çoğu (AAPL, AMD, COHR, NFLX, NVDA, WVE) Aşama 4 öncesi yöntemle (v1,
-     MD&A tonu son 10-K'dan); arayüzde "Güncelle" ile yeniden analiz edilince v2'ye geçer
-     (`/compare` artık bunu "farklı yöntem sürümü" notuyla gösteriyor). 4. rapor ekran
-     görüntülerinden önce yapılmalı.
+   - ~~Eski (v1) skorların yenilenmesi~~ yapıldı (30 Kasım, dal `feat/fr07-ayiklama`):
+     9 şirket `python -m finsight.ingest <T> --analyze --force` ile yeniden analiz edildi;
+     hepsi v2 yöntemi, 6 bölüm, risk farkı ve çeyreklik veri. Yeni skorlar: INTC 51,2,
+     AAPL 66,8, AMD 84,2, COHR 58,9, NFLX 78,7, NVDA 89,8, WVE 44,0, MSFT 82,7, PLTR 93,7.
+     Önceki veritabanı yedeği: `backend/finsight.backup-20261130-fr07.db`.
    - FR-05 QoQ yapıldı (aşağıda 3. madde).
-3. ~~FR-05 QoQ~~ (dal `feat/fr05-ceyreklik`; sözleşme v1.7, `xbrl.extract_quarterly`,
-   `company.quarterly` JSON sütunu — tablo sayısı 13 kaldı). Mevcut şirketlerde veri
-   "Güncelle" ile çekilince görünür. Sırada: FR-16 PDF dışa aktarma.
+3. ~~FR-05 QoQ~~ (PR #4, main). ~~FR-16 PDF~~ yapıldı: şirket sayfasında "PDF olarak kaydet"
+   (tarayıcı yazdırma; tüm sekmeler, kaynak başvurular, uyarı). CSV zaten vardı.
+   ~~Zorla yeniden analiz~~ (sözleşme v1.8): `POST /ingest {"force": true}` ve arayüzde
+   "Yeniden analiz et" (yalnızca analiz edilmiş şirketlerde). Tazelik bandındaki "Güncelle"
+   yalnızca yeni rapor varken görünür ve artımlıdır; eski analizi yenilemez.
 4. Manuel doğrulamalar:
-   - XBRL ↔ 10-K tabloları: MSFT (FY2026 10-K + Q1 FY2027 10-Q) ve AAPL (FY2026 10-K) için
-     yapıldı → `tests/test_golden_financials.py` (12 kalem × 3 yıl, 10 oran, TTM). Diğer
-     şirketler (NVDA, AMD, NFLX…) aynı yöntemle eklenebilir.
-   - FR-07: bölüm ayıklamanın 10 şirkette doğrulanması.
+   - ~~XBRL ↔ 10-K tabloları~~: MSFT, AAPL, NVDA, AMD → `tests/test_golden_financials.py`.
+     AMD notu: OCF durdurulan faaliyetleri içerir, capex yalnızca sürdürülen faaliyetler
+     (XBRL etiketi böyle); FCF marjı bu karışımı taşır. Karar verilmedi.
+   - ~~FR-07 bölüm ayıklama, 10 şirket~~: önce 8/10, sonra 10/10
+     (`docs/olcumler/fr07-bolum-dogrulama.md`). Intel ve JPM "Item" başlığı kullanmıyordu
+     (çapraz referans dizini); çıplak başlık yedeği eklendi. İki inceleme turu.
 
 P0 inceleme bulguları (30 Kasım, ChatGPT ↔ Claude karşılaştırması; dal `fix/p0-dogruluk`):
 - B1 yapıldı: `debt_to_equity` etiketi "Yükümlülük / özkaynak" (pay toplam yükümlülük; anahtar
