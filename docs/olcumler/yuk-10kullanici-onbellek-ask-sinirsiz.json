@@ -1,0 +1,313 @@
+{
+  "tool": "finsight.bench_api",
+  "label": "ASUS X515JF, CPU, SQLite, FinBERT + MiniLM, LLM kapalı; NFR-04 önbelleği; FINSIGHT_ASK_PER_MINUTE=600 (yalnızca NFR-05 ölçümü için)",
+  "started_at": "2026-11-30T00:42:01Z",
+  "base_url": "http://127.0.0.1:8000",
+  "ticker": "MSFT",
+  "compare_with": null,
+  "users": 10,
+  "duration_s": 120.0,
+  "wall_s": 120.457,
+  "think_ms": 0.0,
+  "seed": 42,
+  "warmup_rounds": 1,
+  "warmup_errors": 0,
+  "actions": [
+    {
+      "name": "health",
+      "weight": 0.5,
+      "requests": [
+        "GET /api/health"
+      ]
+    },
+    {
+      "name": "companies",
+      "weight": 1.0,
+      "requests": [
+        "GET /api/companies"
+      ]
+    },
+    {
+      "name": "search",
+      "weight": 1.0,
+      "requests": [
+        "GET /api/companies/search?q=…"
+      ]
+    },
+    {
+      "name": "overview_screen",
+      "weight": 4.0,
+      "requests": [
+        "GET /api/companies/{ticker}/overview",
+        "GET /api/companies/{ticker}/score"
+      ]
+    },
+    {
+      "name": "financials",
+      "weight": 2.0,
+      "requests": [
+        "GET /api/companies/{ticker}/facts",
+        "GET /api/companies/{ticker}/ratios"
+      ]
+    },
+    {
+      "name": "filings",
+      "weight": 1.0,
+      "requests": [
+        "GET /api/companies/{ticker}/filings"
+      ]
+    },
+    {
+      "name": "risk_tab",
+      "weight": 1.0,
+      "requests": [
+        "GET /api/companies/{ticker}/sentiment",
+        "GET /api/companies/{ticker}/risk-changes"
+      ]
+    },
+    {
+      "name": "export",
+      "weight": 0.5,
+      "requests": [
+        "GET /api/companies/{ticker}/export.csv"
+      ]
+    },
+    {
+      "name": "ask",
+      "weight": 1.0,
+      "requests": [
+        "POST /api/companies/{ticker}/ask"
+      ]
+    }
+  ],
+  "server": {
+    "status": "ok",
+    "version": "0.3.0",
+    "models": {
+      "sentiment": "ProsusAI/finbert",
+      "embedding": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "llm": {
+        "provider": "none",
+        "model": null,
+        "enabled": false
+      },
+      "loaded": {
+        "sentiment": false,
+        "embedding": true
+      }
+    },
+    "sec": {
+      "user_agent_configured": true,
+      "json_ttl_seconds": 3600
+    },
+    "auto_refresh_minutes": 0
+  },
+  "company_analyzed": true,
+  "client": {
+    "python": "3.12.2",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "endpoints": {
+    "GET /api/health": {
+      "requests": 101,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 6.5,
+      "p95_ms": 31.3,
+      "p99_ms": 74.8,
+      "max_ms": 106.4,
+      "mean_ms": 10.8,
+      "rps": 0.84
+    },
+    "GET /api/companies/{ticker}/sentiment": {
+      "requests": 213,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 25.5,
+      "p95_ms": 74.8,
+      "p99_ms": 141.2,
+      "max_ms": 223.3,
+      "mean_ms": 32.3,
+      "rps": 1.77
+    },
+    "GET /api/companies": {
+      "requests": 219,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 63.5,
+      "p95_ms": 146.1,
+      "p99_ms": 203.5,
+      "max_ms": 219.0,
+      "mean_ms": 72.1,
+      "rps": 1.82
+    },
+    "GET /api/companies/{ticker}/overview": {
+      "requests": 889,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 422.9,
+      "p95_ms": 682.0,
+      "p99_ms": 1019.9,
+      "max_ms": 1778.0,
+      "mean_ms": 445.3,
+      "rps": 7.38
+    },
+    "GET /api/companies/{ticker}/score": {
+      "requests": 889,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 15.5,
+      "p95_ms": 53.6,
+      "p99_ms": 172.5,
+      "max_ms": 856.7,
+      "mean_ms": 24.7,
+      "rps": 7.38
+    },
+    "ekran: şirket özeti (overview + score)": {
+      "requests": 889,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 442.5,
+      "p95_ms": 742.8,
+      "p99_ms": 1247.6,
+      "max_ms": 1867.9,
+      "mean_ms": 470.0,
+      "rps": 7.38
+    },
+    "GET /api/companies/{ticker}/risk-changes": {
+      "requests": 213,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 116.5,
+      "p95_ms": 238.0,
+      "p99_ms": 326.3,
+      "max_ms": 411.6,
+      "mean_ms": 127.6,
+      "rps": 1.77
+    },
+    "GET /api/companies/search?q=…": {
+      "requests": 270,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 38.7,
+      "p95_ms": 101.9,
+      "p99_ms": 189.2,
+      "max_ms": 336.8,
+      "mean_ms": 47.9,
+      "rps": 2.24
+    },
+    "GET /api/companies/{ticker}/filings": {
+      "requests": 228,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 142.0,
+      "p95_ms": 256.3,
+      "p99_ms": 349.7,
+      "max_ms": 894.3,
+      "mean_ms": 152.2,
+      "rps": 1.89
+    },
+    "GET /api/companies/{ticker}/facts": {
+      "requests": 479,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 370.6,
+      "p95_ms": 628.1,
+      "p99_ms": 793.5,
+      "max_ms": 1228.7,
+      "mean_ms": 384.1,
+      "rps": 3.98
+    },
+    "GET /api/companies/{ticker}/ratios": {
+      "requests": 479,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 224.8,
+      "p95_ms": 423.8,
+      "p99_ms": 579.8,
+      "max_ms": 707.9,
+      "mean_ms": 243.2,
+      "rps": 3.98
+    },
+    "POST /api/companies/{ticker}/ask": {
+      "requests": 205,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 1527.9,
+      "p95_ms": 2758.8,
+      "p99_ms": 3862.0,
+      "max_ms": 4498.5,
+      "mean_ms": 1672.0,
+      "rps": 1.7
+    },
+    "GET /api/companies/{ticker}/export.csv": {
+      "requests": 109,
+      "errors": 0,
+      "error_rate": 0.0,
+      "error_kinds": {},
+      "p50_ms": 383.5,
+      "p95_ms": 639.0,
+      "p99_ms": 725.3,
+      "max_ms": 791.6,
+      "mean_ms": 391.2,
+      "rps": 0.9
+    }
+  },
+  "total": {
+    "requests": 4294,
+    "errors": 0,
+    "error_rate": 0.0,
+    "error_kinds": {},
+    "p50_ms": 174.6,
+    "p95_ms": 944.8,
+    "p99_ms": 1794.7,
+    "max_ms": 4498.5,
+    "mean_ms": 280.0,
+    "rps": 35.65
+  },
+  "nfr": [
+    {
+      "nfr": "NFR-04",
+      "description": "Özet ekranı p95 < 2 sn",
+      "series": "ekran: şirket özeti (overview + score)",
+      "stat": "p95_ms",
+      "target_ms": 2000.0,
+      "measured_ms": 742.8,
+      "met": true,
+      "note": null
+    },
+    {
+      "nfr": "NFR-04",
+      "description": "GET /overview p95 < 2 sn",
+      "series": "GET /api/companies/{ticker}/overview",
+      "stat": "p95_ms",
+      "target_ms": 2000.0,
+      "measured_ms": 682.0,
+      "met": true,
+      "note": null
+    },
+    {
+      "nfr": "NFR-05",
+      "description": "Soru-cevap p95 < 10 sn",
+      "series": "POST /api/companies/{ticker}/ask",
+      "stat": "p95_ms",
+      "target_ms": 10000.0,
+      "measured_ms": 2758.8,
+      "met": true,
+      "note": null
+    }
+  ],
+  "notes": []
+}
