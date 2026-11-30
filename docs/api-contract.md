@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.4)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.6)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -336,6 +336,48 @@ seriden TTM (süreli) veya E_Q 10-Q bilanço (anlık) noktası —
 `sec.json_ttl_seconds` (submissions/companyfacts önbellek süresi, `FINSIGHT_SEC_JSON_TTL`,
 varsayılan 3600, en az 300) ve üst düzeyde `auto_refresh_minutes` (`FINSIGHT_AUTO_REFRESH_MINUTES`;
 0 = kapalı, açıksa en az 30). Geçersiz değerde uygulama `ConfigError` ile başlamaz.
+
+## v1.6 — Skor kapsamı ve karşılaştırılabilirlik (P1, yalnızca ekleme)
+
+Amaç: iki skorun farklı gösterge kümeleriyle hesaplanıp hesaplanmadığı ve yöntemin şirkete
+uygun olup olmadığı yanıtta yapılandırılmış alan olarak görünsün (önceden yalnızca
+`explanation` metnindeydi). Puan hesabı, ağırlıklar ve eşikler değişmedi (`weights_version`
+`"v1-2026-11"`, `method_version` `"v2-2026-11-ttm"`).
+
+### /score, /overview.score ve /compare.companies[].score — ek alanlar
+
+```jsonc
+{"coverage": 0.85,          // kullanılan ağırlık / toplam ağırlık (0–1); skor üretilmediyse de dolu
+ "used_weight": 85,         // hesaplanabilen bileşenlerin ağırlık toplamı
+ "total_weight": 100,
+ "applicability": {"status": "standard",   // "standard" | "limited"
+                   "note": null}}          // "limited" ise Türkçe açıklama
+```
+
+- `coverage`, v1.6 öncesinde kaydedilmiş skorlarda bileşenlerin `weight` ve `available`
+  alanlarından türetilir (yeniden analiz gerekmez). Bileşen listesi boşsa (skor yok) `null`.
+- `applicability.status = "limited"`: şirketin SIC kodu 6000–6799 (finans, sigorta, gayrimenkul).
+  Bu kuruluşlarda dönen varlık / kısa vadeli yükümlülük ayrımı ve kaldıraç ölçütleri genel
+  sanayi şirketleriyle aynı anlamı taşımaz; skor yine hesaplanır ama uyarıyla döner. SIC yoksa
+  veya bu aralıkta değilse `"standard"`. Şirket bilgisi olmadan üretilen görünümde `null`
+  (API'deki üç uç nokta her zaman şirketle üretir).
+- `/compare.companies[].score` yalnızca `total`, `band`, kapsam alanları (`coverage`, `used_weight`,
+  `total_weight`), `applicability`, `basis`,
+  `as_of_period`, `method_version` taşır (ScoreBrief genişletildi). `/companies` listesindeki `score` değişmedi.
+
+### /compare — ek alan
+
+```jsonc
+{"score_notes": ["Skorlar farklı gösterge kapsamıyla hesaplandı (kullanılan ağırlık: MSFT %100, JPM %70); eksik bileşenlerin ağırlığı kalanlara dağıtıldığı için toplamlar doğrudan kıyaslanamaz.",
+                 "JPM: finans, sigorta veya gayrimenkul sektöründe (SIC 6000–6799); skor yöntemi bu kuruluşlar için tasarlanmadı."]}
+```
+
+Skorlar doğrudan karşılaştırılamıyorsa nedenler (Türkçe, sıralı; karşılaştırılabilirse `[]`).
+Üretildiği durumlar: kapsam (`coverage`) farklı, dayanak (`basis`) farklı, `as_of_period`
+farkı 45 günden fazla (farklı çeyrek sonları; 52–53 haftalık mali yıl kaymaları değil; bir
+aylık mali yıl sonu farkı da not almaz, ör. Ocak sonu ↔ Aralık sonu),
+`method_version` farklı, bir şirketin `applicability` değeri `"limited"` (bu not skoru olan
+tek şirket olsa da verilir). Skoru olmayan şirket nota girmez.
 
 ## v1.5 — Güvenlik sertleştirmesi (yalnızca ekleme; `docs/guvenlik/duzeltmeler.md`)
 

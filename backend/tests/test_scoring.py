@@ -120,7 +120,9 @@ def test_output_shape_and_explanations():
     # v1.4 (docs/asama4-sozlesme.md §3): basis, as_of_filing, data_through, method_version
     assert set(r) == {"total", "band", "as_of_period", "weights_version", "components",
                       "missing_components", "explanation", "basis", "as_of_filing",
-                      "data_through", "method_version", "basis_notes"}
+                      "data_through", "method_version", "basis_notes",
+                      # v1.6 (docs/api-contract.md): kapsam
+                      "coverage", "used_weight", "total_weight"}
     assert r["basis"] == "annual" and r["method_version"] == "v2-2026-11-ttm"
     assert r["data_through"] == r["as_of_period"]
     assert [c["key"] for c in r["components"]] == [c["key"] for c in COMPONENTS]

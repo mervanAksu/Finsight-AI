@@ -387,7 +387,8 @@ def test_compare_view_shape(ratios, score):
                 "ratios": compute_ratios({}, 3), "score": None}]
     body = compare_view(entries)
     strict_json(body)
-    assert set(body) == {"ratio_meta", "companies", "disclaimer"}
+    assert set(body) == {"ratio_meta", "companies", "score_notes", "disclaimer"}
+    assert body["score_notes"] == []  # skoru olan tek şirket: kıyas notu yok (v1.6)
     assert body["ratio_meta"][0] == {"key": "gross_margin", "label": "Brüt kâr marjı",
                                      "unit": "percent", "higher_is_better": True}
     first, second = body["companies"]
@@ -396,7 +397,10 @@ def test_compare_view_shape(ratios, score):
                           "as_of_period"}
     assert first["basis"] == "annual" and first["as_of_period"] == first["period_end"]
     assert first["period_end"] == "2025-06-30"
-    assert first["score"] == {"total": score["total"], "band": score["band"]}
+    # v1.6: ScoreBrief kapsam, uygulanabilirlik ve dayanakla genişletildi
+    assert set(first["score"]) == {"total", "band", "coverage", "used_weight", "total_weight",
+                                   "applicability", "basis", "as_of_period", "method_version"}
+    assert first["score"]["total"] == score["total"] and first["score"]["band"] == score["band"]
     assert set(first["ratios"]) == {d["key"] for d in RATIO_DEFS}
     assert first["ratios"]["net_margin"] == pytest.approx(0.2)
     assert second["period_end"] is None and second["score"] is None

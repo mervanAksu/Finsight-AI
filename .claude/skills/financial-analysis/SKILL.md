@@ -108,6 +108,14 @@ Her bileşen için `explanation` Türkçe tek cümle: hangi gösterge, değeri v
 Örnek: "Net kâr marjı %24,3 (eşik %0–%20 → 100 puan)." Bu ağırlık ve eşikler doğrulanmış
 bir model değildir; başlangıç önerisidir ve 4. aşamada duyarlılık analizine tabi tutulur.
 
+**Kapsam ve uygulanabilirlik (API sözleşmesi v1.6; puan hesabı değişmez):**
+- `coverage = used_weight / total_weight` (kullanılabilen bileşenlerin ağırlığı / 100) skorla
+  birlikte döner. Kapsamı farklı iki skor doğrudan kıyaslanmaz (`/compare.score_notes`).
+- SIC 6000–6799 (finans, sigorta, gayrimenkul) şirketlerde `applicability.status = "limited"`:
+  skor hesaplanır ama uyarıyla döner (cari oran ve kaldıraç ölçütleri bu kuruluşlarda aynı
+  anlamı taşımaz).
+- Duyarlılık analizi: `python -m finsight.bench_score` (sonuçlar `docs/olcumler/README.md` §6).
+
 ## 4. Son on iki ay (TTM) — dinamik seri (Aşama 4, yöntem sürümü `v2-2026-11-ttm`)
 
 Kaynak: `docs/asama4-sozlesme.md` §2–3. Kod: `xbrl.extract_ttm`, `xbrl.build_dynamic`,

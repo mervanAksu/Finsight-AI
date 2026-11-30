@@ -311,8 +311,45 @@ def _as_of_filing(view: _FactView) -> dict | None:
             "filing_date": best.get("filed")}
 
 
+# ---- kapsam ve uygulanabilirlik (sözleşme v1.6) ----
+
+# SEC SIC bölümü "Finance, Insurance, and Real Estate": 6000–6799.
+FINANCIAL_SIC_RANGE = (6000, 6799)
+NOTE_FINANCIAL = ("Bu şirket finans, sigorta veya gayrimenkul sektöründe (SIC 6000–6799). "
+                  "Skor genel sanayi şirketleri için tasarlandı: bu kuruluşlarda dönen varlık / "
+                  "kısa vadeli yükümlülük ayrımı ve kaldıraç ölçütleri aynı anlamı taşımaz. Skor "
+                  "bilgi amaçlı hesaplandı; yorumlanırken dikkat edilmeli.")
+
+
+def applicability(sic: str | int | None) -> dict:
+    """Skor yönteminin şirkete uygunluğu: finans sektöründe (SIC 6000–6799) "limited"."""
+    try:
+        code = int(str(sic).strip()) if sic not in (None, "") else None
+    except ValueError:
+        code = None
+    if code is not None and FINANCIAL_SIC_RANGE[0] <= code <= FINANCIAL_SIC_RANGE[1]:
+        return {"status": "limited", "note": NOTE_FINANCIAL}
+    return {"status": "standard", "note": None}
+
+
+def coverage_fields(score: dict | None) -> dict:
+    """``coverage`` / ``used_weight`` / ``total_weight``: skorda varsa aynen, yoksa (v1.6 öncesi
+    kayıtlı skor) bileşenlerin ``weight`` ve ``available`` alanlarından türetilir."""
+    score = score or {}
+    used, total = score.get("used_weight"), score.get("total_weight")
+    if used is None or total is None:
+        components = score.get("components") or []
+        if not components:
+            return {"coverage": None, "used_weight": None, "total_weight": None}
+        total = sum(c.get("weight") or 0 for c in components)
+        used = sum(c.get("weight") or 0 for c in components if c.get("available"))
+    return {"coverage": (used / total) if total else None, "used_weight": used,
+            "total_weight": total}
+
+
 def compute_score(ratios: dict, facts: dict[str, list[dict]],
-                  text_signals: dict | None, dynamic: dict | None = None) -> dict:
+                  text_signals: dict | None, dynamic: dict | None = None,
+                  components_spec: list[dict] | None = None) -> dict:
     """Skoru hesaplar; çıktı API /score şeklidir (disclaimer hariç).
 
     ratios: ratios.compute_ratios çıktısı (dinamik seri için ``dynamic`` ile çağrılmış).
@@ -325,7 +362,12 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
     v1.4 alanları: ``basis`` ("ttm" | "annual"), ``as_of_filing`` ({form, accession_no,
     filing_date}), ``data_through`` (= as_of_period), ``method_version``, ``basis_notes``
     (TTM'si hesaplanamayıp yıllık değere düşen kalemler).
+    v1.6 alanları: ``coverage`` (kullanılan / toplam ağırlık), ``used_weight``, ``total_weight``.
+
+    components_spec: bileşen tanımları (varsayılan ``COMPONENTS``). Yalnızca duyarlılık analizi
+    (``finsight.bench_score``) ağırlık / eşik değiştirmek için verir; uygulama vermez.
     """
+    spec = COMPONENTS if components_spec is None else components_spec
     signals = text_signals or {}
     periods = (ratios or {}).get("periods") or []
     as_of = periods[-1] if periods else None
@@ -339,7 +381,7 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
                    if view.use_dynamic else [])
 
     components, weighted, used_weight = [], 0.0, 0
-    for comp in COMPONENTS:
+    for comp in spec:
         out, raw = _build_component(comp, latest, view, signals)
         components.append(out)
         if raw is not None:
@@ -348,7 +390,7 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
 
     missing = [c["key"] for c in components if not c["available"]]
     total = round(weighted / used_weight, 1) if used_weight >= MIN_AVAILABLE_WEIGHT else None
-    total_weight = sum(c["weight"] for c in COMPONENTS)
+    total_weight = sum(c["weight"] for c in spec)
     missing_labels = ", ".join(c["label"] for c in components if not c["available"])
 
     if total is None:
@@ -389,6 +431,9 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
         "data_through": as_of,
         "method_version": METHOD_VERSION,
         "basis_notes": basis_notes,
+        "coverage": used_weight / total_weight if total_weight else None,
+        "used_weight": used_weight,
+        "total_weight": total_weight,
     }
 
 
