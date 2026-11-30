@@ -444,6 +444,43 @@ export interface CompareCompany {
   basis?: Basis;
   as_of_period?: ISODate | null;
 }
+// GET /api/companies/{ticker}/quarters (FR-05, sözleşme v1.7)
+export type QuarterMethod = "reported" | "ytd_difference" | "annual_minus_ytd" | "derived";
+export interface QuarterRef {
+  period_start: ISODate | null;
+  period_end: ISODate;
+  fiscal_year: number | null;
+  fiscal_quarter: number | null;
+}
+export interface QuarterPart extends DerivedPart {
+  restated?: boolean;
+  original_value?: number | null;
+}
+export interface QuarterValue {
+  period_end: ISODate;
+  value: number | null;
+  qoq: number | null;
+  yoy: number | null;
+  method: QuarterMethod | null;
+  source: Source | null;
+  parts: QuarterPart[] | null;
+  reason: string | null;
+}
+export interface QuarterMetric {
+  metric: string;
+  label: string;
+  kind: "duration" | "instant";
+  tag: string | null;
+  values: QuarterValue[];
+}
+export interface QuartersResponse {
+  company: Company;
+  available: boolean;
+  reason: string | null;
+  quarters: QuarterRef[];
+  metrics: QuarterMetric[];
+  disclaimer: string;
+}
 export interface CompareResponse {
   ratio_meta: RatioMeta[];
   companies: CompareCompany[];
