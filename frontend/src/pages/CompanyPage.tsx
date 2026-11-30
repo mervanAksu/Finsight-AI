@@ -11,7 +11,7 @@ import { FreshnessBand, FreshnessStatus, freshnessOrNull } from "../components/F
 import type { FreshnessState } from "../components/Freshness";
 import { IngestPanel } from "../components/IngestPanel";
 import { EmptyState, ErrorCard, Skeleton, Tip, cx } from "../components/ui";
-import { fmtBasisLine, fmtDate, fmtDateTime, fmtFiscalYearEnd, fmtScore, scoreTone } from "../format";
+import { fmtBasisLine, fmtDate, fmtDateTime, fmtFiscalYearEnd, fmtPercent, fmtScore, scoreTone } from "../format";
 import { bandLabel, useI18n } from "../i18n";
 import type { MsgKey } from "../i18n";
 import { useAsync } from "../lib/useAsync";
@@ -363,6 +363,13 @@ function Masthead({
               <p className="mh-basis">
                 <ScoreBasis score={score} />
               </p>
+              {/* v1.6: eksik bileşen veya sınırlı yöntem varsa skorun hemen altında (renk + metin) */}
+              {score.coverage != null && score.coverage < 1 && (
+                <p className="mh-caution tone-text-warning">{t("score.coverage", { pct: fmtPercent(score.coverage, 0) })}</p>
+              )}
+              {score.applicability?.status === "limited" && (
+                <p className="mh-caution tone-text-warning">{t("score.limitedShort")}</p>
+              )}
             </div>
           )}
           <div className="mh-actions">

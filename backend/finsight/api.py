@@ -389,7 +389,7 @@ def freshness(ticker: str, request: Request, session: Session = Depends(get_sess
 @router.get("/companies/{ticker}/score")
 def score(ticker: str, session: Session = Depends(get_session)) -> dict:
     company = company_or_404(session, ticker)
-    return views.score_view(repo.load_latest_score(session, company["id"]))
+    return views.score_view(repo.load_latest_score(session, company["id"]), company)
 
 
 @router.get("/companies/{ticker}/filings")

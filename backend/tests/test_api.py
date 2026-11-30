@@ -170,6 +170,13 @@ def test_ingest_job_and_analysis_endpoints(client, factory, ingested, sec):
     score = client.get("/api/companies/EXMP/score").json()
     assert len(score["components"]) == 7 and score["weights_version"] == "v1-2026-11"
     assert DISCLAIMER_PART in score["disclaimer"]
+    # v1.6: kapsam bileşenlerin available alanlarıyla tutarlı; yazılım şirketi (SIC 7372)
+    used = sum(c["weight"] for c in score["components"] if c["available"])
+    assert score["used_weight"] == used and score["total_weight"] == 100
+    assert score["coverage"] == pytest.approx(used / 100)
+    assert score["applicability"] == {"status": "standard", "note": None}
+    assert ov["score"]["coverage"] == score["coverage"]
+    assert ov["score"]["applicability"]["status"] == "standard"
 
     facts = client.get("/api/companies/EXMP/facts").json()
     assert [m["metric"] for m in facts["metrics"]] == list(METRICS)
@@ -293,6 +300,8 @@ def test_unanalyzed_company_empty_analysis_shapes(client, factory):
     score = client.get("/api/companies/EXMP/score").json()
     assert score["total"] is None and score["components"] == []
     assert score["explanation"] is None
+    assert score["coverage"] is None and score["used_weight"] is None  # v1.6: skor yok
+    assert score["applicability"]["status"] == "standard"
     for path in ("overview", "facts", "ratios", "score", "filings", "sentiment",
                  "risk-changes", "export.csv"):
         assert client.get(f"/api/companies/NOPE/{path}").status_code == 404, path

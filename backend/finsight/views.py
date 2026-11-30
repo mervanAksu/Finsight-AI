@@ -31,7 +31,7 @@ from . import DISCLAIMER
 from .analyze import latest_annual_summaries
 from .edgar import item_label, pad_cik, split_items
 from .ratios import RATIO_DEFS
-from .scoring import METHOD_VERSION, WEIGHTS_VERSION
+from .scoring import METHOD_VERSION, WEIGHTS_VERSION, applicability, coverage_fields
 from .sentiment import summarize
 from .xbrl import BASIS_ANNUAL, BASIS_TTM, DERIVED_TAG, METRIC_LABELS, METRICS, yoy_ratio
 
@@ -246,14 +246,90 @@ def score_brief(score: dict | None) -> dict | None:
     return {"total": _num(score.get("total")), "band": score.get("band")}
 
 
-def score_view(score: dict | None) -> dict:
-    """GET /score: skor yoksa 200 ile total=None, components=[]."""
+def score_quality(score: dict | None, company: dict | None) -> dict:
+    """Sözleşme v1.6: ``coverage`` / ``used_weight`` / ``total_weight`` ve ``applicability``
+    (şirketin güncel SIC kodundan; kayıtlı eski skorlarda da çalışır). Şirket bilinmiyorsa
+    ``applicability`` None'dır: finans şirketine yanlışlıkla "standard" denmesin."""
+    return {**coverage_fields(score),
+            "applicability": applicability(company.get("sic")) if company is not None else None}
+
+
+def compare_score_brief(score: dict | None, company: dict | None) -> dict | None:
+    """/compare için genişletilmiş ScoreBrief (v1.6): kıyas için gereken kapsam ve dayanak."""
+    if not score:
+        return None
+    basis = score_basis(score)
+    return {"total": _num(score.get("total")), "band": score.get("band"),
+            **score_quality(score, company), "basis": basis["basis"],
+            "as_of_period": _iso(score.get("as_of_period")),
+            "method_version": basis["method_version"]}
+
+
+# Bundan uzak dönem sonları "farklı dönem" sayılır: farklı çeyrek sonları (≥ 89 gün) not alır,
+# 52–53 haftalık mali yıl kaymaları (birkaç gün) almaz.
+SCORE_PERIOD_GAP_DAYS = 45
+
+
+def _pct(x: float) -> str:
+    return f"%{round(x * 100):d}"
+
+
+def score_notes(companies: Sequence[dict]) -> list[str]:
+    """/compare ``score_notes`` (v1.6): skorlar doğrudan karşılaştırılamıyorsa Türkçe nedenler.
+
+    companies: [{"ticker", "score": compare_score_brief(...)}]; skoru olmayan (total None)
+    şirket değerlendirmeye girmez.
+    """
+    scored = [(c["ticker"], c["score"]) for c in companies
+              if c.get("score") and c["score"].get("total") is not None]
+    notes: list[str] = []
+    limited = [t for t, s in scored if (s.get("applicability") or {}).get("status") == "limited"]
+    limited_note = (f"{', '.join(limited)}: finans, sigorta veya gayrimenkul sektöründe "
+                    "(SIC 6000–6799); skor yöntemi bu kuruluşlar için tasarlanmadı."
+                    if limited else None)
+    if len(scored) < 2:  # kıyas yok; ama sınırlı yöntem uyarısı yine verilir
+        return [limited_note] if limited_note else notes
+    coverages = {t: s.get("coverage") for t, s in scored}
+    if len({round(v, 4) for v in coverages.values() if v is not None}) > 1:
+        parts = ", ".join(f"{t} {_pct(v)}" for t, v in coverages.items() if v is not None)
+        notes.append(f"Skorlar farklı gösterge kapsamıyla hesaplandı (kullanılan ağırlık: "
+                     f"{parts}); eksik bileşenlerin ağırlığı kalanlara dağıtıldığı için toplamlar "
+                     "doğrudan kıyaslanamaz.")
+    bases = {t: s.get("basis") for t, s in scored}
+    if len(set(bases.values())) > 1:
+        parts = ", ".join(f"{t} {'son on iki ay (TTM)' if b == BASIS_TTM else 'yıllık'}"
+                          for t, b in bases.items())
+        notes.append(f"Skorların veri dayanağı farklı ({parts}).")
+    dates = {}
+    for t, s in scored:
+        try:
+            dates[t] = date.fromisoformat(str(s.get("as_of_period") or "")[:10])
+        except ValueError:  # dönemi okunamayan skor dönem karşılaştırmasına girmez
+            continue
+    if len(dates) > 1:
+        if (max(dates.values()) - min(dates.values())).days > SCORE_PERIOD_GAP_DAYS:
+            parts = ", ".join(f"{t} {d.isoformat()}" for t, d in dates.items())
+            notes.append(f"Skorlar farklı dönemlere ait (dönem sonu: {parts}).")
+    methods = {t: s.get("method_version") for t, s in scored}
+    if len(set(methods.values())) > 1:
+        parts = ", ".join(f"{t} {m}" for t, m in methods.items())
+        notes.append(f"Skorlar farklı yöntem sürümüyle hesaplandı ({parts}); yeniden analiz "
+                     "edilen şirketler aynı sürümü kullanır.")
+    if limited_note:
+        notes.append(limited_note)
+    return notes
+
+
+def score_view(score: dict | None, company: dict | None = None) -> dict:
+    """GET /score: skor yoksa 200 ile total=None, components=[]. v1.6: kapsam ve
+    uygulanabilirlik alanları (company verilirse SIC'e göre)."""
     if not score:
         return {"total": None, "band": None, "as_of_period": None,
                 "weights_version": WEIGHTS_VERSION, "components": [],
                 "missing_components": [], "explanation": None,
                 "basis": None, "as_of_filing": None, "data_through": None,
                 "method_version": METHOD_VERSION, "basis_notes": [],
+                **score_quality(None, company),
                 "disclaimer": DISCLAIMER}
     out = {
         "total": score.get("total"),
@@ -264,6 +340,7 @@ def score_view(score: dict | None) -> dict:
         "missing_components": score.get("missing_components") or [],
         "explanation": score.get("explanation"),
         **score_basis(score),
+        **score_quality(score, company),
         "disclaimer": DISCLAIMER,
     }
     return json_safe(out)
@@ -451,7 +528,8 @@ def overview_view(company: dict, facts: dict[str, list[dict]], score: dict | Non
     if score:
         score_part = {"total": _num(score.get("total")), "band": score.get("band"),
                       "as_of_period": _iso(score.get("as_of_period")),
-                      **{k: v for k, v in score_basis(score).items() if k != "basis_notes"}}
+                      **{k: v for k, v in score_basis(score).items() if k != "basis_notes"},
+                      **score_quality(score, company)}
     if latest_filing is None:
         latest_filing = next((f for f in filings if f.get("analyzed")), None)
     return json_safe({
@@ -521,13 +599,16 @@ def compare_view(entries: Sequence[dict]) -> dict:
         company = e["company"]
         info = (e.get("ratios") or {}).get("period_info") or []
         companies.append({"ticker": company.get("ticker"), "name": company.get("name"),
-                          "period_end": period_end, "score": score_brief(e.get("score")),
+                          "period_end": period_end,
+                          # v1.6: kapsam, uygulanabilirlik ve skor dayanağı
+                          "score": compare_score_brief(e.get("score"), company),
                           "ratios": values,
                           # v1.4: son sütunun dayanağı (TTM / yıllık) ve dönemi
                           "basis": info[-1]["basis"] if info else BASIS_ANNUAL,
                           "as_of_period": period_end})
     meta = [{k: d[k] for k in ("key", "label", "unit", "higher_is_better")} for d in RATIO_DEFS]
-    return json_safe({"ratio_meta": meta, "companies": companies, "disclaimer": DISCLAIMER})
+    return json_safe({"ratio_meta": meta, "companies": companies,
+                      "score_notes": score_notes(companies), "disclaimer": DISCLAIMER})
 
 
 # --------------------------------------------------------------------------- CSV dışa aktarım

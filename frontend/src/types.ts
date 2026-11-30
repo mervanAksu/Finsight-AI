@@ -194,7 +194,19 @@ export interface ScoreBasisFields {
   as_of_filing?: FilingStamp | null;
   data_through?: ISODate | null;
 }
-export interface ScoreSummary extends ScoreBasisFields {
+/** v1.6: skorun yöntem uygunluğu; "limited" = finans sektörü (SIC 6000–6799). */
+export interface ScoreApplicability {
+  status: "standard" | "limited";
+  note: string | null;
+}
+/** v1.6: skor kapsamı (kullanılan / toplam ağırlık) ve uygulanabilirlik; eski sunucuda yok. */
+export interface ScoreQualityFields {
+  coverage?: number | null;
+  used_weight?: number | null;
+  total_weight?: number | null;
+  applicability?: ScoreApplicability | null;
+}
+export interface ScoreSummary extends ScoreBasisFields, ScoreQualityFields {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;
@@ -313,7 +325,7 @@ export interface ScoreComponent {
   indicators: ScoreIndicator[];
   explanation: string;
 }
-export interface ScoreResponse extends ScoreBasisFields {
+export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;
@@ -416,11 +428,17 @@ export interface RatioMeta {
   unit: RatioUnit;
   higher_is_better: boolean;
 }
+/** v1.6: /compare skor özeti, kıyas için kapsam ve dayanakla. */
+export interface CompareScoreBrief extends ScoreBrief, ScoreQualityFields {
+  basis?: Basis | null;
+  as_of_period?: ISODate | null;
+  method_version?: string | null;
+}
 export interface CompareCompany {
   ticker: string;
   name: string;
   period_end: ISODate | null;
-  score: ScoreBrief | null;
+  score: CompareScoreBrief | null;
   ratios: Record<string, number | null>;
   /** v1.4: son sütunun dayanağı ve dönemi (= period_end) */
   basis?: Basis;
@@ -429,5 +447,7 @@ export interface CompareCompany {
 export interface CompareResponse {
   ratio_meta: RatioMeta[];
   companies: CompareCompany[];
+  /** v1.6: skorlar doğrudan kıyaslanamıyorsa nedenler (Türkçe); eski sunucuda yok. */
+  score_notes?: string[];
   disclaimer: string;
 }

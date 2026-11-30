@@ -6,7 +6,7 @@ import { ScoreMini } from "../charts/ScoreGauge";
 import { HBars } from "../charts/small";
 import { CompanySearch } from "../components/CompanySearch";
 import { BasisTag, Disclaimer, EmptyState, ErrorCard, Panel, SkeletonBlock, cx } from "../components/ui";
-import { fmtDate, fmtRatio } from "../format";
+import { fmtDate, fmtPercent, fmtRatio } from "../format";
 import { ratioLabel, useI18n } from "../i18n";
 import { useAsync } from "../lib/useAsync";
 import { hrefFor, navigate } from "../router";
@@ -116,9 +116,25 @@ function CompareView({ data }: { data: CompareResponse }) {
             <span className="score-card-meta">
               <BasisTag basis={c.basis} /> {t("compare.period")} {fmtDate(c.as_of_period ?? c.period_end)}
             </span>
+            {c.score?.coverage != null && c.score.coverage < 1 && (
+              <span className="score-card-caution">{t("score.coverage", { pct: fmtPercent(c.score.coverage, 0) })}</span>
+            )}
+            {c.score?.applicability?.status === "limited" && (
+              <span className="score-card-caution">{t("score.limitedShort")}</span>
+            )}
           </a>
         ))}
       </section>
+
+      {data.score_notes && data.score_notes.length > 0 && (
+        <Panel className="span-12" variant="margin" title={t("compare.scoreNotes")}>
+          <ul className="score-notes" role="list">
+            {data.score_notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        </Panel>
+      )}
 
       <Panel className="span-7" title={t("compare.ratios")}>
         <div className="table-wrap">
