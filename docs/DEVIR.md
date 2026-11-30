@@ -42,8 +42,17 @@ tam model.
 Önceki ölçüm olan 193,7 sn, cümle önbelleği kapalıyken alınmıştı; bu değerle doğrudan
 karşılaştırılmaz.
 
-Bu ölçümler henüz alınmadı: yük testi, `bench_pipeline`, `attack_sim`, `pytest --cov`, kullanıcı
-testi (SUS).
+30 Kasım 2026 ölçümleri (ayrıntı ve ham JSON: `docs/olcumler/README.md`):
+
+| Ölçüm | Değer |
+| --- | --- |
+| Testler / kapsam | 1024 geçti, 1 xfail; satır kapsamı %94,9 |
+| `bench_pipeline` (MSFT, önbelleksiz) | 176,2 sn; duygu %88,6, 13,7 cümle/sn; model yükleme 78,9 sn |
+| Yük testi (10 kullanıcı) | NFR-04 sağlanmadı: özet ekranı p95 3,09 sn (`/ask` hariç 2,44 sn) |
+| | NFR-05 başarılı isteklerde sağlandı: p95 1,56 sn; `/ask` hataları hep 429 (SEC-03 sınırı) |
+| `attack_sim` | 10 engellendi, 1 bilinçli açık (SEC-01/A03), 4 atlandı |
+
+Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
 
 ## Kullanıcı ortamı (Windows)
 
@@ -84,8 +93,9 @@ testi (SUS).
 ## Açık işler (öncelik sırası)
 
 1. ~~Windows `pytest` doğrulaması~~ (yapıldı, yukarıda).
-2. 4. rapor ölçümleri (`docs/asama4-durum.md` → "Ölçümler"): `pytest --cov`, `bench_api`,
-   `bench_pipeline`, `attack_sim`.
+2. ~~4. rapor ölçümleri~~ (yapıldı, yukarıda). Ortaya çıkan işler:
+   - NFR-04: `/overview` ve `/sentiment` için şirket başına görünüm önbelleği.
+   - `attack_sim.py` Windows konsolunda çöküyor (cp1254, `→`); stdout UTF-8'e ayarlanmalı.
 3. FR-05 çeyrekten çeyreğe (QoQ) değişim ve FR-16 PDF dışa aktarma.
 4. Manuel doğrulamalar:
    - XBRL ↔ 10-K tabloları: MSFT (FY2026 10-K + Q1 FY2027 10-Q) ve AAPL (FY2026 10-K) için
