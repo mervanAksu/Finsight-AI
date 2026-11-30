@@ -50,7 +50,7 @@ karşılaştırılmaz.
 | `bench_pipeline` (MSFT, önbelleksiz) | 176,2 sn; duygu %88,6, 13,7 cümle/sn; model yükleme 78,9 sn |
 | Yük testi (10 kullanıcı), önce | NFR-04 sağlanmadı: özet ekranı p95 3,09 sn (`/ask` hariç 2,44 sn) |
 | | NFR-05 başarılı isteklerde sağlandı: p95 1,56 sn; `/ask` hataları hep 429 (SEC-03 sınırı) |
-| Yük testi, önbellek sonrası (`perf/nfr04-onbellek`) | NFR-04 sağlandı: özet ekranı p95 584 ms; 58 istek/sn |
+| Yük testi, önbellek sonrası (`perf/nfr04-onbellek`) | NFR-04 sağlandı: özet ekranı p95 434 ms; 73,9 istek/sn |
 | | `/ask` sınırı 600/dk iken: 0 hata, özet p95 743 ms, `/ask` p95 2,76 sn → NFR-05 sağlandı |
 | `attack_sim` | 10 engellendi, 1 bilinçli açık (SEC-01/A03), 4 atlandı |
 
