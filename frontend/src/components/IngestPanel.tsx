@@ -1,7 +1,9 @@
 // Analiz başlatma ve ilerleme (FR-15): POST /ingest → /api/jobs/{id} yoklama.
+// v1.8: `force` ile zorla yeniden analiz; `onCancel` verilirse başlamadan önce "Vazgeç" düğmesi
+// (satır içi onay olarak kullanılır).
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { LuCheck, LuCircleAlert, LuPlay, LuRefreshCw, LuTriangleAlert } from "react-icons/lu";
+import { LuCheck, LuCircleAlert, LuPlay, LuRefreshCw, LuTriangleAlert, LuX } from "react-icons/lu";
 import { fmtNumber, fmtPercent } from "../format";
 import { useI18n } from "../i18n";
 import type { Job } from "../types";
@@ -23,6 +25,8 @@ export function IngestPanel({
   onDone,
   autoStart = false,
   analyze = true,
+  force = false,
+  onCancel,
   heading,
   explain,
   startLabel,
@@ -35,6 +39,10 @@ export function IngestPanel({
   autoStart?: boolean;
   /** POST /ingest gövdesi: {"analyze": true} = finansal veri + metin analizi. */
   analyze?: boolean;
+  /** v1.8: {"analyze": true, "force": true} = analiz edilmiş başvuruları da baştan analiz et. */
+  force?: boolean;
+  /** Başlamadan önce (idle) ve hata sonrası "Vazgeç" düğmesi; verilmezse gösterilmez. */
+  onCancel?: () => void;
   /** Başlık satırı (varsayılan: ticker + ad). */
   heading?: ReactNode;
   /** Başlamadan önceki açıklama (varsayılan: ingest.explain). */
@@ -47,6 +55,8 @@ export function IngestPanel({
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
 
   // v1.5: 429 / 503 / 403 yanıtlarında sunucunun `detail` metni + ne yapılacağı + bekleme süresi.
   const failure = (err: unknown): Phase => ({
@@ -72,7 +82,7 @@ export function IngestPanel({
 
   const start = () => {
     setPhase({ kind: "starting" });
-    api.ingest(ticker, analyze).then(
+    api.ingest(ticker, analyze, force).then(
       (res) => setPhase({ kind: "polling", job: null, jobId: res.job_id }),
       (err: unknown) => setPhase(failure(err)),
     );
@@ -95,7 +105,10 @@ export function IngestPanel({
           if (cancelled) return;
           if (job.status === "done") {
             setPhase({ kind: "done", job });
-            window.setTimeout(() => onDoneRef.current(), 700);
+            // Kapatılabilir panelde uyarı varsa (ör. "bölüm bulunamadı") otomatik kapanmaz;
+            // kullanıcı uyarıyı okuyup "Kapat" ile kapatır.
+            const hold = onCancelRef.current !== undefined && (job.warnings?.length ?? 0) > 0;
+            if (!hold) window.setTimeout(() => onDoneRef.current(), 700);
           } else if (job.status === "error") {
             setPhase({ kind: "error", message: job.error ?? t("ingest.failed"), job });
           } else {
@@ -144,17 +157,35 @@ export function IngestPanel({
           </p>
           {phase.kind === "idle" && <p className="ingest-explain">{explain ?? t("ingest.explain")}</p>}
         </div>
-        {phase.kind === "idle" && (
-          <button type="button" className="btn btn-primary" onClick={start}>
-            <LuPlay aria-hidden="true" />
-            {startLabel ?? t("ingest.start")}
-          </button>
+        {(phase.kind === "idle" || phase.kind === "error") && (
+          <div className="ingest-actions">
+            {onCancel && (
+              <button type="button" className="btn btn-ghost" onClick={onCancel}>
+                <LuX aria-hidden="true" />
+                {t("common.cancel")}
+              </button>
+            )}
+            {phase.kind === "idle" && (
+              <button type="button" className="btn btn-primary" onClick={start}>
+                <LuPlay aria-hidden="true" />
+                {startLabel ?? t("ingest.start")}
+              </button>
+            )}
+            {phase.kind === "error" && (
+              <button type="button" className="btn btn-secondary" onClick={start} disabled={waitSec > 0}>
+                <LuRefreshCw aria-hidden="true" />
+                {waitSec > 0 ? t("ingest.retryIn", { sec: waitSec }) : t("ingest.retry")}
+              </button>
+            )}
+          </div>
         )}
-        {phase.kind === "error" && (
-          <button type="button" className="btn btn-secondary" onClick={start} disabled={waitSec > 0}>
-            <LuRefreshCw aria-hidden="true" />
-            {waitSec > 0 ? t("ingest.retryIn", { sec: waitSec }) : t("ingest.retry")}
-          </button>
+        {phase.kind === "done" && onCancel && warnings.length > 0 && (
+          <div className="ingest-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => onDoneRef.current()}>
+              <LuX aria-hidden="true" />
+              {t("common.close")}
+            </button>
+          </div>
         )}
       </div>
 

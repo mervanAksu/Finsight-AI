@@ -117,6 +117,12 @@ export interface SearchPage {
 }
 
 // POST /api/companies/{ticker}/ingest
+/** İstek gövdesi. v1.8: `force` = analize seçilen başvuruları (son iki 10-K + son 10-Q) daha önce
+ *  analiz edilmiş olsalar bile baştan analiz et; `analyze: false` iken sunucu yok sayar. */
+export interface IngestRequest {
+  analyze: boolean;
+  force?: boolean;
+}
 export interface IngestResponse {
   job_id: number;
   status: JobStatus;

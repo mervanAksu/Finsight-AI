@@ -7,6 +7,7 @@ import type {
   FilingsResponse,
   Freshness,
   Health,
+  IngestRequest,
   IngestResponse,
   Job,
   Overview,
@@ -120,11 +121,14 @@ export const api = {
     return { results: body, scope, reason };
   },
 
-  ingest: (ticker: string, analyze = true) =>
-    request<IngestResponse>(`/api/companies/${enc(ticker)}/ingest`, {
+  /** FR-15; v1.8: force = son iki 10-K ve son 10-Q baştan analiz edilir (yalnızca analyze ile). */
+  ingest: (ticker: string, analyze = true, force = false) => {
+    const body: IngestRequest = analyze && force ? { analyze, force: true } : { analyze };
+    return request<IngestResponse>(`/api/companies/${enc(ticker)}/ingest`, {
       method: "POST",
-      body: JSON.stringify({ analyze }),
-    }),
+      body: JSON.stringify(body),
+    });
+  },
 
   job: (jobId: number, signal?: AbortSignal) => request<Job>(`/api/jobs/${jobId}`, { signal }),
 

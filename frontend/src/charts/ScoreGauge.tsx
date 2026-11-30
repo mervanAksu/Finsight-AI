@@ -30,7 +30,7 @@ export function ScoreScale({ total, band }: { total: number | null; band: string
   return (
     <div className="score-scale" ref={ref} style={{ height: h }}>
       {width > 0 && (
-        <svg width={width} height={h} role="img" aria-label={label}>
+        <svg width={width} height={h} viewBox={`0 0 ${width} ${h}`} role="img" aria-label={label}>
           {BANDS.map((b) => (
             <rect
               key={b.name}
