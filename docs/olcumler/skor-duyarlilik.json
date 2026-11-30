@@ -1,0 +1,1581 @@
+{
+ "tool": "finsight.bench_score",
+ "companies": [
+  "AAPL",
+  "AMD",
+  "COHR",
+  "MSFT",
+  "NFLX",
+  "NVDA",
+  "WVE"
+ ],
+ "per_company": {
+  "AAPL": {
+   "base_total": 64.9,
+   "base_band": "Dengeli",
+   "coverage": 1.0,
+   "max_abs_delta": 11.700000000000003,
+   "max_delta_scenario": "profitability çıkarıldı",
+   "band_changes": 4
+  },
+  "AMD": {
+   "base_total": 78.8,
+   "base_band": "Güçlü",
+   "coverage": 1.0,
+   "max_abs_delta": 11.799999999999997,
+   "max_delta_scenario": "profitability çıkarıldı",
+   "band_changes": 2
+  },
+  "COHR": {
+   "base_total": 60.8,
+   "base_band": "Dengeli",
+   "coverage": 1.0,
+   "max_abs_delta": 10.0,
+   "max_delta_scenario": "cash_quality çıkarıldı",
+   "band_changes": 19
+  },
+  "MSFT": {
+   "base_total": 82.7,
+   "base_band": "Güçlü",
+   "coverage": 1.0,
+   "max_abs_delta": 9.200000000000003,
+   "max_delta_scenario": "eşit ağırlık",
+   "band_changes": 1
+  },
+  "NFLX": {
+   "base_total": 77.6,
+   "base_band": "Güçlü",
+   "coverage": 1.0,
+   "max_abs_delta": 7.3999999999999915,
+   "max_delta_scenario": "profitability çıkarıldı",
+   "band_changes": 3
+  },
+  "NVDA": {
+   "base_total": 90.8,
+   "base_band": "Güçlü",
+   "coverage": 1.0,
+   "max_abs_delta": 10.099999999999994,
+   "max_delta_scenario": "eşit ağırlık",
+   "band_changes": 0
+  },
+  "WVE": {
+   "base_total": 44.0,
+   "base_band": "Zayıf",
+   "coverage": 1.0,
+   "max_abs_delta": 14.600000000000001,
+   "max_delta_scenario": "profitability çıkarıldı",
+   "band_changes": 12
+  }
+ },
+ "families": {
+  "agirlik": {
+   "scenarios": 13,
+   "no_effect_scenarios": 0,
+   "max_abs_delta": 4.299999999999997,
+   "mean_abs_delta": 1.3703296703296706,
+   "band_changes": 12,
+   "company_scenarios": 91,
+   "no_total": 0,
+   "min_spearman": 0.9642857142857143
+  },
+  "esik": {
+   "scenarios": 56,
+   "no_effect_scenarios": 8,
+   "max_abs_delta": 3.000000000000007,
+   "mean_abs_delta": 0.5020833333333334,
+   "band_changes": 12,
+   "company_scenarios": 392,
+   "no_total": 0,
+   "min_spearman": 0.9642857142857143
+  },
+  "cikar": {
+   "scenarios": 7,
+   "no_effect_scenarios": 0,
+   "max_abs_delta": 14.600000000000001,
+   "mean_abs_delta": 4.689795918367346,
+   "band_changes": 12,
+   "company_scenarios": 49,
+   "no_total": 0,
+   "min_spearman": 0.7857142857142857
+  },
+  "esit": {
+   "scenarios": 1,
+   "no_effect_scenarios": 0,
+   "max_abs_delta": 10.099999999999994,
+   "mean_abs_delta": 5.828571428571427,
+   "band_changes": 5,
+   "company_scenarios": 7,
+   "no_total": 0,
+   "min_spearman": 0.9642857142857143
+  }
+ },
+ "scenarios": [
+  {
+   "family": "agirlik",
+   "name": "profitability ağırlık 25→30",
+   "max_abs_delta": 2.1000000000000014,
+   "mean_abs_delta": 1.2428571428571433,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 66.6,
+    "AMD": 77.1,
+    "COHR": 59.9,
+    "MSFT": 83.5,
+    "NFLX": 78.7,
+    "NVDA": 91.2,
+    "WVE": 41.9
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "profitability ağırlık 25→20",
+   "max_abs_delta": 2.299999999999997,
+   "mean_abs_delta": 1.3571428571428572,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.0,
+    "AMD": 80.6,
+    "COHR": 61.8,
+    "MSFT": 81.8,
+    "NFLX": 76.5,
+    "NVDA": 90.3,
+    "WVE": 46.3
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "leverage ağırlık 20→25",
+   "max_abs_delta": 2.6000000000000014,
+   "mean_abs_delta": 1.1428571428571448,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 62.9,
+    "AMD": 79.8,
+    "COHR": 62.2,
+    "MSFT": 83.0,
+    "NFLX": 77.3,
+    "NVDA": 91.2,
+    "WVE": 46.6
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "leverage ağırlık 20→15",
+   "max_abs_delta": 3.0,
+   "mean_abs_delta": 1.2999999999999972,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 67.1,
+    "AMD": 77.7,
+    "COHR": 59.3,
+    "MSFT": 82.4,
+    "NFLX": 78.1,
+    "NVDA": 90.3,
+    "WVE": 41.0
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "liquidity ağırlık 15→20",
+   "max_abs_delta": 2.6000000000000014,
+   "mean_abs_delta": 1.4857142857142895,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.5,
+    "AMD": 79.8,
+    "COHR": 62.7,
+    "MSFT": 81.1,
+    "NFLX": 76.1,
+    "NVDA": 91.2,
+    "WVE": 46.6
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "liquidity ağırlık 15→10",
+   "max_abs_delta": 3.0,
+   "mean_abs_delta": 1.6857142857142833,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 66.5,
+    "AMD": 77.7,
+    "COHR": 58.7,
+    "MSFT": 84.5,
+    "NFLX": 79.3,
+    "NVDA": 90.3,
+    "WVE": 41.0
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "cash_quality ağırlık 15→20",
+   "max_abs_delta": 2.6999999999999957,
+   "mean_abs_delta": 1.2714285714285722,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 66.4,
+    "AMD": 79.8,
+    "COHR": 58.1,
+    "MSFT": 83.5,
+    "NFLX": 78.2,
+    "NVDA": 90.6,
+    "WVE": 41.9
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "cash_quality ağırlık 15→10",
+   "max_abs_delta": 3.0,
+   "mean_abs_delta": 1.3857142857142861,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 63.3,
+    "AMD": 77.7,
+    "COHR": 63.8,
+    "MSFT": 81.8,
+    "NFLX": 77.1,
+    "NVDA": 91.1,
+    "WVE": 46.3
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "growth ağırlık 10→15",
+   "max_abs_delta": 2.1000000000000014,
+   "mean_abs_delta": 1.2571428571428598,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 66.4,
+    "AMD": 79.8,
+    "COHR": 62.7,
+    "MSFT": 83.5,
+    "NFLX": 78.7,
+    "NVDA": 91.2,
+    "WVE": 41.9
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "growth ağırlık 10→5",
+   "max_abs_delta": 2.299999999999997,
+   "mean_abs_delta": 1.3857142857142841,
+   "band_changes": 2,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.2,
+    "AMD": 77.7,
+    "COHR": 58.7,
+    "MSFT": 81.8,
+    "NFLX": 76.5,
+    "NVDA": 90.3,
+    "WVE": 46.3
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "text_tone ağırlık 10→15",
+   "max_abs_delta": 2.1000000000000014,
+   "mean_abs_delta": 0.5285714285714279,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.7,
+    "AMD": 78.8,
+    "COHR": 61.0,
+    "MSFT": 82.4,
+    "NFLX": 77.2,
+    "NVDA": 90.3,
+    "WVE": 46.1
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "text_tone ağırlık 10→5",
+   "max_abs_delta": 2.3999999999999986,
+   "mean_abs_delta": 0.5999999999999984,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.1,
+    "AMD": 78.8,
+    "COHR": 60.6,
+    "MSFT": 83.0,
+    "NFLX": 78.1,
+    "NVDA": 91.4,
+    "WVE": 41.6
+   }
+  },
+  {
+   "family": "agirlik",
+   "name": "risk_change ağırlık 5→10",
+   "max_abs_delta": 4.299999999999997,
+   "mean_abs_delta": 3.1714285714285717,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 61.8,
+    "AMD": 75.0,
+    "COHR": 57.9,
+    "MSFT": 78.8,
+    "NFLX": 75.5,
+    "NVDA": 86.5,
+    "WVE": 41.9
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_margin eşikleri genişlet",
+   "max_abs_delta": 0.20000000000000284,
+   "mean_abs_delta": 0.04285714285714245,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.6,
+    "COHR": 60.7,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_margin eşikleri daralt",
+   "max_abs_delta": 0.5,
+   "mean_abs_delta": 0.1285714285714294,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 79.3,
+    "COHR": 61.2,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_margin eşikleri sıkılaştır",
+   "max_abs_delta": 1.6999999999999957,
+   "mean_abs_delta": 0.42857142857142755,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 77.5,
+    "COHR": 59.1,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_margin eşikleri gevşet",
+   "max_abs_delta": 1.7000000000000028,
+   "mean_abs_delta": 0.4142857142857151,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 80.0,
+    "COHR": 62.5,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "operating_margin eşikleri genişlet",
+   "max_abs_delta": 0.10000000000000853,
+   "mean_abs_delta": 0.028571428571428976,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.9,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.5,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "operating_margin eşikleri daralt",
+   "max_abs_delta": 0.29999999999999716,
+   "mean_abs_delta": 0.04285714285714245,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.5,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "operating_margin eşikleri sıkılaştır",
+   "max_abs_delta": 1.2999999999999972,
+   "mean_abs_delta": 0.1999999999999988,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9910312089651149,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 77.5,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.5,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "operating_margin eşikleri gevşet",
+   "max_abs_delta": 1.2000000000000028,
+   "mean_abs_delta": 0.17142857142857185,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 80.0,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roa eşikleri genişlet",
+   "max_abs_delta": 0.4000000000000057,
+   "mean_abs_delta": 0.08571428571428694,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 79.0,
+    "COHR": 61.2,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roa eşikleri daralt",
+   "max_abs_delta": 1.0,
+   "mean_abs_delta": 0.21428571428571427,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.3,
+    "COHR": 59.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roa eşikleri sıkılaştır",
+   "max_abs_delta": 1.6999999999999957,
+   "mean_abs_delta": 0.42857142857142755,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 77.5,
+    "COHR": 59.1,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roa eşikleri gevşet",
+   "max_abs_delta": 1.7000000000000028,
+   "mean_abs_delta": 0.4142857142857151,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 80.0,
+    "COHR": 62.5,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roe eşikleri genişlet",
+   "max_abs_delta": 0.4000000000000057,
+   "mean_abs_delta": 0.10000000000000142,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 79.2,
+    "COHR": 61.1,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roe eşikleri daralt",
+   "max_abs_delta": 0.8999999999999915,
+   "mean_abs_delta": 0.21428571428571225,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 77.9,
+    "COHR": 60.2,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roe eşikleri sıkılaştır",
+   "max_abs_delta": 1.6999999999999957,
+   "mean_abs_delta": 0.42857142857142755,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 77.5,
+    "COHR": 59.1,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "roe eşikleri gevşet",
+   "max_abs_delta": 1.7000000000000028,
+   "mean_abs_delta": 0.4142857142857151,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 80.0,
+    "COHR": 62.5,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "debt_to_equity eşikleri genişlet",
+   "max_abs_delta": 1.2000000000000028,
+   "mean_abs_delta": 0.914285714285712,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.9,
+    "AMD": 78.1,
+    "COHR": 59.6,
+    "MSFT": 81.5,
+    "NFLX": 76.9,
+    "NVDA": 89.9,
+    "WVE": 43.3
+   }
+  },
+  {
+   "family": "esik",
+   "name": "debt_to_equity eşikleri daralt",
+   "max_abs_delta": 1.8000000000000114,
+   "mean_abs_delta": 0.6571428571428594,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 63.3,
+    "AMD": 78.8,
+    "COHR": 61.4,
+    "MSFT": 83.3,
+    "NFLX": 79.4,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "debt_to_equity eşikleri sıkılaştır",
+   "max_abs_delta": 2.0,
+   "mean_abs_delta": 1.528571428571428,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.3,
+    "AMD": 77.9,
+    "COHR": 58.8,
+    "MSFT": 80.7,
+    "NFLX": 75.6,
+    "NVDA": 89.5,
+    "WVE": 43.1
+   }
+  },
+  {
+   "family": "esik",
+   "name": "debt_to_equity eşikleri gevşet",
+   "max_abs_delta": 2.0,
+   "mean_abs_delta": 0.7428571428571422,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 66.9,
+    "AMD": 78.8,
+    "COHR": 61.4,
+    "MSFT": 83.3,
+    "NFLX": 79.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "liabilities_to_assets eşikleri genişlet",
+   "max_abs_delta": 1.0,
+   "mean_abs_delta": 0.5142857142857135,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.5,
+    "AMD": 78.8,
+    "COHR": 59.8,
+    "MSFT": 81.7,
+    "NFLX": 77.3,
+    "NVDA": 90.1,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "liabilities_to_assets eşikleri daralt",
+   "max_abs_delta": 1.5999999999999943,
+   "mean_abs_delta": 0.7571428571428588,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.5,
+    "AMD": 78.8,
+    "COHR": 62.2,
+    "MSFT": 84.3,
+    "NFLX": 78.5,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "liabilities_to_assets eşikleri sıkılaştır",
+   "max_abs_delta": 2.000000000000007,
+   "mean_abs_delta": 1.2857142857142867,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 62.9,
+    "AMD": 78.8,
+    "COHR": 58.8,
+    "MSFT": 80.7,
+    "NFLX": 75.6,
+    "NVDA": 89.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "liabilities_to_assets eşikleri gevşet",
+   "max_abs_delta": 2.0,
+   "mean_abs_delta": 1.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 66.9,
+    "AMD": 78.8,
+    "COHR": 62.2,
+    "MSFT": 84.3,
+    "NFLX": 79.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "current_ratio eşikleri genişlet",
+   "max_abs_delta": 0.5999999999999943,
+   "mean_abs_delta": 0.12857142857142737,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.5,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.8,
+    "NFLX": 77.8,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "current_ratio eşikleri daralt",
+   "max_abs_delta": 1.500000000000007,
+   "mean_abs_delta": 0.3000000000000002,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.4,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.5,
+    "NFLX": 77.2,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "current_ratio eşikleri sıkılaştır",
+   "max_abs_delta": 3.000000000000007,
+   "mean_abs_delta": 1.2857142857142867,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 61.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 79.7,
+    "NFLX": 74.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "current_ratio eşikleri gevşet",
+   "max_abs_delta": 3.0,
+   "mean_abs_delta": 1.2857142857142858,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 67.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 85.7,
+    "NFLX": 80.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "ocf_to_net_income eşikleri genişlet",
+   "max_abs_delta": 0.9000000000000057,
+   "mean_abs_delta": 0.44285714285714406,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.0,
+    "AMD": 78.8,
+    "COHR": 61.7,
+    "MSFT": 82.4,
+    "NFLX": 77.1,
+    "NVDA": 90.3,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "ocf_to_net_income eşikleri daralt",
+   "max_abs_delta": 1.4000000000000057,
+   "mean_abs_delta": 0.528571428571429,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 65.5,
+    "AMD": 78.8,
+    "COHR": 60.2,
+    "MSFT": 82.7,
+    "NFLX": 79.0,
+    "NVDA": 91.9,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "ocf_to_net_income eşikleri sıkılaştır",
+   "max_abs_delta": 1.500000000000007,
+   "mean_abs_delta": 0.7857142857142867,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.4,
+    "AMD": 78.8,
+    "COHR": 60.2,
+    "MSFT": 82.3,
+    "NFLX": 76.1,
+    "NVDA": 89.3,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "ocf_to_net_income eşikleri gevşet",
+   "max_abs_delta": 1.5,
+   "mean_abs_delta": 0.7285714285714278,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 65.5,
+    "AMD": 78.8,
+    "COHR": 62.3,
+    "MSFT": 82.7,
+    "NFLX": 79.1,
+    "NVDA": 92.3,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "fcf_margin eşikleri genişlet",
+   "max_abs_delta": 0.4000000000000057,
+   "mean_abs_delta": 0.05714285714285795,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.3,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "fcf_margin eşikleri daralt",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "fcf_margin eşikleri sıkılaştır",
+   "max_abs_delta": 0.6000000000000085,
+   "mean_abs_delta": 0.08571428571428694,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.1,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "fcf_margin eşikleri gevşet",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "revenue_yoy eşikleri genişlet",
+   "max_abs_delta": 0.7000000000000028,
+   "mean_abs_delta": 0.22857142857142776,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.2,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.4,
+    "NFLX": 77.0,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "revenue_yoy eşikleri daralt",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "revenue_yoy eşikleri sıkılaştır",
+   "max_abs_delta": 1.000000000000007,
+   "mean_abs_delta": 0.3142857142857157,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.3,
+    "NFLX": 76.8,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "revenue_yoy eşikleri gevşet",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_income_yoy eşikleri genişlet",
+   "max_abs_delta": 0.7000000000000028,
+   "mean_abs_delta": 0.11428571428571388,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.2,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.5,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_income_yoy eşikleri daralt",
+   "max_abs_delta": 0.19999999999998863,
+   "mean_abs_delta": 0.028571428571426947,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.1,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_income_yoy eşikleri sıkılaştır",
+   "max_abs_delta": 1.000000000000007,
+   "mean_abs_delta": 0.17142857142857082,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 63.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.4,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "net_income_yoy eşikleri gevşet",
+   "max_abs_delta": 0.19999999999998863,
+   "mean_abs_delta": 0.028571428571426947,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.1,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "mdna_net_tone eşikleri genişlet",
+   "max_abs_delta": 1.2000000000000028,
+   "mean_abs_delta": 0.6999999999999998,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.6,
+    "AMD": 77.9,
+    "COHR": 60.4,
+    "MSFT": 81.9,
+    "NFLX": 77.1,
+    "NVDA": 90.0,
+    "WVE": 42.8
+   }
+  },
+  {
+   "family": "esik",
+   "name": "mdna_net_tone eşikleri daralt",
+   "max_abs_delta": 2.0,
+   "mean_abs_delta": 1.4000000000000006,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.6,
+    "AMD": 80.7,
+    "COHR": 61.9,
+    "MSFT": 84.5,
+    "NFLX": 78.9,
+    "NVDA": 92.8,
+    "WVE": 45.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "mdna_net_tone eşikleri sıkılaştır",
+   "max_abs_delta": 2.000000000000007,
+   "mean_abs_delta": 2.000000000000001,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 62.9,
+    "AMD": 76.8,
+    "COHR": 58.8,
+    "MSFT": 80.7,
+    "NFLX": 75.6,
+    "NVDA": 88.8,
+    "WVE": 42.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "mdna_net_tone eşikleri gevşet",
+   "max_abs_delta": 2.0,
+   "mean_abs_delta": 1.8571428571428572,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 66.9,
+    "AMD": 80.8,
+    "COHR": 62.8,
+    "MSFT": 84.7,
+    "NFLX": 79.6,
+    "NVDA": 92.8,
+    "WVE": 45.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_net_tone eşikleri genişlet",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_net_tone eşikleri daralt",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_net_tone eşikleri sıkılaştır",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_net_tone eşikleri gevşet",
+   "max_abs_delta": 0.0,
+   "mean_abs_delta": 0.0,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": true,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_added eşikleri genişlet",
+   "max_abs_delta": 0.30000000000001137,
+   "mean_abs_delta": 0.07142857142857346,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 79.0,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.9,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_added eşikleri daralt",
+   "max_abs_delta": 0.5,
+   "mean_abs_delta": 0.07142857142857142,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 77.1,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_added eşikleri sıkılaştır",
+   "max_abs_delta": 1.0,
+   "mean_abs_delta": 0.14285714285714285,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 78.8,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 76.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "esik",
+   "name": "risk_added eşikleri gevşet",
+   "max_abs_delta": 1.0,
+   "mean_abs_delta": 0.1857142857142853,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 64.9,
+    "AMD": 79.1,
+    "COHR": 60.8,
+    "MSFT": 82.7,
+    "NFLX": 78.6,
+    "NVDA": 90.8,
+    "WVE": 44.0
+   }
+  },
+  {
+   "family": "cikar",
+   "name": "profitability çıkarıldı",
+   "max_abs_delta": 14.600000000000001,
+   "mean_abs_delta": 8.628571428571428,
+   "band_changes": 3,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.7857142857142857,
+   "totals": {
+    "AAPL": 53.2,
+    "AMD": 90.6,
+    "COHR": 66.9,
+    "MSFT": 77.0,
+    "NFLX": 70.2,
+    "NVDA": 87.7,
+    "WVE": 58.6
+   }
+  },
+  {
+   "family": "cikar",
+   "name": "leverage çıkarıldı",
+   "max_abs_delta": 14.100000000000001,
+   "mean_abs_delta": 6.157142857142856,
+   "band_changes": 3,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.8928571428571429,
+   "totals": {
+    "AAPL": 75.5,
+    "AMD": 73.5,
+    "COHR": 53.5,
+    "MSFT": 81.2,
+    "NFLX": 79.6,
+    "NVDA": 88.5,
+    "WVE": 29.9
+   }
+  },
+  {
+   "family": "cikar",
+   "name": "liquidity çıkarıldı",
+   "max_abs_delta": 9.899999999999999,
+   "mean_abs_delta": 5.614285714285712,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 70.2,
+    "AMD": 75.0,
+    "COHR": 53.9,
+    "MSFT": 88.8,
+    "NFLX": 83.3,
+    "NVDA": 89.2,
+    "WVE": 34.1
+   }
+  },
+  {
+   "family": "cikar",
+   "name": "cash_quality çıkarıldı",
+   "max_abs_delta": 10.0,
+   "mean_abs_delta": 4.685714285714286,
+   "band_changes": 2,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9285714285714286,
+   "totals": {
+    "AAPL": 59.4,
+    "AMD": 75.0,
+    "COHR": 70.8,
+    "MSFT": 79.7,
+    "NFLX": 75.7,
+    "NVDA": 91.7,
+    "WVE": 51.7
+   }
+  },
+  {
+   "family": "cikar",
+   "name": "growth çıkarıldı",
+   "max_abs_delta": 4.799999999999997,
+   "mean_abs_delta": 2.9142857142857133,
+   "band_changes": 2,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 61.3,
+    "AMD": 76.4,
+    "COHR": 56.5,
+    "MSFT": 80.8,
+    "NFLX": 75.2,
+    "NVDA": 89.8,
+    "WVE": 48.8
+   }
+  },
+  {
+   "family": "cikar",
+   "name": "text_tone çıkarıldı",
+   "max_abs_delta": 5.100000000000001,
+   "mean_abs_delta": 1.3142857142857136,
+   "band_changes": 0,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 65.4,
+    "AMD": 78.7,
+    "COHR": 60.3,
+    "MSFT": 83.4,
+    "NFLX": 78.6,
+    "NVDA": 92.1,
+    "WVE": 38.9
+   }
+  },
+  {
+   "family": "cikar",
+   "name": "risk_change çıkarıldı",
+   "max_abs_delta": 4.799999999999997,
+   "mean_abs_delta": 3.5142857142857133,
+   "band_changes": 1,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 1.0,
+   "totals": {
+    "AAPL": 68.3,
+    "AMD": 82.9,
+    "COHR": 64.0,
+    "MSFT": 87.1,
+    "NFLX": 80.0,
+    "NVDA": 95.6,
+    "WVE": 46.3
+   }
+  },
+  {
+   "family": "esit",
+   "name": "eşit ağırlık",
+   "max_abs_delta": 10.099999999999994,
+   "mean_abs_delta": 5.828571428571427,
+   "band_changes": 5,
+   "no_total": 0,
+   "no_effect": false,
+   "spearman": 0.9642857142857143,
+   "totals": {
+    "AAPL": 58.7,
+    "AMD": 74.7,
+    "COHR": 57.5,
+    "MSFT": 73.5,
+    "NFLX": 72.3,
+    "NVDA": 80.7,
+    "WVE": 41.4
+   }
+  }
+ ],
+ "notes": [
+  "Ağırlık ve eşikler doğrulanmış bir model değil, başlangıç önerisidir.",
+  "FinSight AI eğitim ve araştırma amaçlı bir prototiptir. Sunulan analizler yatırım tavsiyesi değildir."
+ ]
+}

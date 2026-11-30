@@ -118,3 +118,70 @@ Aynı dalda komut satırı araçlarının (`bench_api`, `bench_pipeline`, `bench
 `refresh`, `ingest`, `attack_sim.py`) Windows kodlama çökmesi giderildi: `finsight/console.py`
 (`safe_stdio`); yönlendirilen çıktıda kodlanamayan karakter "?" yazılır. §5'teki ölçümler
 düzeltilmiş araçla, `PYTHONIOENCODING` ayarlanmadan alındı.
+
+## 6. Skor duyarlılık analizi (`bench_score`, 30 Kasım 2026, dal `feat/skor-kapsam`)
+
+Komut: `python -m finsight.bench_score --json skor-duyarlilik.json` (veritabanının kopyasında,
+salt okuma). Girdi: veritabanındaki 7 analiz edilmiş şirket. Her senaryoda üretimdeki
+`scoring.compute_score` aynı veriyle, yalnızca ağırlık / eşik tanımı değiştirilerek çağrılır.
+
+Senaryolar (`finsight/bench_score.py` başındaki tanım):
+- Ağırlık ±5 puan, her bileşen ayrı (ağırlığı 0'a düşüren adım atlanır; o bir çıkarmadır).
+- Eşikler, aralık genişliğinin %20'si kadar ve yönü tutarlı dört biçimde (w = b − a):
+  genişlet, daralt, sıkılaştır (aynı puan için daha iyi değer gerekir), gevşet.
+- Bir bileşen çıkarılır; eşit ağırlık (7 × 14,3).
+
+Not: taban skorlar güncel yöntemle (`v2-2026-11-ttm`) yeniden hesaplandı ve bazı şirketlerde
+ekranda görünen kayıtlı skordan farklıdır: WVE 41,2 → 44,0, COHR 59,5 → 60,8 (AAPL aynı, 64,9).
+Fark yalnızca yöntemden gelir, veri aynıdır: kayıtlı skorlar 18–19 Kasım'da, MD&A tonu son
+10-K'dan alınarak hesaplandı; Aşama 4 kuralıyla (25 Kasım) MD&A tonu en son analiz edilen
+başvurudan (burada 10-Q) alınıyor (COHR MD&A net tonu −0,083 → −0,006; WVE −0,029 → 0,137).
+Dönem ve dayanak (yıllık) iki hesapta da aynıdır. Bant değişimleri bu yeni tabana göre sayıldı;
+COHR'un ekrandaki kayıtlı skoru 59,5 ("İzlenmeli"), analiz tabanı 60,8 ("Dengeli").
+
+| Senaryo ailesi | Senaryo (etkisiz) | En büyük \|Δ\| | Ortalama \|Δ\| | Bant değişimi / şirket-senaryo | En düşük Spearman |
+| --- | --- | --- | --- | --- | --- |
+| Ağırlık ±5 puan | 13 (0) | 4,3 | 1,37 | 12 / 91 | 0,964 |
+| Eşikler ±%20 aralık | 56 (8) | 3,0 | 0,50 | 12 / 392 | 0,964 |
+| Bir bileşen çıkarılır | 7 (0) | 14,6 | 4,69 | 12 / 49 | 0,786 |
+| Eşit ağırlık | 1 (0) | 10,1 | 5,83 | 5 / 7 | 0,964 |
+
+Ortalama \|Δ\| yalnızca en az bir şirketi etkileyen senaryolar üzerindendir. Etkisiz 8 eşik
+senaryosu: `risk_net_tone` (4; yedi şirketin hepsinde MD&A tonu olduğu için bu gösterge
+kullanılmıyor), `fcf_margin` ve `revenue_yoy` daralt / gevşet (4; değerler eşik aralığının
+dışında, puan 0 veya 100'de doygun). Hiçbir senaryoda toplamı üretilemeyen şirket olmadı.
+
+| Şirket | Taban skor | Bant | En büyük \|Δ\| | Bant değişen senaryo (77'de) | En etkili senaryo |
+| --- | --- | --- | --- | --- | --- |
+| AAPL | 64,9 | Dengeli | 11,7 | 4 | kârlılık çıkarıldı |
+| AMD | 78,8 | Güçlü | 11,8 | 2 | kârlılık çıkarıldı |
+| COHR | 60,8 | Dengeli | 10,0 | 19 | nakit akışı kalitesi çıkarıldı |
+| MSFT | 82,7 | Güçlü | 9,2 | 1 | eşit ağırlık |
+| NFLX | 77,6 | Güçlü | 7,4 | 3 | kârlılık çıkarıldı |
+| NVDA | 90,8 | Güçlü | 10,1 | 0 | eşit ağırlık |
+| WVE | 44,0 | Zayıf | 14,6 | 12 | kârlılık çıkarıldı |
+
+Yorum:
+
+- **Sıralama kararlı**: ağırlık, eşik ve eşit ağırlık senaryolarında Spearman ≥ 0,964; n = 7'de
+  bu tek bir komşu yer değişimine karşılık gelir (sıra en fazla bir basamak oynuyor). Bu yer
+  değişimlerinin neredeyse hepsi birbirine 1,2 puan yakın AMD / NFLX çiftinde.
+- **Eşikler ve ağırlıklar skoru sınırlı oynatıyor**: eşikler ortalama 0,50 (en fazla 3,0),
+  ağırlıklar ortalama 1,37 (en fazla 4,3) puan. Bu iki ailedeki 24 bant değişiminin 23'ü bant
+  sınırına en fazla 1 puan uzaklıktaki COHR ve WVE'de; tek istisna NFLX (77,6, sınıra 2,6 puan):
+  cari oran eşikleri sıkılaştırılınca 74,6'ya inip "Güçlü"den "Dengeli"ye geçiyor.
+- **En büyük etki bir bileşenin çıkarılması**: kârlılık veya kaldıraç tüm şirketlerden
+  çıkarılınca skor 14,6 puana kadar kayıyor ve sıralama korelasyonu 0,786 / 0,893'e düşüyor
+  (en fazla iki basamak kayma). Bu bir benzetimdir: yedi şirketin hepsinin kapsamı 1,0 olduğu için
+  kapsamı farklı iki gerçek skorun kıyası gözlenmedi. Yine de bir bileşenin eksikliği skoru
+  bu kadar kaydırabildiğinden, kapsamı farklı skorların kıyası yanıltıcı olabilir; sözleşme
+  v1.6'daki `coverage` alanı ve `/compare.score_notes` bu riski görünür kılmak için eklendi.
+- **Bant etiketi sınıra yakın skorlarda kırılgan**: 41 bant değişiminin 31'i, sınıra en fazla
+  1 puan uzaklıktaki iki şirkette (COHR 60,8 → "Dengeli" sınırı 60; WVE 44,0 → "İzlenmeli"
+  sınırı 45). Bant yalnızca gösterim içindir; sınıra yakın skorlar sayısal değerle yorumlanmalı.
+- **Düzeltme notu**: bu analizin ilk sürümü eşikleri ×1,2 / ×0,8 ile ölçekliyordu. Bağımsız
+  inceleme bunun yönünün tutarsız olduğunu gösterdi (alt eşiği 0 olan göstergelerde yalnızca üst
+  eşik oynuyor, negatif eşiklerde gösterge gevşiyordu); o sürüm eşiklerin etkisini olduğundan az
+  gösteriyordu. İlk sürümün çıktısı saklanmadı; yukarıdaki tablo düzeltilmiş senaryolarla alındı.
+- Sınırlılık: 7 şirket küçük bir örneklemdir ve hepsi finans dışıdır; sonuçlar ağırlık /
+  eşiklerin "doğru" olduğunu göstermez, yalnızca makul değişikliklere karşı kararlılığını ölçer.

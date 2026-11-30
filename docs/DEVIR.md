@@ -98,7 +98,15 @@ Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
 2. ~~4. rapor ölçümleri~~ (yapıldı, yukarıda). Ortaya çıkan işler (dal `perf/nfr04-onbellek`):
    - ~~NFR-04 görünüm önbelleği~~ yapıldı: `finsight/view_cache.py` + `repo.sentiment_version`.
    - ~~CLI'lerin Windows kodlama çökmesi~~ yapıldı: `finsight/console.safe_stdio`.
-   - Sırada (P1): skora `coverage` alanı + finans sektörü uyarısı, skor duyarlılık analizi.
+   - P1 (dal `feat/skor-kapsam`): skora `coverage` / `applicability` alanları, `/compare`
+     `score_notes` (sözleşme v1.6), arayüzde gösterim; `finsight.bench_score` duyarlılık
+     analizi (`docs/olcumler/README.md` §6: sıralama kararlı, eksik bileşen en etkili,
+     sınıra yakın bant kırılgan).
+   - Kayıtlı skorların çoğu (AAPL, AMD, COHR, NFLX, NVDA, WVE) Aşama 4 öncesi yöntemle (v1,
+     MD&A tonu son 10-K'dan); arayüzde "Güncelle" ile yeniden analiz edilince v2'ye geçer
+     (`/compare` artık bunu "farklı yöntem sürümü" notuyla gösteriyor). 4. rapor ekran
+     görüntülerinden önce yapılmalı.
+   - Sırada: FR-05 QoQ (P2).
 3. FR-05 çeyrekten çeyreğe (QoQ) değişim ve FR-16 PDF dışa aktarma.
 4. Manuel doğrulamalar:
    - XBRL ↔ 10-K tabloları: MSFT (FY2026 10-K + Q1 FY2027 10-Q) ve AAPL (FY2026 10-K) için
