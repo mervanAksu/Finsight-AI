@@ -21,6 +21,7 @@ import {
   fmtDate,
   fmtMoneyShort,
   fmtNumber,
+  fmtPercent,
   fmtPoints,
   fmtScore,
   scoreTone,
@@ -257,6 +258,11 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
   return (
     <>
       {data.total === null && <p className="muted-note">{t(!analyzed ? "overview.noScoreNotAnalyzed" : "overview.noScore")}</p>}
+      {data.applicability?.status === "limited" && data.applicability.note && (
+        <p className="score-caution" role="note">
+          <strong>{t("score.limitedTitle")}.</strong> {data.applicability.note}
+        </p>
+      )}
       <Anatomy components={comps} wsum={wsum} lang={lang} />
       <table className="data-table comp-table">
         <thead>
@@ -355,6 +361,15 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
                 return c ? componentLabel(lang, c.key, c.label) : k;
               })
               .join(", "),
+          })}
+        </p>
+      )}
+      {data.coverage != null && data.coverage < 1 && data.used_weight != null && data.total_weight != null && (
+        <p className="panel-foot">
+          {t("score.coverageFoot", {
+            used: data.used_weight,
+            total: data.total_weight,
+            pct: fmtPercent(data.coverage, 0),
           })}
         </p>
       )}
