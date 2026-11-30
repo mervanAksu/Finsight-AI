@@ -361,6 +361,16 @@ def facts(ticker: str, metric: str | None = Query(None, description=", ".join(ME
                             dynamic=repo.load_dynamic(session, company["id"]))
 
 
+@router.get("/companies/{ticker}/quarters")
+def quarters(ticker: str,
+             limit: int = Query(views.QUARTERS_DEFAULT, ge=1, le=views.QUARTERS_MAX,
+                                description="Gösterilecek son mali çeyrek sayısı (1–12)"),
+             session: Session = Depends(get_session)) -> dict:
+    """FR-05: son mali çeyreklerin kalem değerleri ve QoQ / YoY değişimi (sözleşme v1.7)."""
+    company = company_or_404(session, ticker)
+    return views.quarters_view(company, repo.load_quarterly(session, company["id"]), limit)
+
+
 @router.get("/companies/{ticker}/ratios")
 def ratios(ticker: str, session: Session = Depends(get_session)) -> dict:
     company = company_or_404(session, ticker)

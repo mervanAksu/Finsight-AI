@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.6)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.7)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -378,6 +378,73 @@ farkı 45 günden fazla (farklı çeyrek sonları; 52–53 haftalık mali yıl k
 aylık mali yıl sonu farkı da not almaz, ör. Ocak sonu ↔ Aralık sonu),
 `method_version` farklı, bir şirketin `applicability` değeri `"limited"` (bu not skoru olan
 tek şirket olsa da verilir). Skoru olmayan şirket nota girmez.
+
+## v1.7 — Çeyreklik seri ve çeyrekten çeyreğe değişim (FR-05, yalnızca ekleme)
+
+### GET /api/companies/{ticker}/quarters?limit=8
+
+```jsonc
+{"company": {Company},
+ "available": true,                 // false: çeyreklik veri yok (bkz. reason)
+ "reason": null,                    // ör. "Çeyreklik veri henüz çekilmedi; şirketi güncelleyin."
+ "quarters": [                      // eskiden yeniye, en fazla `limit` (1–12, varsayılan 8)
+   {"period_start": "2026-07-01", "period_end": "2026-09-30",
+    "fiscal_year": 2027, "fiscal_quarter": 1}],
+ "metrics": [
+   {"metric": "revenue", "label": "Gelir", "kind": "duration",   // duration | instant
+    "tag": "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+    "values": [                     // `quarters` ile aynı sıra ve uzunlukta
+      {"period_end": "2026-09-30", "value": 92279000000,
+       "qoq": 0.025, "yoy": 0.188,   // ham oran; hesaplanamazsa null
+       "method": "reported",         // reported | ytd_difference | annual_minus_ytd | derived
+       "source": {Source},           // değerin başvurusu; türetilmişse ilk parçanın (bu çeyrek
+                                     //   sonuna kadar YTD, 10-K yıllık ya da yükümlülük+özkaynak)
+       "parts": null,                // türetilmiş / yeniden düzenlenmişse TTM parçası
+                                     //   biçimi + restated, original_value: [{role, metric,
+                                     //   xbrl_tag, form, accession_no, period_start,
+                                     //   period_end, value, url, restated, original_value}]
+       "reason": null}]}],           // value null ise Türkçe neden
+ "disclaimer": "..."}
+```
+
+- **Kalemler:** süreli `revenue`, `operating_income`, `net_income`, `operating_cash_flow`;
+  anlık `total_assets`, `total_liabilities`, `stockholders_equity`.
+- **Çeyrek değeri (süreli kalem):** yıllık serinin birincil XBRL etiketinden (TTM kuralı; başka
+  etikete geçilmez).
+  - `reported`: başvuruda doğrudan raporlanan 80–100 günlük değer.
+  - `ytd_difference`: mali yıl başından bugüne (YTD) değer − bir önceki çeyrek sonundaki YTD.
+  - `annual_minus_ytd`: 4. çeyrek = 10-K yıllık değeri − 9 aylık YTD (4. çeyrek için 10-Q yoktur).
+  - Aynı dönemi raporlayan birden çok başvuruda en son `filed`; daha önce farklı değer
+    raporlanmışsa parçada `restated: true` ve `original_value`. Türetmede parçalardan yalnızca
+    biri önemli ölçüde (göreli fark > %0,1) yeniden düzenlenmişse (ör. sonraki 10-K yıllığı
+    düzeltmiş, 9 aylık YTD düzeltilmemiş) değer üretilmez: fark, düzeltmenin tamamını o çeyreğe
+    yükler; `reason` dolu, `parts` görünür. Birim yuvarlaması (%0,1 ve altı) düzeltme sayılmaz.
+  - `reported` değer, önceki çeyrek hiç raporlanmamış olsa da kullanılır (başlangıç kaydın
+    kendisinden). Türetmede önceki çeyrek sonu yoksa (iki çeyreklik boşluk) değer üretilmez.
+  - Parça rolleri: `annual` (10-K yıllık), `ytd_current` (bu çeyrek sonuna kadar YTD),
+    `ytd_previous` (önceki çeyrek sonuna kadar YTD), `reported` (yeniden düzenlenmiş raporlanan
+    değer), `component` (türetilmiş anlık kalemin bileşeni; `metric` dolu:
+    `liabilities_and_equity`, `total_equity` — TTM türetmesiyle aynı adlar). `metric` diğer
+    rollerde `null`.
+- **Anlık kalem:** çeyrek sonu bilançosu (10-Q veya 10-K), birincil etiketten; `method: "reported"`.
+  `total_liabilities` etiketi o çeyrek sonunda yoksa yıllık seriyle aynı kural:
+  `LiabilitiesAndStockholdersEquity − özkaynak` (azınlık payları dahil olan öncelikli),
+  `method: "derived"`, kaynak etiketi `derived`, bileşenler `parts`'ta.
+- **Değişim:** `qoq` = (değer − önceki ardışık çeyrek) / |önceki ardışık çeyrek| (80–100 gün
+  önce biten); `yoy` = önceki yılın aynı çeyreğine göre (330–400 gün önce biten). Önceki değer
+  yok veya 0 ise `null`. `/facts` yıllık `yoy` ile aynı kural (negatif tabanda mutlak değer).
+  İlk gösterilen çeyreğin değişimi, gösterilmeyen daha eski çeyrekten hesaplanabilir.
+- **Mali dönem:** mali yıllar yalnızca 10-K'daki 330–400 günlük dönemlerden kurulur (10-Q'daki
+  "son on iki ay" sütunları mali yıl değildir). `fiscal_year` = bitiş yılı + şirketin
+  adlandırma farkı (0 veya −1). Fark bir kez, en son yılın kendi 10-K'sındaki SEC `fy`
+  alanından belirlenir ve tüm yıllara uygulanır (ör. MSFT Haziran 2026'da biten yıl → 2026;
+  Şubat başında yıl kapatan perakendecide 2025-02-01'de biten yıl → 2024). Yıl yıl `fy`
+  kullanılmaz: yılın kendi 10-K'sı etikette olmayabilir ve SEC `fy` tek tek yıllarda hatalı
+  olabilir; ardışık yıllar asla aynı adı almaz. `fiscal_quarter` 1–4, mali yıl başından gün
+  sayısıyla. Sınırlılık: mali yıl sonu değişikliği (10-KT) desteklenmez; yeni dönemin ilk
+  10-K'sı gelene kadar açık yıldaki numaralama eski takvime göredir (değerler etkilenmez).
+- Çeyreklik seri veri çekme (ingest) sırasında hesaplanıp saklanır; v1.7 öncesinde çekilmiş
+  şirkette `available: false` ve `quarters` / `metrics` boştur. Bilinmeyen şirket 404.
 
 ## v1.5 — Güvenlik sertleştirmesi (yalnızca ekleme; `docs/guvenlik/duzeltmeler.md`)
 

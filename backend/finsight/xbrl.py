@@ -763,3 +763,305 @@ def dynamic_from_companyfacts(companyfacts: dict, annual: dict[str, list[dict]] 
     annual = annual if annual is not None else extract_all(companyfacts, years=0)
     ttm = extract_ttm(companyfacts, annual)
     return build_dynamic(annual, ttm["facts"], ttm["reasons"])
+
+
+# --------------------------------------------------------------------------- çeyreklik seri (FR-05)
+# Sözleşme v1.7 (docs/api-contract.md). Kurallar TTM ile aynı: yıllık serinin birincil
+# etiketi (başka etikete geçilmez), ±7 gün tolerans, aynı dönemde en son `filed`, yeniden
+# düzenlenmiş değerde ilk değer `original_value` (NFR-06). Uydurma / yıllıklaştırma yok.
+
+QUARTER_MIN_DAYS = 80
+QUARTER_MAX_DAYS = 100
+QUARTERS_STORED = 12
+QUARTERLY_DURATION_METRICS = ("revenue", "operating_income", "net_income", "operating_cash_flow")
+QUARTERLY_INSTANT_METRICS = ("total_assets", "total_liabilities", "stockholders_equity")
+QUARTERLY_BASE_METRICS = ("revenue", "net_income")  # çeyrek listesi bunlardan kurulur
+METHOD_REPORTED = "reported"
+METHOD_YTD = "ytd_difference"
+METHOD_Q4 = "annual_minus_ytd"
+ROLE_YTD_PREVIOUS = "ytd_previous"
+REASON_Q_NO_TAG = "bu kalem için XBRL verisi yok"
+REASON_Q_NO_PREV = ("önceki çeyrek sonundaki mali yıl başından bugüne (YTD) değer yok; "
+                    "çeyrek değeri türetilemedi")
+REASON_Q_GAP = "önceki çeyrek eksik (iki çeyreklik boşluk); çeyrek değeri türetilemedi"
+REASON_Q_MISSING = "bu çeyrek için değer yok"
+REASON_Q_NO_BALANCE = "bu çeyrek sonu için bilanço değeri yok"
+REASON_Q_NONE = "Çeyreklik veri bulunamadı (10-Q / 10-K çeyrek değerleri yok)."
+REASON_Q_RESTATED_MIX = ("parçalardan yalnızca biri sonradan yeniden düzenlenmiş; fark iki ayrı "
+                         "tanımı karıştıracağı için çeyrek değeri türetilmedi")
+METHOD_DERIVED = "derived"  # anlık: toplam yükümlülük = (yükümlülük + özkaynak) − özkaynak
+_VALUE_KEYS = ("period_start", "period_end", "value", "method", "parts", "reason", "tag",
+               "accession_no", "form", "filed")
+
+
+def _years_after(d: date, years: int = 1) -> date:
+    try:
+        return d.replace(year=d.year + years)
+    except ValueError:
+        return d.replace(year=d.year + years, day=28)
+
+
+def _duration_days(fact: dict) -> int | None:
+    if not fact.get("start"):
+        return None
+    return (_req_date(fact["end"]) - _req_date(fact["start"])).days
+
+
+def _merge_dates(dates) -> list[date]:
+    """Birbirine ±7 günden yakın tarihleri birleştirir (en geç tarih kalır), eskiden yeniye."""
+    out: list[date] = []
+    for d in sorted(set(dates)):
+        if out and (d - out[-1]).days <= TTM_TOLERANCE_DAYS:
+            out[-1] = d
+        else:
+            out.append(d)
+    return out
+
+
+def _fiscal_year_offset(facts: list[dict], latest_end: date) -> int:
+    """Mali yıl adı ile bitiş yılı farkı (0 veya −1), EN SON yılın kendi 10-K'sından bir kez
+    belirlenir: o yılı ilk raporlayan 10-K kaydının SEC ``fy`` alanı − bitiş yılı. Ör. Şubat
+    başında yıl kapatan perakendeci 2025-02-01'de biten yıla 2024 der (−1).
+
+    Ad yıl yıl ``fy``'den alınmaz: yılın kendi 10-K'sı etikette olmayabilir (etiket değişikliği,
+    yeni halka arz; ilk raporlayan bir sonraki yılın 10-K'sıdır) ve SEC ``fy`` tek tek yıllarda
+    hatalı olabilir; ikisi de ardışık yıllara aynı adı verirdi (2. inceleme turu). En son 10-K
+    şirketin güncel adlandırmasıdır; makul olmayan fark (0 / −1 dışı) yok sayılır."""
+    own = [f for f in facts if f.get("form") in ANNUAL_FORMS and _is_annual_duration(f)
+           and _near(_req_date(f["end"]), latest_end) and isinstance(f.get("fy"), int)]
+    if not own:
+        return 0
+    offset = min(own, key=lambda f: (f.get("filed") or "", f.get("accn") or ""))["fy"] \
+        - latest_end.year
+    return offset if offset in (0, -1) else 0
+
+
+def _fiscal_years(facts: list[dict]) -> list[tuple[date, date, int]]:
+    """Etiketin mali yılları [(başlangıç, bitiş, ad)], eskiden yeniye. Yalnızca 10-K'daki
+    330–400 günlük dönemler (10-Q'daki "son on iki ay" sütunları mali yıl değildir); önceki
+    yılla örtüşen dönem atılır. Son yıldan sonra açık mali yıl (başlangıç = son bitiş + 1 gün,
+    bitiş tahmini) eklenir. Ad = bitiş yılı + _fiscal_year_offset (tüm yıllarda aynı fark)."""
+    bounds: list[tuple[date, date]] = []
+    tol = timedelta(days=TTM_TOLERANCE_DAYS)
+    annual = sorted((f for f in facts if f.get("form") in ANNUAL_FORMS
+                     and _is_annual_duration(f)), key=lambda f: _req_date(f["end"]))
+    for f in annual:
+        start, end = _req_date(f["start"]), _req_date(f["end"])
+        if bounds and (_near(bounds[-1][1], end)
+                       or start < bounds[-1][1] + timedelta(days=1) - tol):
+            continue
+        bounds.append((start, end))
+    if not bounds:
+        return []
+    last_end = bounds[-1][1]
+    bounds.append((last_end + timedelta(days=1), _years_after(last_end)))
+    offset = _fiscal_year_offset(facts, last_end)
+    return [(s, e, e.year + offset) for s, e in bounds]
+
+
+def _find_reported_quarter(direct: list[dict], q_start: date, end: date) -> dict | None:
+    """Raporlanmış 80–100 günlük değer: önce başlangıcı ≈ önceki çeyrek sonu + 1, yoksa bitişi
+    ≈ end olan herhangi biri (önceki çeyrek hiç raporlanmamış olabilir; ör. etiket yıl ortasında
+    kullanılmaya başlanmış)."""
+    exact = _find_duration(direct, q_start, end)
+    if exact is not None:
+        return exact
+    return _latest_filed(f for f in direct if _near(_req_date(f["end"]), end))
+
+
+def _fact_ref(tag: str, fact: dict) -> dict:
+    """Çeyrek değerinin kaynak alanları (FactItem ile uyumlu; views.source_view)."""
+    return {"tag": tag, "accession_no": fact["accn"], "form": fact.get("form"),
+            "filed": _iso_date(fact.get("filed"))}
+
+
+def _quarter_number(fy_start: date, end: date) -> int:
+    return max(1, min(4, round((end - fy_start).days / 91.31)))
+
+
+def _empty_value(tag: str | None, start: date | None, end: date, reason: str) -> dict:
+    return {"period_start": start, "period_end": end, "value": None, "method": None,
+            "parts": None, "reason": reason, "tag": tag, "accession_no": None, "form": None,
+            "filed": None}
+
+
+RESTATEMENT_TOLERANCE = 0.001  # göreli; altındaki farklar birim yuvarlaması sayılır
+
+
+def _materially_restated(part: dict) -> bool:
+    """Parça önemli ölçüde yeniden düzenlenmiş mi? İlk ve son değer arasındaki göreli fark
+    %0,1'i aşmalı: 496.227.000 → 496.000.000 gibi birim yuvarlamaları düzeltme sayılmaz
+    (2. inceleme turu; aksi halde çeyrek değeri gereksiz yere boş kalıyordu)."""
+    if not part.get("restated") or part.get("original_value") is None:
+        return False
+    value, original = float(part["value"]), float(part["original_value"])
+    base = max(abs(value), abs(original))
+    return base > 0 and abs(value - original) / base > RESTATEMENT_TOLERANCE
+
+
+def _duration_quarters(tag: str, facts: list[dict]) -> list[dict]:
+    """Süreli kalemin ayrık çeyrek değerleri (eskiden yeniye); öğelerde _VALUE_KEYS +
+    fiscal_year, fiscal_quarter."""
+    out: list[dict] = []
+    tol = timedelta(days=TTM_TOLERANCE_DAYS)
+    for fy_start, fy_end, fy_label in _fiscal_years(facts):
+        in_year = [f for f in facts if f.get("start")
+                   and fy_start - tol <= _req_date(f["start"])
+                   and fy_start < _req_date(f["end"]) <= fy_end + tol]
+        ytd = [f for f in in_year if _near(_req_date(f["start"]), fy_start)]
+        direct = [f for f in in_year
+                  if QUARTER_MIN_DAYS <= (_duration_days(f) or 0) <= QUARTER_MAX_DAYS]
+        prev_end = fy_start - timedelta(days=1)
+        for end in _merge_dates(_req_date(f["end"]) for f in ytd + direct):
+            q_start = prev_end + timedelta(days=1)
+            item = {**_empty_value(tag, q_start, end, None),
+                    "fiscal_year": fy_label, "fiscal_quarter": _quarter_number(fy_start, end)}
+            reported = _find_reported_quarter(direct, q_start, end)
+            if reported is not None:
+                item.update(_fact_ref(tag, reported), value=reported["val"],
+                            method=METHOD_REPORTED,
+                            period_start=_req_date(reported["start"]))
+                if _original_value(facts, reported) is not None:  # yeniden düzenlenmiş
+                    item["parts"] = [_part(METHOD_REPORTED, tag, reported, facts)]
+            elif not QUARTER_MIN_DAYS <= (end - prev_end).days <= QUARTER_MAX_DAYS:
+                item["reason"] = REASON_Q_GAP
+            else:
+                cur = _find_duration(ytd, fy_start, end)
+                prev = _find_duration(ytd, fy_start, prev_end) if prev_end > fy_start else None
+                if cur is None:
+                    item["reason"] = REASON_Q_MISSING
+                elif prev is None:
+                    item["reason"] = REASON_Q_NO_PREV
+                else:
+                    annual = _is_annual_duration(cur) and cur.get("form") in ANNUAL_FORMS
+                    parts = [_part(ROLE_ANNUAL if annual else ROLE_YTD_CURRENT, tag, cur, facts),
+                             _part(ROLE_YTD_PREVIOUS, tag, prev, facts)]
+                    if _materially_restated(parts[0]) != _materially_restated(parts[1]):
+                        # Biri yeniden düzenlenmiş, diğeri değil: fark iki ayrı tanımı karıştırır
+                        # (düzeltmenin tamamı bu çeyreğe yüklenir). Değer üretilmez (uydurma yok).
+                        item.update(reason=REASON_Q_RESTATED_MIX, parts=parts)
+                    else:
+                        item.update(_fact_ref(tag, cur), value=cur["val"] - prev["val"],
+                                    method=METHOD_Q4 if annual else METHOD_YTD, parts=parts)
+            out.append(item)
+            prev_end = end
+    return out
+
+
+def _change(value, base) -> float | None:
+    """(değer − taban) / |taban|; /facts yıllık yoy ile aynı kural (yoy_ratio)."""
+    if value is None or base is None or base == 0:
+        return None
+    return (float(value) - float(base)) / abs(float(base))
+
+
+def _add_changes(values: list[dict]) -> None:
+    """qoq: 80–100 gün önce biten ardışık çeyreğe göre; yoy: 330–400 gün önce bitene göre."""
+    for item in values:
+        end = item["period_end"]
+        prev_q = [v for v in values
+                  if QUARTER_MIN_DAYS <= (end - v["period_end"]).days <= QUARTER_MAX_DAYS]
+        prev_y = [v for v in values if 330 <= (end - v["period_end"]).days <= 400]
+        item["qoq"] = _change(item["value"], prev_q[-1]["value"] if prev_q else None)
+        item["yoy"] = _change(item["value"], prev_y[-1]["value"] if prev_y else None)
+
+
+def _quarter_total_liabilities(us_gaap: dict, end: date, unit: str) -> dict | None:
+    """Çeyrek sonunda Liabilities yoksa: LiabilitiesAndStockholdersEquity − toplam özkaynak
+    (azınlık payları dahil olan öncelikli) — yıllık serideki türetmeyle aynı kural
+    (_derive_total_liabilities). Her bileşen kendi yıllık birincil etiketinden; parçalar
+    ``component`` rolüyle (NFR-06)."""
+    components = []
+    for metric_name, tags in (("liabilities_and_equity", _LSE_TAGS),
+                              ("total_equity", _TOTAL_EQUITY_TAGS)):  # TTM ile aynı ad
+        tag = annual_primary_tag(us_gaap, tags, True, unit)
+        fact = _find_instant(_periodic_facts(us_gaap, tag, unit), end) if tag else None
+        if fact is None:
+            return None
+        components.append((metric_name, tag, fact))
+    (_, lse_tag, lse), (_, eq_tag, eq) = components
+    parts = [{**_part(ROLE_COMPONENT, t, f), "metric": m} for m, t, f in components]
+    return {**_empty_value(DERIVED_TAG, None, _req_date(lse["end"]), None),
+            **_fact_ref(DERIVED_TAG, lse), "value": lse["val"] - eq["val"],
+            "method": METHOD_DERIVED, "parts": parts}
+
+
+def _at(items: list[dict], end: date) -> dict | None:
+    near = [i for i in items if _near(i["period_end"], end)]
+    return near[-1] if near else None
+
+
+def extract_quarterly(companyfacts: dict, quarters: int = QUARTERS_STORED,
+                      unit: str = "USD") -> dict:
+    """Son ``quarters`` mali çeyreğin kalem değerleri ve QoQ / YoY değişimi (FR-05, saf).
+
+    Dönüş::
+
+        {"quarters": [{period_start, period_end, fiscal_year, fiscal_quarter}],
+         "metrics": {metric: {"tag", "kind", "reason", "values": [değer öğesi]}},
+         "reason": genel neden | None}
+
+    Değer öğeleri ``quarters`` ile aynı sıradadır (eksikse value None + reason). Değişimler
+    tüm seri üzerinden hesaplanır, sonra son ``quarters`` çeyrek tutulur.
+    """
+    us_gaap = companyfacts.get("facts", {}).get("us-gaap", {})
+    duration: dict[str, tuple[str | None, list[dict]]] = {}
+    for metric in QUARTERLY_DURATION_METRICS:
+        tag = annual_primary_tag(us_gaap, METRICS[metric][0], False, unit)
+        items = _duration_quarters(tag, _periodic_facts(us_gaap, tag, unit)) if tag else []
+        duration[metric] = (tag, items)
+
+    ends = _merge_dates(i["period_end"] for m in QUARTERLY_BASE_METRICS
+                        for i in duration[m][1])
+    if not ends:
+        return {"quarters": [], "metrics": {}, "reason": REASON_Q_NONE}
+    quarter_rows = []
+    for end in ends:
+        found = [i for m in QUARTERLY_BASE_METRICS if (i := _at(duration[m][1], end)) is not None]
+        # Başlangıç yalnızca değeri olan öğeden: boşluk öğesinin başlangıcı (önceki çeyrek sonu
+        # + 1) iki çeyreklik aralık gösterebilir.
+        valued = next((i for i in found if i["value"] is not None), None)
+        ref = valued or (found[0] if found else None)
+        quarter_rows.append({"period_start": valued["period_start"] if valued else None,
+                             "period_end": end,
+                             "fiscal_year": ref["fiscal_year"] if ref else None,
+                             "fiscal_quarter": ref["fiscal_quarter"] if ref else None})
+
+    metrics: dict[str, dict] = {}
+    for metric, (tag, items) in duration.items():
+        values = []
+        for q in quarter_rows:
+            item = _at(items, q["period_end"])
+            if item is None:
+                item = _empty_value(tag, q["period_start"], q["period_end"],
+                                    REASON_Q_NO_TAG if tag is None else REASON_Q_MISSING)
+            values.append({k: item.get(k) for k in _VALUE_KEYS})
+        metrics[metric] = {"tag": tag, "kind": "duration",
+                           "reason": REASON_Q_NO_TAG if tag is None else None, "values": values}
+
+    for metric in QUARTERLY_INSTANT_METRICS:
+        tag = annual_primary_tag(us_gaap, METRICS[metric][0], True, unit)
+        facts = _periodic_facts(us_gaap, tag, unit) if tag else []
+        values = []
+        for q in quarter_rows:
+            fact = _find_instant(facts, q["period_end"]) if tag else None
+            if fact is not None:
+                values.append({**_empty_value(tag, None, _req_date(fact["end"]), None),
+                               **_fact_ref(tag, fact), "value": fact["val"],
+                               "method": METHOD_REPORTED})
+                continue
+            derived = (_quarter_total_liabilities(us_gaap, q["period_end"], unit)
+                       if metric == "total_liabilities" else None)
+            values.append(derived or _empty_value(tag, None, q["period_end"], REASON_Q_NO_TAG
+                                                  if tag is None else REASON_Q_NO_BALANCE))
+        has_value = any(v["value"] is not None for v in values)
+        metrics[metric] = {"tag": tag, "kind": "instant",
+                           "reason": REASON_Q_NO_TAG if tag is None and not has_value else None,
+                           "values": values}
+
+    for m in metrics.values():
+        _add_changes(m["values"])
+    drop = max(0, len(quarter_rows) - quarters) if quarters else 0
+    for m in metrics.values():
+        m["values"] = m["values"][drop:]
+    return {"quarters": quarter_rows[drop:], "metrics": metrics, "reason": None}

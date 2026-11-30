@@ -249,6 +249,8 @@ def save_collected(session: Session, data: dict) -> Company:
                        for i in series}
         _save_ttm_points(session, company.id, (data.get("ttm") or {}).get("facts") or {},
                          facts_by_key, annual_keys)
+    if "quarterly" in data:  # FR-05: her çekimde yeniden hesaplanır (yeniden düzenlemeler dahil)
+        company.quarterly = dumps(data["quarterly"])
     session.commit()
     return company
 
@@ -332,6 +334,13 @@ def load_ttm_facts(session: Session, company_id: int) -> dict[str, list[dict]]:
     for row in session.scalars(stmt):
         out.setdefault(row.metric, []).append(fact_dict(row))
     return out
+
+
+def load_quarterly(session: Session, company_id: int) -> dict | None:
+    """FR-05: saklanan çeyreklik seri (xbrl.extract_quarterly çıktısı, tarihler ISO metin);
+    v1.7 öncesinde çekilmiş şirkette None."""
+    company = session.get(Company, company_id)
+    return loads(company.quarterly, None) if company is not None else None
 
 
 def load_dynamic(session: Session, company_id: int,

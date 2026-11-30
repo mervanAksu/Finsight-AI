@@ -169,3 +169,38 @@ Tüm tarih eşleşmeleri ±7 gün toleranslıdır (52–53 haftalık yıllar).
 - Veritabanında TTM noktaları `financial_fact.basis = "ttm"` ile, TTM üretilemeyen kalemlerin
   nedenleri `company.ttm_reasons` (JSON) ile saklanır. `/facts` `values` yıllık seridir; son
   nokta ayrı `latest` alanındadır. Artık üretilmeyen TTM satırları yeniden çekmede silinir.
+
+## 5. Çeyreklik seri ve QoQ (FR-05, sözleşme v1.7)
+
+Kod: `xbrl.extract_quarterly` (veri çekmede hesaplanır, `company.quarterly` JSON), API
+`GET /companies/{t}/quarters`. Kurallar TTM (§4) ile aynı: yıllık serinin birincil etiketi,
+±7 gün tolerans, aynı dönemde en son `filed`, yeniden düzenlenmiş değerde `original_value`.
+
+- Kalemler: süreli `revenue`, `operating_income`, `net_income`, `operating_cash_flow`; anlık
+  `total_assets`, `total_liabilities`, `stockholders_equity`. Çeyrek listesi gelir ∪ net kârın
+  çeyrek sonlarından; en fazla 12 çeyrek saklanır.
+- Mali yıl: etiketin yalnızca 10-K'daki 330–400 günlük dönemleri (10-Q "son on iki ay"
+  sütunları değil; örtüşen dönem atılır); son 10-K'dan sonra açık yıl (başlangıç = son bitiş +
+  1 gün). Ad = bitiş yılı + fark (0 / −1); fark bir kez en son 10-K'nın SEC `fy` alanından
+  (perakendeci adlandırması); yıl yıl `fy` kullanılmaz (eksik 10-K, hatalı `fy`).
+  Çeyrek sonları = mali yıl başından başlayan YTD değerlerinin ve 80–100 günlük değerlerin
+  bitişleri.
+- Süreli kalemde çeyrek değeri (`method`):
+  1. `reported`: başlangıcı ≈ önceki çeyrek sonu + 1, 80–100 günlük raporlanmış değer.
+  2. `ytd_difference`: YTD(bu çeyrek sonu) − YTD(önceki çeyrek sonu), ikisi de mali yıl başından.
+  3. `annual_minus_ytd`: 4. çeyrek = 10-K yıllık − 9 aylık YTD (4. çeyrek için 10-Q yoktur).
+  `reported` önceki çeyrek hiç raporlanmamış olsa da kullanılır. Türetmede önceki çeyrek
+  sonu 80–100 gün önce değilse (iki çeyreklik boşluk) değer üretilmez ("9 ay − 3 ay" iki
+  çeyreği karıştırırdı); parçalardan yalnızca biri önemli ölçüde (> %0,1) yeniden
+  düzenlenmişse de üretilmez (fark iki tanımı karıştırır; yuvarlama sayılmaz). `reason` dolu.
+  Eksik değer 0 değildir.
+- Anlık kalem: çeyrek sonu bilançosu (10-Q veya 10-K); toplam yükümlülük yoksa yıllık seriyle
+  aynı türetme (yükümlülük + özkaynak − özkaynak, `method: "derived"`).
+- `qoq` = (değer − önceki ardışık çeyrek) / |önceki|, `yoy` = önceki yılın aynı çeyreğine göre
+  (330–400 gün); taban yoksa veya 0 ise None. Değişimler tüm seri üzerinden hesaplanır.
+- `fiscal_year` = çeyreğin mali yılının bitiş yılı; `fiscal_quarter` = mali yıl başından gün
+  sayısı / 91,31 (1–4).
+- Doğrulama: `tests/test_golden_financials.py` (MSFT Q1 MY2027 10-Q; AAPL Q3 MY2026 10-Q;
+  AAPL 4. çeyrek = 10-K − 10-Q 9 ay, iki belgeden bağımsız). "Dört çeyrek toplamı = 10-K"
+  testi yalnızca Ç1–Ç3 doğrudan raporlandığında bağımsız bir tutarlılık denetimidir (Ç4 yıllık −
+  9 ay olduğundan, Ç1–Ç3 YTD farkıyla türetilmişse kendini doğrular).

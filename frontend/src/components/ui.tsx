@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { LuArrowDownRight, LuArrowUpRight, LuCircleAlert, LuExternalLink, LuInfo, LuMinus, LuRefreshCw } from "react-icons/lu";
 import { ApiError, edgarFilingUrl } from "../api";
 import { fmtDate, fmtMoneyFull, fmtSignedPercent } from "../format";
-import { useI18n } from "../i18n";
+import { metricLabel, useI18n } from "../i18n";
 import type { TFunc } from "../i18n";
 import type { Basis, DerivedPart, Source } from "../types";
 
@@ -283,12 +283,42 @@ function isPart(x: string | DerivedPart): x is DerivedPart {
 
 /** İpucu gövdesi: form, accession, tarih, XBRL etiketi, dönem tabanı ve TTM parçaları. */
 export function SourceDetails({ source, value }: { source: Source; value?: number | null }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   // api-contract v1.4: `parts`; asama4-sozlesme §2: `derived_from` içinde parça nesneleri.
   const parts = source.parts && source.parts.length > 0 ? source.parts : (source.derived_from ?? []).filter(isPart);
   const tags = (source.derived_from ?? []).filter((x): x is string => typeof x === "string");
   const roleLabel = (role: string) =>
-    role === "annual" ? t("fin.partAnnual") : role === "ytd_current" ? t("fin.partYtd") : role === "ytd_prior" ? t("fin.partYtdPrior") : role;
+    role === "annual"
+      ? t("fin.partAnnual")
+      : role === "ytd_current"
+        ? t("fin.partYtd")
+        : role === "ytd_prior"
+          ? t("fin.partYtdPrior")
+          : role === "ytd_previous"
+            ? t("fin.partYtdPrev")
+            : role === "reported"
+              ? t("fin.partReported")
+              : role;
+  // Türetilmiş kalemin bileşeni (role "component"): rol değil, bileşenin adı gösterilir.
+  const componentLabel = (metric: string | null | undefined) =>
+    metric === "liabilities_and_equity"
+      ? t("fin.compLse")
+      : metric === "total_equity"
+        ? t("fin.compEquity")
+        : metric
+          ? metricLabel(lang, metric, metric)
+          : t("fin.compOther");
+  // Formül satırı parçaların rolünden: TTM (v1.4) veya çeyrek türetmesi / yeniden düzenleme (v1.7).
+  const roles = new Set(parts.map((p) => p.role));
+  const formula = parts.some((p) => p.metric === "liabilities_and_equity")
+    ? t("fin.liabFormula")
+    : roles.has("ytd_previous")
+    ? roles.has("annual")
+      ? t("fin.qFormulaQ4")
+      : t("fin.qFormulaYtd")
+    : roles.has("reported")
+      ? t("fin.qRestated")
+      : t("fin.ttmFormula");
   return (
     <span className="src-tip">
       {value !== undefined && value !== null && <span className="src-tip-value">{fmtMoneyFull(value)}</span>}
@@ -317,14 +347,17 @@ export function SourceDetails({ source, value }: { source: Source; value?: numbe
       {tags.length > 0 && <span className="src-tip-note">{t("fin.derived", { tags: tags.join(", ") })}</span>}
       {parts.length > 0 && (
         <span className="src-parts">
-          <span className="src-tip-note">{t("fin.ttmFormula")}</span>
+          <span className="src-tip-note">{formula}</span>
           {parts.map((p) => (
-            <span key={`${p.role}-${p.period_end}`} className="src-part">
-              <span>{roleLabel(p.role)}</span>
+            <span key={`${p.role}-${p.metric ?? ""}-${p.period_end}`} className="src-part">
+              <span>{p.role === "component" ? componentLabel(p.metric) : roleLabel(p.role)}</span>
               <span className="tnum">{fmtMoneyFull(p.value)}</span>
               <span className="src-part-sub">
                 {p.form ? `${p.form}, ` : ""}
                 {fmtDate(p.period_end)} · {shortAccession(p.accession_no)}
+                {"restated" in p && p.restated && "original_value" in p && p.original_value != null
+                  ? ` · ${t("fin.qOriginal", { v: fmtMoneyFull(p.original_value as number) })}`
+                  : ""}
               </span>
             </span>
           ))}

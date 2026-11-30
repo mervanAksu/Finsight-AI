@@ -487,3 +487,45 @@ def test_lazy_module_app(monkeypatch):
     assert isinstance(app, fastapi.FastAPI) and api.app is app
     with TestClient(app, base_url=LOCAL_BASE) as c:
         assert c.get("/api/health").status_code == 200
+
+
+# --------------------------------------------------------------------------- FR-05 çeyreklik
+
+
+def test_quarters_endpoint_after_ingest(client, factory, ingested):
+    """Sözleşme v1.7: veri çekme çeyreklik seriyi hesaplar ve saklar; QoQ / YoY elle
+    hesaplananla aynı; kaynak başvuruya izlenebilir (NFR-06)."""
+    body = client.get(f"/api/companies/{TICKER}/quarters").json()
+    assert body["available"] is True and body["reason"] is None
+    assert DISCLAIMER_PART in body["disclaimer"]
+    assert 1 <= len(body["quarters"]) <= 8
+    assert set(body["quarters"][0]) == {"period_start", "period_end", "fiscal_year",
+                                        "fiscal_quarter"}
+    assert [m["metric"] for m in body["metrics"]] == [
+        "revenue", "operating_income", "net_income", "operating_cash_flow",
+        "total_assets", "total_liabilities", "stockholders_equity"]
+    rev = body["metrics"][0]
+    assert rev["kind"] == "duration" and rev["tag"].startswith("us-gaap:")
+    assert len(rev["values"]) == len(body["quarters"])
+    vals = rev["values"]
+    for prev, cur in zip(vals, vals[1:]):
+        if cur["qoq"] is not None:
+            assert cur["qoq"] == pytest.approx((cur["value"] - prev["value"]) / abs(prev["value"]))
+    for v in vals:
+        if v["value"] is not None:
+            assert v["source"]["accession_no"] and v["method"] in (
+                "reported", "ytd_difference", "annual_minus_ytd")
+        else:
+            assert v["reason"]
+    limited = client.get(f"/api/companies/{TICKER}/quarters?limit=2").json()
+    assert limited["quarters"] == body["quarters"][-2:]
+    assert client.get(f"/api/companies/{TICKER}/quarters?limit=13").status_code == 422
+    assert client.get("/api/companies/NOPE/quarters").status_code == 404
+
+
+def test_quarters_not_available_for_company_saved_before_v17(client, factory):
+    """v1.7 öncesi çekilmiş şirket (quarterly NULL): 200, available False, neden, boş listeler."""
+    seed_example(factory)
+    body = client.get("/api/companies/EXMP/quarters").json()
+    assert body["available"] is False and "güncelleyin" in body["reason"]
+    assert body["quarters"] == [] and body["metrics"] == []

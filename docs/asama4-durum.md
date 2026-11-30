@@ -61,7 +61,8 @@ doğrulanmalı; torch 2.15 bu kart sınıfı için CUDA paketi yayımlamıyor.
 
 ## 4. rapor için açık kalanlar
 
-- FR-05 çeyrekten çeyreğe (QoQ) değişim ve FR-16 PDF dışa aktarma uygulanmadı.
+- FR-05 çeyrekten çeyreğe (QoQ) değişim 30 Kasım 2026'da eklendi (sözleşme v1.7,
+  `/quarters`, Finansallar sekmesinde "Çeyreklik görünüm"). FR-16 PDF dışa aktarma uygulanmadı.
 - Gerçek ölçümler: yük testi (NFR-04/05), kurulum süresi (NFR-08), kapsam (`pytest --cov`).
 - Kullanıcı testi (5–8 katılımcı, SUS) yapılmadı.
 - XBRL değerlerinin 10-K tablolarıyla elle karşılaştırılması ve bölüm ayıklamanın 10 şirkette

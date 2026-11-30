@@ -4,7 +4,7 @@ from datetime import date
 
 from .edgar import older_filing_files, parse_filings, resolve_company
 from .sec_client import SecClient
-from .xbrl import extract_all, extract_ttm
+from .xbrl import extract_all, extract_quarterly, extract_ttm
 
 
 def company_tickers(cik: str, requested: str | None, subs: dict,
@@ -63,4 +63,6 @@ def collect(client: SecClient, query: str, ticker_map: dict, years: int = 3,
         "filings": filings,
         "facts": facts,
         "ttm": ttm,
+        # FR-05 (sözleşme v1.7): son mali çeyrekler, QoQ / YoY
+        "quarterly": extract_quarterly(companyfacts),
     }

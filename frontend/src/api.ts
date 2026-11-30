@@ -10,6 +10,7 @@ import type {
   IngestResponse,
   Job,
   Overview,
+  QuartersResponse,
   RatiosResponse,
   RiskChangesResponse,
   ScoreResponse,
@@ -137,6 +138,9 @@ export const api = {
   freshness: (ticker: string, signal?: AbortSignal) =>
     request<Freshness>(`/api/companies/${enc(ticker)}/freshness`, { signal }),
 
+  /** FR-05 (sözleşme v1.7): son mali çeyrekler, QoQ / YoY */
+  quarters: (ticker: string, limit = 8, signal?: AbortSignal) =>
+    request<QuartersResponse>(`/api/companies/${enc(ticker)}/quarters?limit=${limit}`, { signal }),
   ratios: (ticker: string, signal?: AbortSignal) =>
     request<RatiosResponse>(`/api/companies/${enc(ticker)}/ratios`, { signal }),
 
