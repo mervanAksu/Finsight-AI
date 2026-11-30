@@ -70,5 +70,51 @@ Engellendi 10, açık 1, atlandı 4 (`saldiri-sonuc.json`).
 - Açık kalan S01c (SEC-01/A03): gövdesiz POST; curl ile aynı istek olduğu için bilinçli açık.
 - Atlananlar (S02, S05/S06, S08, S16) SEC'e trafik veya LLM gerektirdiği için HTTP üzerinden
   çalıştırılmadı; pytest'te sahte istemcilerle test ediliyor.
-- Not: Windows konsolunda betik çıktı kodlaması yüzünden (`→` karakteri, cp1254) çöküyor;
-  `PYTHONIOENCODING=utf-8` ile çalıştırıldı. Betik düzeltilmeli.
+- Not: Windows'ta çıktı yönlendirilince betik kodlama yüzünden (`→` karakteri, cp1254)
+  çöküyordu; bu ölçüm `PYTHONIOENCODING=utf-8` ile alındı. Düzeltildi (§5).
+
+## 5. NFR-04 düzeltmesi sonrası yük testi (30 Kasım 2026, dal `perf/nfr04-onbellek`)
+
+Değişiklik: `finsight/view_cache.py`. `/overview` ve `/sentiment`, şirketin duygu bölümlerini
+(`repository.load_sentiment_sections`) her istekte yeniden yüklemek yerine şirket başına
+önbellekten alır. Önbellek her istekte ucuz bir sürüm damgasıyla
+(`repository.sentiment_version`) denetlenir; analiz verisi değişince yeniden yüklenir, kayıtlar
+en fazla 5 dakika yaşar. Profil (tek istek, MSFT): `/overview` 49,9 ms, bunun 27,2 ms'si bu
+fonksiyon; önbellek isabetinde aynı veri 1,8 ms.
+
+Bağımsız inceleme (code-reviewer) sonrası iki düzeltme eklendi:
+- Başvuru meta verisi (form, tarih, url) önbellekten değil her istekte tazedir
+  (`repository.analyzed_filings`); `save_collected` bu alanları yeniden yazabildiği için.
+- `Filing.analyzed_at` sütunu (yeni, `upgrade_schema` ile otomatik eklenir) analiz kayıtlarıyla
+  aynı commit'te yazılır ve damgaya girer: aynı kimliklerle yeniden analiz hemen fark edilir.
+- Şirket başına tek yükleyici: eşzamanlı eksik okumalarda yükleme bir kez yapılır.
+
+Aynı makine ve ayarlar (10 kullanıcı, 120 sn, tüm uç noktalar); "Sonra" sütunu inceleme
+düzeltmeleri dahil son koddur (ilk önbellek sürümünde özet ekranı p95 584 ms ölçülmüştü):
+
+| Ölçüm | Önce (§3) | Sonra (`yuk-10kullanici-onbellek.json`) |
+| --- | --- | --- |
+| Özet ekranı p95 | 3087 ms | **434 ms** |
+| `/overview` p50 / p95 | 2215 / 3066 ms | **282 / 417 ms** |
+| `/sentiment` p95 | 2663 ms | **42 ms** |
+| Toplam istek / saniyedeki istek | 1823 / 15,0 | 8875 / 73,9 |
+| NFR-04 | sağlanmadı | **sağlandı** |
+
+Sunucu hızlanınca `/ask` denemeleri de arttı (2 dakikada 460); dakikada 20 soru sınırı
+(SEC-03) yüzünden 420'si 429 aldı. NFR-05'i temiz ölçmek için aynı test (ilk önbellek
+sürümüyle), yalnızca bu ölçüm süresince
+`FINSIGHT_ASK_PER_MINUTE=600` ile tekrarlandı (`yuk-10kullanici-onbellek-ask-sinirsiz.json`):
+
+| Ölçüm | Değer |
+| --- | --- |
+| Toplam istek / hata | 4294 / 0 |
+| Özet ekranı p95 | 743 ms → NFR-04 sağlandı |
+| `/ask` p50 / p95 | 1528 / 2759 ms → NFR-05 sağlandı |
+
+Varsayılan sınır (20/dk) değiştirilmedi; güvenlik önlemi olarak yerinde kalır. Model yükleme
+sonrası ilk soru bu çalıştırmalarda 31,9–36,7 sn sürdü (§3'teki 85,6 sn soğuk disk değeriydi).
+
+Aynı dalda komut satırı araçlarının (`bench_api`, `bench_pipeline`, `bench_sentiment`,
+`refresh`, `ingest`, `attack_sim.py`) Windows kodlama çökmesi giderildi: `finsight/console.py`
+(`safe_stdio`); yönlendirilen çıktıda kodlanamayan karakter "?" yazılır. §5'teki ölçümler
+düzeltilmiş araçla, `PYTHONIOENCODING` ayarlanmadan alındı.

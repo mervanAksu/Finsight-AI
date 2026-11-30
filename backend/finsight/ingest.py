@@ -19,6 +19,7 @@ import logging
 import sys
 import time
 
+from .console import safe_stdio
 from . import DISCLAIMER, jobs
 from .config import (ConfigError, get_cache_dir, get_sec_json_ttl,
                      get_user_agent)
@@ -192,6 +193,7 @@ def print_timings(summary: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    safe_stdio()  # Windows'ta yönlendirilen çıktıda cp1254 çökmesi
     parser = argparse.ArgumentParser(description="SEC'ten şirket verisi çeker.")
     parser.add_argument("companies", nargs="+", help="Ticker veya CIK (ör. AAPL 320193)")
     parser.add_argument("--years", type=int, default=3,

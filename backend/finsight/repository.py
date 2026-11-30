@@ -506,6 +506,7 @@ def save_analysis_document(session: Session, filing_id: int, analysis: dict,
         doc.size_bytes = document.get("size_bytes")
         doc.downloaded_at = utcnow()
     filing.analyzed = True
+    filing.analyzed_at = utcnow()  # NFR-04: view_cache damgası (aynı commit)
     session.commit()
     return {"sections": codes, "sentences": n_sentences, "chunks": n_chunks}
 
@@ -550,6 +551,42 @@ def load_sentiment_sections(session: Session, company_id: int) -> list[dict]:
                            "score": float(r.score)} for r in results],
         })
     return out
+
+
+def sentiment_version(session: Session, company_id: int) -> tuple:
+    """NFR-04: ``load_sentiment_sections`` bölüm / cümle verisinin ucuz sürüm damgası
+    (view_cache anahtarı).
+
+    Analiz edilmiş başvuruların bölüm ve cümle duygusu kayıtlarının sayısı / en büyük kimliği,
+    en son ``Filing.analyzed_at`` ve şirketin ``analysis_updated_at`` alanından oluşur. Bölüm
+    veya duygu eklenince, silinince ya da bir başvuru (aynı kimliklerle bile) yeniden analiz
+    edilince değişir; ``analyzed_at`` analiz kayıtlarıyla aynı commit'te yazılır. Başka süreçteki
+    (refresh CLI) yazımları da görür. Başvuru meta verisi (form, tarih, url) damgaya girmez:
+    view_cache onu her istekte ``analyzed_filings`` ile taze okur.
+    """
+    sections = session.execute(
+        select(func.count(FilingSection.id), func.max(FilingSection.id))
+        .join(Filing, Filing.id == FilingSection.filing_id)
+        .where(Filing.company_id == company_id, Filing.analyzed.is_(True))).one()
+    results = session.execute(
+        select(func.count(SentimentResult.id), func.max(SentimentResult.id))
+        .join(FilingSection, FilingSection.id == SentimentResult.section_id)
+        .join(Filing, Filing.id == FilingSection.filing_id)
+        .where(Filing.company_id == company_id, Filing.analyzed.is_(True))).one()
+    filings = session.execute(
+        select(func.count(Filing.id), func.max(Filing.analyzed_at))
+        .where(Filing.company_id == company_id, Filing.analyzed.is_(True))).one()
+    analyzed_at = session.scalar(select(Company.analysis_updated_at)
+                                 .where(Company.id == company_id))
+    return (tuple(sections), tuple(results), tuple(filings), analyzed_at)
+
+
+def analyzed_filings(session: Session, company_id: int) -> dict[int, dict]:
+    """Şirketin analiz edilmiş başvuruları: ``{filing_id: filing_dict}`` (view_cache her istekte
+    önbellekteki bölümlere taze başvuru meta verisini bu sözlükle ekler; NFR-06)."""
+    rows = session.scalars(select(Filing).where(Filing.company_id == company_id,
+                                                Filing.analyzed.is_(True)))
+    return {row.id: filing_dict(row) for row in rows}
 
 
 def load_sentence_predictions(session: Session, company_id: int,

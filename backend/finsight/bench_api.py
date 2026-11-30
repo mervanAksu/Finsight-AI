@@ -48,6 +48,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import quote, urlsplit
 
+from .console import safe_stdio
+
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 TICKER_RE = re.compile(r"^[A-Za-z0-9.\-]{1,10}$")  # backend api.TICKER_RE ile aynı kural
@@ -465,6 +467,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    safe_stdio()  # Windows'ta yönlendirilen çıktıda cp1254 çökmesi
     args = build_parser().parse_args(argv)
     try:
         base_url = validate_base_url(args.base_url)

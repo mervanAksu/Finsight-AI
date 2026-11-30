@@ -48,8 +48,10 @@ karşılaştırılmaz.
 | --- | --- |
 | Testler / kapsam | 1024 geçti, 1 xfail; satır kapsamı %94,9 |
 | `bench_pipeline` (MSFT, önbelleksiz) | 176,2 sn; duygu %88,6, 13,7 cümle/sn; model yükleme 78,9 sn |
-| Yük testi (10 kullanıcı) | NFR-04 sağlanmadı: özet ekranı p95 3,09 sn (`/ask` hariç 2,44 sn) |
+| Yük testi (10 kullanıcı), önce | NFR-04 sağlanmadı: özet ekranı p95 3,09 sn (`/ask` hariç 2,44 sn) |
 | | NFR-05 başarılı isteklerde sağlandı: p95 1,56 sn; `/ask` hataları hep 429 (SEC-03 sınırı) |
+| Yük testi, önbellek sonrası (`perf/nfr04-onbellek`) | NFR-04 sağlandı: özet ekranı p95 434 ms; 73,9 istek/sn |
+| | `/ask` sınırı 600/dk iken: 0 hata, özet p95 743 ms, `/ask` p95 2,76 sn → NFR-05 sağlandı |
 | `attack_sim` | 10 engellendi, 1 bilinçli açık (SEC-01/A03), 4 atlandı |
 
 Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
@@ -93,9 +95,10 @@ Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
 ## Açık işler (öncelik sırası)
 
 1. ~~Windows `pytest` doğrulaması~~ (yapıldı, yukarıda).
-2. ~~4. rapor ölçümleri~~ (yapıldı, yukarıda). Ortaya çıkan işler:
-   - NFR-04: `/overview` ve `/sentiment` için şirket başına görünüm önbelleği.
-   - `attack_sim.py` Windows konsolunda çöküyor (cp1254, `→`); stdout UTF-8'e ayarlanmalı.
+2. ~~4. rapor ölçümleri~~ (yapıldı, yukarıda). Ortaya çıkan işler (dal `perf/nfr04-onbellek`):
+   - ~~NFR-04 görünüm önbelleği~~ yapıldı: `finsight/view_cache.py` + `repo.sentiment_version`.
+   - ~~CLI'lerin Windows kodlama çökmesi~~ yapıldı: `finsight/console.safe_stdio`.
+   - Sırada (P1): skora `coverage` alanı + finans sektörü uyarısı, skor duyarlılık analizi.
 3. FR-05 çeyrekten çeyreğe (QoQ) değişim ve FR-16 PDF dışa aktarma.
 4. Manuel doğrulamalar:
    - XBRL ↔ 10-K tabloları: MSFT (FY2026 10-K + Q1 FY2027 10-Q) ve AAPL (FY2026 10-K) için

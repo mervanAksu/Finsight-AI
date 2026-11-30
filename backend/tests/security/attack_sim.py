@@ -311,7 +311,18 @@ def validate_base_url(base_url: str) -> None:
         sys.exit(2)
 
 
+def _safe_stdio() -> None:
+    """Windows'ta çıktı yönlendirilince kod sayfası cp1254 olur ve "→" print'i çökertir
+    (30 Kasım 2026). Kodlama korunur, kodlanamayan karakter "?" yazılır. Betik bağımsız
+    çalıştığı için finsight.console.safe_stdio ile aynı mantık burada tekrarlanır."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if hasattr(stream, "reconfigure") and encoding not in ("utf8", "utf8sig"):
+            stream.reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _safe_stdio()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--base-url", required=True, help="ör. http://127.0.0.1:8000")
     ap.add_argument("--allow-ingest", metavar="TICKER", default=None,

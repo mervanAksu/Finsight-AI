@@ -29,6 +29,7 @@ import sys
 import time
 from collections.abc import Sequence
 
+from .console import safe_stdio
 from . import DISCLAIMER
 
 # --------------------------------------------------------------------------- sentetik belge
@@ -369,6 +370,7 @@ def _models(kind: str):
 
 
 def main(argv: list[str] | None = None) -> int:
+    safe_stdio()  # Windows'ta yönlendirilen çıktıda cp1254 çökmesi
     parser = argparse.ArgumentParser(description="Analiz boru hattı adım süreleri (ağsız).")
     parser.add_argument("--file", action="append", default=[],
                         help="Belge yolu, isteğe bağlı ':10-K' / ':10-Q' ekiyle (tekrarlanabilir)")

@@ -37,6 +37,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import date, datetime, timezone
 from typing import Any
 
+from .console import safe_stdio
 from .edgar import parse_filings
 
 log = logging.getLogger(__name__)
@@ -597,6 +598,7 @@ def _masked_db_url(url: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    safe_stdio()  # Windows'ta yönlendirilen çıktıda cp1254 çökmesi
     parser = argparse.ArgumentParser(
         description="Kayıtlı şirketlerden yalnızca eskimiş olanları SEC'ten günceller.")
     parser.add_argument("companies", nargs="*", help="Ticker (kayıtlı şirket)")

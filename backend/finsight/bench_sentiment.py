@@ -35,6 +35,7 @@ import sys
 import time
 from collections.abc import Sequence
 
+from .console import safe_stdio
 from . import DISCLAIMER
 from .sentiment import (FINBERT_NAME, LABELS, FinBertModel, _cuda_usable, _FINBERT_LABEL_MAP,
                         normalize_sentence, resolve_device)
@@ -268,6 +269,7 @@ def _time_predict(model, sentences: Sequence[str]) -> tuple[float, list[dict]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    safe_stdio()  # Windows'ta yönlendirilen çıktıda cp1254 çökmesi
     parser = argparse.ArgumentParser(description="FinBERT hız ve uyum ölçümü (CPU / GPU / ONNX).")
     parser.add_argument("ticker", nargs="?", help="Veritabanında analiz edilmiş şirket (ör. MSFT)")
     parser.add_argument("--file", help="Cümle dosyası (UTF-8, satır başına bir cümle)")

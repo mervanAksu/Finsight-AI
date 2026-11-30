@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from . import DISCLAIMER, __version__, jobs, views
 from . import repository as repo
+from .view_cache import SentimentSectionsCache
 from .config import (ConfigError, get_allowed_hosts, get_ask_per_minute,
                      get_auto_refresh_minutes, get_cache_dir, get_cors_origins,
                      get_frontend_dist, get_llm_daily_limit, get_sec_json_ttl, get_user_agent,
@@ -334,7 +335,7 @@ def get_job(job_id: int, session: Session = Depends(get_session)) -> dict:
 
 
 @router.get("/companies/{ticker}/overview")
-def overview(ticker: str, session: Session = Depends(get_session)) -> dict:
+def overview(ticker: str, request: Request, session: Session = Depends(get_session)) -> dict:
     company = company_or_404(session, ticker)
     cid = company["id"]
     facts_ = repo.load_facts(session, cid)
@@ -343,7 +344,8 @@ def overview(ticker: str, session: Session = Depends(get_session)) -> dict:
     return views.overview_view(
         company, facts_, repo.load_latest_score(session, cid),
         repo.load_filings(session, cid, limit=views.LATEST_FILINGS),
-        repo.load_sentiment_sections(session, cid), repo.load_risk(session, cid),
+        # NFR-04: duygu bölümleri sürüm damgalı önbellekten (view_cache).
+        request.app.state.sentiment_cache.get(session, cid), repo.load_risk(session, cid),
         analyzed=repo.is_company_analyzed(session, cid),
         dynamic=repo.load_dynamic(session, cid, facts_), latest_filing=latest_analyzed)
 
@@ -401,9 +403,9 @@ def filings(ticker: str,
 
 
 @router.get("/companies/{ticker}/sentiment")
-def sentiment(ticker: str, session: Session = Depends(get_session)) -> dict:
+def sentiment(ticker: str, request: Request, session: Session = Depends(get_session)) -> dict:
     company = company_or_404(session, ticker)
-    return views.sentiment_view(repo.load_sentiment_sections(session, company["id"]),
+    return views.sentiment_view(request.app.state.sentiment_cache.get(session, company["id"]),
                                 default_model=jobs.model_status()["sentiment"])
 
 
@@ -764,6 +766,8 @@ def create_app(*, database_url: str | None = None,
     app.state.ask_limiter = SlidingWindowLimiter(get_ask_per_minute(), 60.0)
     app.state.llm_budget = DailyBudget(get_llm_daily_limit())
     app.state.ticker_maps = _TickerMapCache(app.state.client_factory)
+    # NFR-04: /overview ve /sentiment için şirket başına duygu bölümleri önbelleği.
+    app.state.sentiment_cache = SentimentSectionsCache()
     app.state.freshness = FreshnessService(sec_fetcher(app.state.client_factory),
                                            error_fn=jobs.safe_error)
     app.state.auto_refresher = None
