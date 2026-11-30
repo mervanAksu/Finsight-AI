@@ -189,3 +189,84 @@ def test_msft_ttm_ratio_column_uses_ttm_values():
                                                                         rel=1e-9)
     assert _ratio(res, "liabilities_to_assets", e_q)["value"] == pytest.approx(
         308_894 / 779_403, rel=1e-9)
+
+
+# --------------------------------------------------------------------------- çeyreklik (FR-05)
+# Beklenen değerler başvuru tablolarından: MSFT 10-Q (Q1 MY2027, msft-20260930.htm) ve
+# AAPL 10-Q (Q3 MY2026, aapl-20260627.htm; "Three Months Ended" ve "Nine Months Ended"
+# sütunları). 4. çeyrek = 10-K yıllık − 10-Q 9 aylık: iki ayrı belgeden elle hesaplandı.
+
+from finsight.xbrl import METHOD_Q4, METHOD_REPORTED, METHOD_YTD, extract_quarterly  # noqa: E402
+
+AAPL_10Q_Q3_ACC = "0000320193-26-000020"
+AAPL_Q3_3M = {"revenue": (109_417, 94_036), "net_income": (29_789, 23_434),
+              "operating_income": (35_695, 28_202)}
+AAPL_9M = {"revenue": 364_357, "net_income": 101_464, "operating_income": 122_432,
+           "operating_cash_flow": 116_996}
+AAPL_Q3_BALANCE = {"total_assets": 383_266, "total_liabilities": 275_746,
+                   "stockholders_equity": 107_520}
+
+
+def _quarter(res: dict, metric: str, end: date) -> dict:
+    return next(v for v in res["metrics"][metric]["values"] if v["period_end"] == end)
+
+
+def test_aapl_quarters_match_10q_and_10k_tables():
+    res = extract_quarterly(load("real/aapl_companyfacts.json"), 8)
+    q3, q4 = date(2026, 6, 27), date(2026, 9, 26)
+    labels = {(q["period_end"], q["fiscal_year"], q["fiscal_quarter"]) for q in res["quarters"]}
+    assert (q3, 2026, 3) in labels and (q4, 2026, 4) in labels
+    for metric, (cur, prior) in AAPL_Q3_3M.items():
+        v = _quarter(res, metric, q3)
+        assert v["value"] == cur * M and v["method"] == METHOD_REPORTED, metric
+        assert v["accession_no"] == AAPL_10Q_Q3_ACC, metric
+        assert v["yoy"] == pytest.approx(cur / prior - 1, rel=1e-9), metric
+    # 4. çeyrek = 10-K yıllık − 10-Q 9 aylık (iki belge)
+    for metric, nine in AAPL_9M.items():
+        v = _quarter(res, metric, q4)
+        assert v["value"] == (AAPL_TABLE[metric]["FY2026"] - nine) * M, metric
+        assert v["method"] == METHOD_Q4, metric
+        roles = {p["role"]: p for p in v["parts"]}
+        assert roles["annual"]["accession_no"] == AAPL_10K_ACC
+        assert roles["ytd_previous"]["accession_no"] == AAPL_10Q_Q3_ACC
+    # AAPL nakit akışını 10-Q'da yalnızca YTD verir → 3. çeyrek YTD farkıyla türetilir
+    assert _quarter(res, "operating_cash_flow", q3)["method"] == METHOD_YTD
+    for metric, value in AAPL_Q3_BALANCE.items():
+        v = _quarter(res, metric, q3)
+        assert v["value"] == value * M and v["accession_no"] == AAPL_10Q_Q3_ACC, metric
+
+
+@pytest.mark.parametrize("ticker", sorted(CASES))
+def test_four_quarters_sum_to_10k_annual(ticker):
+    """Mali yılın dört ayrık çeyreği toplamı = 10-K yıllık değeri (her süreli kalem).
+
+    Ç4 = yıllık − 9 ay olduğundan bu, Ç1–Ç3 DOĞRUDAN raporlandığında bağımsız bir tutarlılık
+    denetimidir (raporlanan üç çeyrek toplamı = 9 aylık YTD); Ç1–Ç3 YTD farkıyla türetilmişse
+    (ör. AAPL nakit akışı) kendini doğrular. Bağımsız değer kontrolü: AAPL / MSFT testleri."""
+    fixture, fy, table, _ = CASES[ticker]
+    res = extract_quarterly(load(fixture), 12)
+    fy_end = max(fy)
+    for metric in ("revenue", "net_income", "operating_income", "operating_cash_flow"):
+        vals = [v for v, q in zip(res["metrics"][metric]["values"], res["quarters"])
+                if q["fiscal_year"] == fy_end.year]
+        assert len(vals) == 4 and all(v["value"] is not None for v in vals), metric
+        assert sum(v["value"] for v in vals) == table[metric]["FY2026"] * M, metric
+
+
+def test_msft_latest_quarter_matches_10q_and_changes_are_hand_computed():
+    res = extract_quarterly(load("real/msft_companyfacts.json"), 8)
+    q1 = date(2026, 9, 30)
+    assert res["quarters"][-1] == {"period_start": date(2026, 7, 1), "period_end": q1,
+                                   "fiscal_year": 2027, "fiscal_quarter": 1}
+    for metric, (cur, prior) in MSFT_Q.items():
+        v = _quarter(res, metric, q1)
+        assert v["value"] == cur * M and v["accession_no"] == MSFT_10Q_ACC, metric
+        assert v["yoy"] == pytest.approx(cur / prior - 1, rel=1e-9), metric
+    # QoQ: önceki çeyrek MY2026 Q4 = 10-K yıllık − 9 aylık (türetilmiş). 9 aylık YTD yerel
+    # belgelerde olmadığından taban kodun Ç4 çıktısıdır; burada yalnızca QoQ formülü sınanır.
+    rev = _quarter(res, "revenue", q1)
+    q4 = _quarter(res, "revenue", date(2026, 6, 30))
+    assert q4["method"] == METHOD_Q4
+    assert rev["qoq"] == pytest.approx(92_279 / (q4["value"] / M) - 1, rel=1e-9)
+    for metric, value in MSFT_Q_BALANCE.items():
+        assert _quarter(res, metric, q1)["value"] == value * M, metric

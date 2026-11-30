@@ -383,6 +383,7 @@ def test_init_db_adds_missing_columns_to_old_sqlite_file(tmp_path, data):
     added = init_db(engine)
     assert set(added) == {"company.sic_description", "company.exchanges",
                           "company.analysis_updated_at", "company.tickers", "company.ttm_reasons",
+                          "company.quarterly",  # FR-05 (sözleşme v1.7)
                           "filing.analyzed", "filing.analyzed_at",  # NFR-04 view_cache damgası
                           "financial_fact.derived_from", "financial_fact.basis"}
     insp = inspect(engine)

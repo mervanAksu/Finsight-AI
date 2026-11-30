@@ -51,6 +51,10 @@ class Company(Base):
     # Aşama 4: son çekimde TTM üretilemeyen kalemlerin nedenleri (JSON sözlük: metric → neden);
     # /score.basis_notes ve key_metrics.ttm_reason belirli nedeni göstersin diye saklanır.
     ttm_reasons: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # FR-05 (sözleşme v1.7): son mali çeyreklerin kalem değerleri ve QoQ / YoY değişimi (JSON,
+    # xbrl.extract_quarterly çıktısı). financial_fact'e yazılmaz: 4. çeyrek ve son çeyrek
+    # yıllık / TTM noktalarıyla aynı dönem sonunu paylaşır (uq_fact_period). NULL = v1.7 öncesi.
+    quarterly: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     filings: Mapped[list["Filing"]] = relationship(back_populates="company")
 

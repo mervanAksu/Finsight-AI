@@ -196,6 +196,60 @@ def _fact_values(series: Sequence[dict], cik=None) -> list[dict]:
     } for item, change in zip(ordered, changes)]
 
 
+QUARTERS_DEFAULT = 8
+QUARTERS_MAX = 12
+REASON_NO_QUARTERLY = ("Çeyreklik veri henüz çekilmedi; şirketi güncelleyin (veri çekme "
+                       "çeyreklik seriyi de hesaplar).")
+
+
+def _quarter_value_view(v: dict, cik) -> dict:
+    """Sözleşme v1.7 değer öğesi: değer, QoQ / YoY, yöntem, kaynak ve türetme parçaları."""
+    has_source = v.get("accession_no") is not None
+    parts = v.get("parts")
+    return {
+        "period_end": _iso(v.get("period_end")),
+        "value": _num(v.get("value")),
+        "qoq": _num(v.get("qoq")),
+        "yoy": _num(v.get("yoy")),
+        "method": v.get("method"),
+        "source": source_view(v, cik) if has_source else None,
+        "parts": ([{**_part_view(p, cik), "restated": bool(p.get("restated")),
+                    "original_value": _num(p.get("original_value"))} for p in parts]
+                  if parts else None),
+        "reason": v.get("reason"),
+    }
+
+
+def quarters_view(company: dict, data: dict | None, limit: int = QUARTERS_DEFAULT) -> dict:
+    """GET /quarters (FR-05, sözleşme v1.7). data: repository.load_quarterly çıktısı; None ise
+    (v1.7 öncesi çekim) available False. Değerler eskiden yeniye, son ``limit`` çeyrek."""
+    base = {"company": company_view(company), "disclaimer": DISCLAIMER}
+    if data is None:
+        return {**base, "available": False, "reason": REASON_NO_QUARTERLY, "quarters": [],
+                "metrics": []}
+    quarters = list(data.get("quarters") or [])
+    if not quarters:
+        return {**base, "available": False, "reason": data.get("reason"), "quarters": [],
+                "metrics": []}
+    limit = max(1, min(QUARTERS_MAX, int(limit)))
+    drop = max(0, len(quarters) - limit)
+    cik = company.get("cik")
+    metrics = []
+    for metric, m in (data.get("metrics") or {}).items():
+        metrics.append({
+            "metric": metric, "label": METRIC_LABELS.get(metric, metric), "kind": m.get("kind"),
+            "tag": f"us-gaap:{m['tag']}" if m.get("tag") else None,
+            "values": [_quarter_value_view(v, cik) for v in (m.get("values") or [])[drop:]],
+        })
+    return json_safe({**base, "available": True, "reason": None,
+                      "quarters": [{"period_start": _iso(q.get("period_start")),
+                                    "period_end": _iso(q.get("period_end")),
+                                    "fiscal_year": q.get("fiscal_year"),
+                                    "fiscal_quarter": q.get("fiscal_quarter")}
+                                   for q in quarters[drop:]],
+                      "metrics": metrics})
+
+
 def facts_view(company: dict, facts: dict[str, list[dict]], metric: str | None = None,
                dynamic: dict | None = None) -> dict:
     """GET /facts: kalemler METRICS sırasıyla, değerler eskiden yeniye, yoy ham oran.
