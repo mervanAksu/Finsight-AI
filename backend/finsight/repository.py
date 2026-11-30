@@ -552,6 +552,29 @@ def load_sentiment_sections(session: Session, company_id: int) -> list[dict]:
     return out
 
 
+def sentiment_version(session: Session, company_id: int) -> tuple:
+    """NFR-04: ``load_sentiment_sections`` çıktısının ucuz sürüm damgası (view_cache anahtarı).
+
+    Analiz edilmiş başvuruların bölüm ve cümle duygusu kayıtlarının sayısı / en büyük kimliği
+    ile şirketin ``analysis_updated_at`` alanından oluşur; bölüm veya duygu eklenince, silinince
+    ya da analiz bitince değişir. Başka süreçteki (refresh CLI) yazımları da görür. SQLite silinen
+    en büyük kimliği yeniden verebildiği için tek başına kanıt değildir; önbellek ayrıca süre
+    sınırı uygular (view_cache.DEFAULT_TTL_SECONDS).
+    """
+    sections = session.execute(
+        select(func.count(FilingSection.id), func.max(FilingSection.id))
+        .join(Filing, Filing.id == FilingSection.filing_id)
+        .where(Filing.company_id == company_id, Filing.analyzed.is_(True))).one()
+    results = session.execute(
+        select(func.count(SentimentResult.id), func.max(SentimentResult.id))
+        .join(FilingSection, FilingSection.id == SentimentResult.section_id)
+        .join(Filing, Filing.id == FilingSection.filing_id)
+        .where(Filing.company_id == company_id, Filing.analyzed.is_(True))).one()
+    analyzed_at = session.scalar(select(Company.analysis_updated_at)
+                                 .where(Company.id == company_id))
+    return (tuple(sections), tuple(results), analyzed_at)
+
+
 def load_sentence_predictions(session: Session, company_id: int,
                               model_name: str) -> dict[str, dict]:
     """Şirketin `model_name` ile kaydedilmiş cümle duyguları: normalize metin → {label, score}.
