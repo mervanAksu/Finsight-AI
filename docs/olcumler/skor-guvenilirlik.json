@@ -1,0 +1,635 @@
+{
+ "tool": "finsight.reliability",
+ "method": "mc-v1",
+ "samples": 1000,
+ "seed": 20261201,
+ "companies": [
+  {
+   "ticker": "AAPL",
+   "previous_total": 66.8,
+   "total": 66.8,
+   "band": "Dengeli",
+   "as_of_period": "2026-09-26",
+   "total_unchanged": true,
+   "reliability_seconds": 0.181,
+   "seconds": 0.21,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "high",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 60.2,
+     "high": 71.9,
+     "level": 0.9
+    },
+    "band_stability": 0.952,
+    "band_distribution": {
+     "Güçlü": 0.004,
+     "Dengeli": 0.952,
+     "İzlenmeli": 0.044,
+     "Zayıf": 0.0
+    },
+    "nearest_band_edge": {
+     "edge": 60,
+     "distance": 6.8
+    },
+    "saturated_indicators": [
+     "net_margin",
+     "operating_margin",
+     "roa",
+     "roe",
+     "fcf_margin",
+     "revenue_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 13,
+    "caveats": [],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 60,2–71,9 aralığında kaldı; taban bantta (Dengeli) kalma oranı %95. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "AMD",
+   "previous_total": 84.2,
+   "total": 84.2,
+   "band": "Güçlü",
+   "as_of_period": "2026-09-26",
+   "total_unchanged": true,
+   "reliability_seconds": 0.165,
+   "seconds": 0.234,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "high",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 78.4,
+     "high": 87.8,
+     "level": 0.9
+    },
+    "band_stability": 1.0,
+    "band_distribution": {
+     "Güçlü": 1.0,
+     "Dengeli": 0.0,
+     "İzlenmeli": 0.0,
+     "Zayıf": 0.0
+    },
+    "nearest_band_edge": {
+     "edge": 75,
+     "distance": 9.2
+    },
+    "saturated_indicators": [
+     "debt_to_equity",
+     "liabilities_to_assets",
+     "current_ratio",
+     "fcf_margin",
+     "revenue_yoy",
+     "net_income_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 13,
+    "caveats": [],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 78,4–87,8 aralığında kaldı; taban bantta (Güçlü) kalma oranı %100. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "COHR",
+   "previous_total": 58.9,
+   "total": 58.9,
+   "band": "İzlenmeli",
+   "as_of_period": "2026-09-30",
+   "total_unchanged": true,
+   "reliability_seconds": 0.167,
+   "seconds": 0.19,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "low",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 52.7,
+     "high": 65.4,
+     "level": 0.9
+    },
+    "band_stability": 0.618,
+    "band_distribution": {
+     "Güçlü": 0.0,
+     "Dengeli": 0.382,
+     "İzlenmeli": 0.618,
+     "Zayıf": 0.0
+    },
+    "nearest_band_edge": {
+     "edge": 60,
+     "distance": 1.1
+    },
+    "saturated_indicators": [
+     "current_ratio",
+     "ocf_to_net_income",
+     "fcf_margin",
+     "revenue_yoy",
+     "net_income_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 13,
+    "caveats": [
+     {
+      "code": "near_band_edge",
+      "severity": "medium",
+      "message": "Toplam skor (58,9) 60 bant sınırına 1,1 puan uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı değiştirebilir.",
+      "evidence": {
+       "total": 58.9,
+       "edge": 60,
+       "distance": 1.1
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0000820318-26-000023",
+       "filing_date": "2026-11-04"
+      }
+     }
+    ],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 52,7–65,4 aralığında kaldı; taban bantta (İzlenmeli) kalma oranı %62. Yanıltıcı olabilecek koşul: 1 uyarı (yüksek 0, orta 1, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "INTC",
+   "previous_total": 51.2,
+   "total": 51.2,
+   "band": "İzlenmeli",
+   "as_of_period": "2026-09-26",
+   "total_unchanged": true,
+   "reliability_seconds": 0.174,
+   "seconds": 0.229,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "medium",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 45.9,
+     "high": 56.4,
+     "level": 0.9
+    },
+    "band_stability": 0.97,
+    "band_distribution": {
+     "Güçlü": 0.0,
+     "Dengeli": 0.002,
+     "İzlenmeli": 0.97,
+     "Zayıf": 0.028
+    },
+    "nearest_band_edge": {
+     "edge": 45,
+     "distance": 6.2
+    },
+    "saturated_indicators": [
+     "net_margin",
+     "roa",
+     "roe",
+     "current_ratio",
+     "net_income_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 12,
+    "caveats": [
+     {
+      "code": "nonoperating_loss",
+      "severity": "medium",
+      "message": "Faaliyet kâr marjı (%2,9) net kâr marjının (%-20,1) çok üzerinde; olağandışı gider, değer düşüklüğü veya vergi etkisi net kârı düşürmüş olabilir.",
+      "evidence": {
+       "net_margin": -0.20089494423295265,
+       "operating_margin": 0.0294196219862419,
+       "difference": 0.23031456621919455
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0000050863-26-000191",
+       "filing_date": "2026-10-30"
+      }
+     }
+    ],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 45,9–56,4 aralığında kaldı; taban bantta (İzlenmeli) kalma oranı %97. Yanıltıcı olabilecek koşul: 1 uyarı (yüksek 0, orta 1, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "MSFT",
+   "previous_total": 82.7,
+   "total": 82.7,
+   "band": "Güçlü",
+   "as_of_period": "2026-09-30",
+   "total_unchanged": true,
+   "reliability_seconds": 0.183,
+   "seconds": 0.217,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "high",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 76.9,
+     "high": 87.4,
+     "level": 0.9
+    },
+    "band_stability": 0.991,
+    "band_distribution": {
+     "Güçlü": 0.991,
+     "Dengeli": 0.009,
+     "İzlenmeli": 0.0,
+     "Zayıf": 0.0
+    },
+    "nearest_band_edge": {
+     "edge": 75,
+     "distance": 7.7
+    },
+    "saturated_indicators": [
+     "net_margin",
+     "operating_margin",
+     "roa",
+     "roe",
+     "ocf_to_net_income",
+     "fcf_margin",
+     "revenue_yoy",
+     "net_income_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 13,
+    "caveats": [],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 76,9–87,4 aralığında kaldı; taban bantta (Güçlü) kalma oranı %99. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "NFLX",
+   "previous_total": 78.7,
+   "total": 78.7,
+   "band": "Güçlü",
+   "as_of_period": "2026-09-30",
+   "total_unchanged": true,
+   "reliability_seconds": 0.176,
+   "seconds": 0.219,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "medium",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 73.2,
+     "high": 83.2,
+     "level": 0.9
+    },
+    "band_stability": 0.868,
+    "band_distribution": {
+     "Güçlü": 0.868,
+     "Dengeli": 0.132,
+     "İzlenmeli": 0.0,
+     "Zayıf": 0.0
+    },
+    "nearest_band_edge": {
+     "edge": 75,
+     "distance": 3.7
+    },
+    "saturated_indicators": [
+     "net_margin",
+     "operating_margin",
+     "roa",
+     "roe",
+     "fcf_margin",
+     "net_income_yoy"
+    ],
+    "used_indicators": 13,
+    "caveats": [],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 73,2–83,2 aralığında kaldı; taban bantta (Güçlü) kalma oranı %87. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "NVDA",
+   "previous_total": 89.8,
+   "total": 89.8,
+   "band": "Güçlü",
+   "as_of_period": "2026-07-26",
+   "total_unchanged": true,
+   "reliability_seconds": 0.173,
+   "seconds": 0.201,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "medium",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 84.6,
+     "high": 93.2,
+     "level": 0.9
+    },
+    "band_stability": 1.0,
+    "band_distribution": {
+     "Güçlü": 1.0,
+     "Dengeli": 0.0,
+     "İzlenmeli": 0.0,
+     "Zayıf": 0.0
+    },
+    "nearest_band_edge": {
+     "edge": 75,
+     "distance": 14.8
+    },
+    "saturated_indicators": [
+     "net_margin",
+     "operating_margin",
+     "roa",
+     "roe",
+     "debt_to_equity",
+     "liabilities_to_assets",
+     "current_ratio",
+     "fcf_margin",
+     "revenue_yoy",
+     "net_income_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 13,
+    "caveats": [
+     {
+      "code": "high_accruals",
+      "severity": "medium",
+      "message": "Net kâr faaliyet nakit akışını toplam varlıkların %18,3'i kadar aşıyor (tahakkuk oranı yüksek); kârın nakde dönüşmeyen kısmı büyük (Sloan, 1996).",
+      "evidence": {
+       "net_income": 192880000000.0,
+       "operating_cash_flow": 134360000000.0,
+       "total_assets": 320272000000.0,
+       "accrual_ratio": 0.18271968826497478
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0001045810-26-000075",
+       "filing_date": "2026-08-26"
+      }
+     },
+     {
+      "code": "large_asset_change",
+      "severity": "medium",
+      "message": "Toplam varlıklar bir yılda %127,6 değişti; hızlı büyüme, birleşme / satın alma veya elden çıkarma olabilir; oranlar ve büyüme önceki dönemle doğrudan karşılaştırılamayabilir.",
+      "evidence": {
+       "total_assets": 320272000000.0,
+       "prior_total_assets": 140740000000.0,
+       "change": 1.275628819099048,
+       "period_end": "2026-07-26",
+       "prior_period_end": "2025-07-27"
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0001045810-26-000075",
+       "filing_date": "2026-08-26"
+      }
+     }
+    ],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 84,6–93,2 aralığında kaldı; taban bantta (Güçlü) kalma oranı %100. Yanıltıcı olabilecek koşul: 2 uyarı (yüksek 0, orta 2, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "PLTR",
+   "previous_total": 93.7,
+   "total": 93.7,
+   "band": "Güçlü",
+   "as_of_period": "2026-09-30",
+   "total_unchanged": true,
+   "reliability_seconds": 0.196,
+   "seconds": 0.28,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "medium",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 88.9,
+     "high": 97.2,
+     "level": 0.9
+    },
+    "band_stability": 1.0,
+    "band_distribution": {
+     "Güçlü": 1.0,
+     "Dengeli": 0.0,
+     "İzlenmeli": 0.0,
+     "Zayıf": 0.0
+    },
+    "nearest_band_edge": {
+     "edge": 75,
+     "distance": 18.7
+    },
+    "saturated_indicators": [
+     "net_margin",
+     "operating_margin",
+     "roa",
+     "roe",
+     "debt_to_equity",
+     "liabilities_to_assets",
+     "current_ratio",
+     "fcf_margin",
+     "revenue_yoy",
+     "net_income_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 13,
+    "caveats": [
+     {
+      "code": "large_asset_change",
+      "severity": "medium",
+      "message": "Toplam varlıklar bir yılda %65,3 değişti; hızlı büyüme, birleşme / satın alma veya elden çıkarma olabilir; oranlar ve büyüme önceki dönemle doğrudan karşılaştırılamayabilir.",
+      "evidence": {
+       "total_assets": 13412976000.0,
+       "prior_total_assets": 8113960000.0,
+       "change": 0.6530739614195782,
+       "period_end": "2026-09-30",
+       "prior_period_end": "2025-09-30"
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0001321655-26-000048",
+       "filing_date": "2026-11-03"
+      }
+     }
+    ],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 88,9–97,2 aralığında kaldı; taban bantta (Güçlü) kalma oranı %100. Yanıltıcı olabilecek koşul: 1 uyarı (yüksek 0, orta 1, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  },
+  {
+   "ticker": "WVE",
+   "previous_total": 44.0,
+   "total": 44.0,
+   "band": "Zayıf",
+   "as_of_period": "2026-09-30",
+   "total_unchanged": true,
+   "reliability_seconds": 0.167,
+   "seconds": 0.24,
+   "reliability": {
+    "status": "ok",
+    "reason": null,
+    "level": "low",
+    "method": "mc-v1",
+    "samples": 1000,
+    "seed": 20261201,
+    "perturbation": {
+     "weight_points": 5,
+     "threshold_share": 0.2
+    },
+    "interval": {
+     "low": 36.8,
+     "high": 49.6,
+     "level": 0.9
+    },
+    "band_stability": 0.648,
+    "band_distribution": {
+     "Güçlü": 0.0,
+     "Dengeli": 0.0,
+     "İzlenmeli": 0.352,
+     "Zayıf": 0.648
+    },
+    "nearest_band_edge": {
+     "edge": 45,
+     "distance": 1.0
+    },
+    "saturated_indicators": [
+     "net_margin",
+     "operating_margin",
+     "roa",
+     "roe",
+     "debt_to_equity",
+     "liabilities_to_assets",
+     "current_ratio",
+     "fcf_margin",
+     "revenue_yoy",
+     "risk_added"
+    ],
+    "used_indicators": 11,
+    "caveats": [
+     {
+      "code": "small_revenue_base",
+      "severity": "medium",
+      "message": "Gelir 100 milyon USD'nin altında; küçük tabanda yüzde değişimler ve marjlar oynak olabilir.",
+      "evidence": {
+       "revenue": 70921000.0
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0001193125-26-432714",
+       "filing_date": "2026-10-27"
+      }
+     },
+     {
+      "code": "large_asset_change",
+      "severity": "medium",
+      "message": "Toplam varlıklar bir yılda %110,4 değişti; hızlı büyüme, birleşme / satın alma veya elden çıkarma olabilir; oranlar ve büyüme önceki dönemle doğrudan karşılaştırılamayabilir.",
+      "evidence": {
+       "total_assets": 507930000.0,
+       "prior_total_assets": 241378000.0,
+       "change": 1.1042928518754818,
+       "period_end": "2026-09-30",
+       "prior_period_end": "2025-09-30"
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0001193125-26-432714",
+       "filing_date": "2026-10-27"
+      }
+     },
+     {
+      "code": "near_band_edge",
+      "severity": "medium",
+      "message": "Toplam skor (44,0) 45 bant sınırına 1,0 puan uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı değiştirebilir.",
+      "evidence": {
+       "total": 44.0,
+       "edge": 45,
+       "distance": 1.0
+      },
+      "source": {
+       "form": "10-Q",
+       "accession_no": "0001193125-26-432714",
+       "filing_date": "2026-10-27"
+      }
+     }
+    ],
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 36,8–49,6 aralığında kaldı; taban bantta (Zayıf) kalma oranı %65. Yanıltıcı olabilecek koşul: 3 uyarı (yüksek 0, orta 3, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "computed_with": {
+     "weights_version": "v1-2026-11",
+     "method_version": "v2-2026-11-ttm"
+    }
+   }
+  }
+ ],
+ "disclaimer": "FinSight AI eğitim ve araştırma amaçlı bir prototiptir. Sunulan analizler yatırım tavsiyesi değildir."
+}

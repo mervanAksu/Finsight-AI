@@ -185,3 +185,75 @@ Yorum:
   gösteriyordu. İlk sürümün çıktısı saklanmadı; yukarıdaki tablo düzeltilmiş senaryolarla alındı.
 - Sınırlılık: 7 şirket küçük bir örneklemdir ve hepsi finans dışıdır; sonuçlar ağırlık /
   eşiklerin "doğru" olduğunu göstermez, yalnızca makul değişikliklere karşı kararlılığını ölçer.
+
+## 7. Skor güvenilirliği (`finsight.reliability`, 1–2 Aralık 2026, dal `feat/skor-guvenilirlik`)
+
+Komut: `python -m finsight.reliability --json skor-guvenilirlik.json`. Çalıştırma veritabanının
+kopyasında yapıldı; SEC'e istek atılmadı. Yöntem ve kurallar sözleşme v1.9'dadır
+(`docs/api-contract.md`). Ham çıktı: `skor-guvenilirlik.json`.
+
+Yöntem:
+- Monte Carlo, 1000 örnek, tohum 20261201.
+- Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar, birlikte ve bağımsız rastgele
+  değiştirildi.
+- Her örnek üretimdeki `compute_score` ile hesaplandı.
+- Aralık, örneklerin 5. ve 95. yüzdeliğidir.
+
+Bu aralık istatistiksel güven aralığı değildir. Yalnızca ağırlık ve eşik seçiminin skora etkisini
+ölçer.
+
+| Şirket | Skor | Seviye | Aralık (%90) | Bant kararlılığı | En yakın sınır | Doygun / kullanılan gösterge | Uyarılar |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AAPL | 66,8 Dengeli | Yüksek | 60,2–71,9 | 0,95 | 60 (6,8) | 7 / 13 | — |
+| AMD | 84,2 Güçlü | Yüksek | 78,4–87,8 | 1,00 | 75 (9,2) | 7 / 13 | — |
+| COHR | 58,9 İzlenmeli | Düşük | 52,7–65,4 | 0,62 | 60 (1,1) | 6 / 13 | sınıra yakın |
+| INTC | 51,2 İzlenmeli | Orta | 45,9–56,4 | 0,97 | 45 (6,2) | 6 / 12 | faaliyet dışı gider |
+| MSFT | 82,7 Güçlü | Yüksek | 76,9–87,4 | 0,99 | 75 (7,7) | 9 / 13 | — |
+| NFLX | 78,7 Güçlü | Orta | 73,2–83,2 | 0,87 | 75 (3,7) | 6 / 13 | — |
+| NVDA | 89,8 Güçlü | Orta | 84,6–93,2 | 1,00 | 75 (14,8) | 11 / 13 | yüksek tahakkuk, büyük varlık değişimi |
+| PLTR | 93,7 Güçlü | Orta | 88,9–97,2 | 1,00 | 75 (18,7) | 11 / 13 | büyük varlık değişimi |
+| WVE | 44,0 Zayıf | Düşük | 36,8–49,6 | 0,65 | 45 (1,0) | 10 / 11 | küçük gelir tabanı, büyük varlık değişimi, sınıra yakın |
+
+Toplamlar kayıtlı skorlarla birebir aynı (9 / 9). Bir `assess` çağrısı şirket başına 0,17–0,20 sn
+sürüyor.
+
+Yorum:
+- **Aralık genişliği 7–13 puan.** Ağırlık ve eşik seçimi tek başına skoru ±4–6 puan
+  oynatabiliyor. Skorun ondalık hanesi anlamlı bir hassasiyet taşımıyor; skor bir aralık olarak
+  okunmalı.
+- **Bant etiketinin güvenilirliği sınıra uzaklığa bağlı.**
+  - COHR ve WVE sınıra 1 puan yakın; örneklerin üçte birinden fazlasında bant değişiyor
+    (kararlılık 0,62 / 0,65).
+  - Sınırdan 6 puandan uzak beş şirkette bant örneklerin en az %95'inde korunuyor.
+  - Bu bulgu §6'daki senaryo analiziyle tutarlı.
+- **Tavan etkisi önemli bir sınırlılık.** Kullanılan 114 göstergenin 73'ü (%64) eşik aralığının
+  dışında; puanları 0 veya 100'de kalıyor. NVDA ve PLTR'de bu oran 11 / 13.
+  - Bu nedenle güçlü şirketlerdeki yüksek kararlılığın bir kısmı ölçümün sağlamlığından değil,
+    eşiklerin bu şirketleri ayırt edememesinden geliyor.
+  - Skor, çok kârlı şirketleri kendi aralarında sıralamak için uygun değil. Eşikler yalnızca
+    genel sanayi ölçeğinde "zayıf ↔ güçlü" ayrımı için tasarlandı.
+- **Uyarılar sayıdan bağımsız bilgi veriyor.**
+  - NVDA'nın skoru kararlı (1,00). Buna karşın net kârın faaliyet nakit akışını toplam
+    varlıkların %18'i kadar aşması (Sloan tahakkuk ölçütü) ve varlıkların bir yılda %128 artması
+    ayrıca işaretleniyor.
+  - INTC'de faaliyet kâr marjı (+%2,9) ile net kâr marjı (−%20,1) arasındaki fark, skorun
+    kârlılık bileşenini olağandışı kalemlerin etkilediğini gösteriyor.
+- **Bağımsız inceleme düzeltmeleri.** İlk sürümde iki uyarı hatalı tetikleniyordu:
+  - "Faaliyet dışı kazanç" uyarısı zarar eden WVE'de tetikleniyordu. Kural artık yalnızca kârlı
+    şirkette uygulanıyor.
+  - Aynı uyarı COHR'da farklı dönemlere ait iki değeri karşılaştırıyordu: TTM net kâr ile 2024
+    yıllık faaliyet kârı. Uyarı kuralları artık yalnızca skor dönemiyle ±7 gün eşleşen kalemleri
+    kullanıyor.
+- **Ortaya çıkan açık konu (düzeltilmedi, ayrı karar gerekir).** COHR'un skorundaki faaliyet kâr
+  marjı (%1,2), TTM gelir (dönem sonu 2026-09-30) ile 2024-06-30 yıllık faaliyet kârı bölünerek
+  hesaplanıyor.
+  - Nedeni: şirket `OperatingIncomeLoss` etiketini 2024'ten sonra raporlamamış. Oran katmanı
+    TTM'si olmayan kalemde "en son yıllık" değere düşüyor ve bu değer iki yıl eski.
+  - Uyarı notu (`TTM yok, yıllık değer kullanıldı`) gösteriliyor, ama değer dönem uyumsuz.
+  - Düzeltilirse COHR'un toplamı değişir. Skor hesabını değiştirdiği için kullanıcı onayı
+    bekleniyor.
+- **Sınırlılıklar.**
+  - Ölçüm yöntem belirsizliğidir. Veri hatası, sektör uygunluğu ve skorun geleceği öngörme gücü
+    ölçülmez; bunlar Paket B (Altman Z″ / Piotroski / Ohlson ile yakınsak geçerlilik) ve
+    Paket C (look-ahead bias olmadan geriye dönük test) işidir.
+  - 9 şirket küçük bir örneklemdir ve hepsi finans dışıdır.
