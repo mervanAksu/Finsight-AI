@@ -72,6 +72,10 @@ def lin(x: float | None, a: float, b: float) -> float | None:
     return 100.0 * min(1.0, max(0.0, t))
 
 
+# Bant sınırları (band() ile aynı; skor güvenilirliği "en yakın sınır" için okur, v1.9).
+BAND_EDGES = (45, 60, 75)
+
+
 def band(total: float | None) -> str | None:
     """Gösterim bandı (derecelendirme değildir)."""
     if total is None:
@@ -293,7 +297,10 @@ def _build_component(comp: dict, latest: dict, view: _FactView, signals: dict
     out = {"key": key, "label": comp["label"], "weight": comp["weight"],
            "score": round(score, 1) if score is not None else None,
            "available": score is not None, "indicators": indicators,
-           "explanation": explanation}
+           "explanation": explanation,
+           # v1.9: bileşen puanı kural gereği sabitlendi mi (negatif özkaynakta kaldıraç = 0);
+           # yalnızca bilgi alanı, puanı değiştirmez.
+           "override": override is not None}
     return out, score
 
 

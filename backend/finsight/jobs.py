@@ -23,6 +23,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from . import reliability
 from . import repository as repo
 from .analyze import (TIMING_STEPS, analyze_sections, compare_risk, compute_text_signals,
                       default_chunk_words, embed_sections, latest_tone_summaries,
@@ -256,16 +257,35 @@ def text_signals_for(sections: list[dict], risk: dict | None) -> dict:
     signals = compute_text_signals(tone["by_code"], risk)
     signals["mdna_filing"] = tone["mdna_filing"]
     signals["risk_filing"] = tone["risk_filing"]
+    # v1.9: tonu üreten duygu modeli (güvenilirlik uyarısı "fallback_tone_model" için).
+    signals["tone_model"] = model
     return signals
 
 
-def compute_and_save_score(session: Session, company_id: int) -> dict:
-    """Dinamik seri (TTM varsa) + metin sinyalleri + son risk farkından skoru hesaplar, yazar."""
+def compute_and_save_score(session: Session, company_id: int, *,
+                           timings: dict | None = None) -> dict:
+    """Dinamik seri (TTM varsa) + metin sinyalleri + son risk farkından skoru hesaplar, yazar.
+
+    v1.9 (FR-11, NFR-06): skorla aynı girdilerden ``reliability`` (yöntem belirsizliği +
+    uyarılar) hesaplanır ve skor kaydının içinde saklanır; istek anında hesaplanmaz (NFR-04).
+    Toplam puan değişmez. ``timings`` verilirse ``reliability_s`` (sn) yazılır."""
     facts = repo.load_facts(session, company_id)
     dynamic = repo.load_dynamic(session, company_id, facts)
     signals = text_signals_for(repo.load_sentiment_sections(session, company_id),
                                repo.load_risk(session, company_id))
-    _, score = score_company(facts, signals, dynamic=dynamic)
+    ratios, score = score_company(facts, signals, dynamic=dynamic)
+    company = repo.load_company_by_id(session, company_id) or {}
+    started = time.perf_counter()
+    try:
+        score["reliability"] = reliability.assess(score, ratios, facts, signals, dynamic,
+                                                  company.get("sic"))
+    except Exception as exc:  # güvenilirlik ölçümü skoru kaydetmeyi engellemez
+        log.warning("Skor güvenilirliği hesaplanamadı (şirket %s): %s", company_id,
+                    type(exc).__name__, exc_info=True)
+        score["reliability"] = reliability.unavailable(
+            f"Güvenilirlik hesaplanamadı: {safe_error(exc)[:200]}")
+    if timings is not None:
+        timings["reliability_s"] = time.perf_counter() - started
     repo.save_score(session, company_id, score)
     return score
 
