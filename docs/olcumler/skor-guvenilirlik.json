@@ -8,11 +8,13 @@
    "ticker": "AAPL",
    "previous_total": 66.8,
    "total": 66.8,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "Dengeli",
    "as_of_period": "2026-09-26",
    "total_unchanged": true,
-   "reliability_seconds": 0.181,
-   "seconds": 0.21,
+   "reliability_seconds": 0.242,
+   "seconds": 0.295,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -54,7 +56,7 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 60,2–71,9 aralığında kaldı; taban bantta (Dengeli) kalma oranı %95. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
@@ -62,11 +64,13 @@
    "ticker": "AMD",
    "previous_total": 84.2,
    "total": 84.2,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "Güçlü",
    "as_of_period": "2026-09-26",
    "total_unchanged": true,
-   "reliability_seconds": 0.165,
-   "seconds": 0.234,
+   "reliability_seconds": 0.221,
+   "seconds": 0.336,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -108,19 +112,21 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 78,4–87,8 aralığında kaldı; taban bantta (Güçlü) kalma oranı %100. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
   {
    "ticker": "COHR",
    "previous_total": 58.9,
-   "total": 58.9,
-   "band": "İzlenmeli",
+   "total": 61.6,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
+   "band": "Dengeli",
    "as_of_period": "2026-09-30",
-   "total_unchanged": true,
-   "reliability_seconds": 0.167,
-   "seconds": 0.19,
+   "total_unchanged": false,
+   "reliability_seconds": 0.331,
+   "seconds": 0.388,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -133,20 +139,20 @@
      "threshold_share": 0.2
     },
     "interval": {
-     "low": 52.7,
-     "high": 65.4,
+     "low": 55.3,
+     "high": 67.9,
      "level": 0.9
     },
-    "band_stability": 0.618,
+    "band_stability": 0.645,
     "band_distribution": {
      "Güçlü": 0.0,
-     "Dengeli": 0.382,
-     "İzlenmeli": 0.618,
+     "Dengeli": 0.645,
+     "İzlenmeli": 0.355,
      "Zayıf": 0.0
     },
     "nearest_band_edge": {
      "edge": 60,
-     "distance": 1.1
+     "distance": 1.6
     },
     "saturated_indicators": [
      "current_ratio",
@@ -156,16 +162,16 @@
      "net_income_yoy",
      "risk_added"
     ],
-    "used_indicators": 13,
+    "used_indicators": 12,
     "caveats": [
      {
       "code": "near_band_edge",
       "severity": "medium",
-      "message": "Toplam skor (58,9) 60 bant sınırına 1,1 puan uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı değiştirebilir.",
+      "message": "Toplam skor (61,6) 60 bant sınırına 1,6 puan uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı değiştirebilir.",
       "evidence": {
-       "total": 58.9,
+       "total": 61.6,
        "edge": 60,
-       "distance": 1.1
+       "distance": 1.6
       },
       "source": {
        "form": "10-Q",
@@ -174,10 +180,10 @@
       }
      }
     ],
-    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 52,7–65,4 aralığında kaldı; taban bantta (İzlenmeli) kalma oranı %62. Yanıltıcı olabilecek koşul: 1 uyarı (yüksek 0, orta 1, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
+    "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 55,3–67,9 aralığında kaldı; taban bantta (Dengeli) kalma oranı %64. Yanıltıcı olabilecek koşul: 1 uyarı (yüksek 0, orta 1, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
@@ -185,11 +191,13 @@
    "ticker": "INTC",
    "previous_total": 51.2,
    "total": 51.2,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "İzlenmeli",
    "as_of_period": "2026-09-26",
    "total_unchanged": true,
-   "reliability_seconds": 0.174,
-   "seconds": 0.229,
+   "reliability_seconds": 0.332,
+   "seconds": 0.419,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -246,7 +254,7 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 45,9–56,4 aralığında kaldı; taban bantta (İzlenmeli) kalma oranı %97. Yanıltıcı olabilecek koşul: 1 uyarı (yüksek 0, orta 1, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
@@ -254,11 +262,13 @@
    "ticker": "MSFT",
    "previous_total": 82.7,
    "total": 82.7,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "Güçlü",
    "as_of_period": "2026-09-30",
    "total_unchanged": true,
-   "reliability_seconds": 0.183,
-   "seconds": 0.217,
+   "reliability_seconds": 0.34,
+   "seconds": 0.399,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -302,7 +312,7 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 76,9–87,4 aralığında kaldı; taban bantta (Güçlü) kalma oranı %99. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
@@ -310,11 +320,13 @@
    "ticker": "NFLX",
    "previous_total": 78.7,
    "total": 78.7,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "Güçlü",
    "as_of_period": "2026-09-30",
    "total_unchanged": true,
-   "reliability_seconds": 0.176,
-   "seconds": 0.219,
+   "reliability_seconds": 0.352,
+   "seconds": 0.444,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -355,7 +367,7 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 73,2–83,2 aralığında kaldı; taban bantta (Güçlü) kalma oranı %87. Yanıltıcı olabilecek koşul: 0 uyarı (yüksek 0, orta 0, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
@@ -363,11 +375,13 @@
    "ticker": "NVDA",
    "previous_total": 89.8,
    "total": 89.8,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "Güçlü",
    "as_of_period": "2026-07-26",
    "total_unchanged": true,
-   "reliability_seconds": 0.173,
-   "seconds": 0.201,
+   "reliability_seconds": 0.312,
+   "seconds": 0.349,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -447,7 +461,7 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 84,6–93,2 aralığında kaldı; taban bantta (Güçlü) kalma oranı %100. Yanıltıcı olabilecek koşul: 2 uyarı (yüksek 0, orta 2, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
@@ -455,11 +469,13 @@
    "ticker": "PLTR",
    "previous_total": 93.7,
    "total": 93.7,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "Güçlü",
    "as_of_period": "2026-09-30",
    "total_unchanged": true,
-   "reliability_seconds": 0.196,
-   "seconds": 0.28,
+   "reliability_seconds": 0.268,
+   "seconds": 0.457,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -523,7 +539,7 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 88,9–97,2 aralığında kaldı; taban bantta (Güçlü) kalma oranı %100. Yanıltıcı olabilecek koşul: 1 uyarı (yüksek 0, orta 1, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   },
@@ -531,11 +547,13 @@
    "ticker": "WVE",
    "previous_total": 44.0,
    "total": 44.0,
+   "previous_method_version": "v2-2026-11-ttm",
+   "method_version": "v2.1-2026-12-ttm",
    "band": "Zayıf",
    "as_of_period": "2026-09-30",
    "total_unchanged": true,
-   "reliability_seconds": 0.167,
-   "seconds": 0.24,
+   "reliability_seconds": 0.37,
+   "seconds": 0.45,
    "reliability": {
     "status": "ok",
     "reason": null,
@@ -626,7 +644,7 @@
     "explanation": "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 kez yeniden hesaplandı. Örneklerin %90'ı 36,8–49,6 aralığında kaldı; taban bantta (Zayıf) kalma oranı %65. Yanıltıcı olabilecek koşul: 3 uyarı (yüksek 0, orta 3, bilgi 0). Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.",
     "computed_with": {
      "weights_version": "v1-2026-11",
-     "method_version": "v2-2026-11-ttm"
+     "method_version": "v2.1-2026-12-ttm"
     }
    }
   }

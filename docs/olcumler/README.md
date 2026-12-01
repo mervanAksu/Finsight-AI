@@ -206,7 +206,7 @@ Bu aralık istatistiksel güven aralığı değildir. Yalnızca ağırlık ve e�
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | AAPL | 66,8 Dengeli | Yüksek | 60,2–71,9 | 0,95 | 60 (6,8) | 7 / 13 | — |
 | AMD | 84,2 Güçlü | Yüksek | 78,4–87,8 | 1,00 | 75 (9,2) | 7 / 13 | — |
-| COHR | 58,9 İzlenmeli | Düşük | 52,7–65,4 | 0,62 | 60 (1,1) | 6 / 13 | sınıra yakın |
+| COHR | 61,6 Dengeli* | Düşük | 55,3–67,9 | 0,65 | 60 (1,6) | 6 / 12 | sınıra yakın |
 | INTC | 51,2 İzlenmeli | Orta | 45,9–56,4 | 0,97 | 45 (6,2) | 6 / 12 | faaliyet dışı gider |
 | MSFT | 82,7 Güçlü | Yüksek | 76,9–87,4 | 0,99 | 75 (7,7) | 9 / 13 | — |
 | NFLX | 78,7 Güçlü | Orta | 73,2–83,2 | 0,87 | 75 (3,7) | 6 / 13 | — |
@@ -214,7 +214,8 @@ Bu aralık istatistiksel güven aralığı değildir. Yalnızca ağırlık ve e�
 | PLTR | 93,7 Güçlü | Orta | 88,9–97,2 | 1,00 | 75 (18,7) | 11 / 13 | büyük varlık değişimi |
 | WVE | 44,0 Zayıf | Düşük | 36,8–49,6 | 0,65 | 45 (1,0) | 10 / 11 | küçük gelir tabanı, büyük varlık değişimi, sınıra yakın |
 
-Toplamlar kayıtlı skorlarla birebir aynı (9 / 9). Bir `assess` çağrısı şirket başına 0,17–0,20 sn
+\* COHR: yöntem v2.1 düzeltmesinden sonra (aşağıda); önceki kayıtlı skor 58,9 İzlenmeli. Diğer 8
+şirketin toplamı kayıtlı skorlarla birebir aynı. Tablo yöntem `v2.1-2026-12-ttm` ile alındı. Bir `assess` çağrısı şirket başına 0,17–0,20 sn
 sürüyor.
 
 Yorum:
@@ -222,11 +223,11 @@ Yorum:
   oynatabiliyor. Skorun ondalık hanesi anlamlı bir hassasiyet taşımıyor; skor bir aralık olarak
   okunmalı.
 - **Bant etiketinin güvenilirliği sınıra uzaklığa bağlı.**
-  - COHR ve WVE sınıra 1 puan yakın; örneklerin üçte birinden fazlasında bant değişiyor
-    (kararlılık 0,62 / 0,65).
+  - COHR ve WVE sınıra 1–1,6 puan yakın; örneklerin üçte birinden fazlasında bant değişiyor
+    (kararlılık 0,65 / 0,65).
   - Sınırdan 6 puandan uzak beş şirkette bant örneklerin en az %95'inde korunuyor.
   - Bu bulgu §6'daki senaryo analiziyle tutarlı.
-- **Tavan etkisi önemli bir sınırlılık.** Kullanılan 114 göstergenin 73'ü (%64) eşik aralığının
+- **Tavan etkisi önemli bir sınırlılık.** Kullanılan 113 göstergenin 73'ü (%65) eşik aralığının
   dışında; puanları 0 veya 100'de kalıyor. NVDA ve PLTR'de bu oran 11 / 13.
   - Bu nedenle güçlü şirketlerdeki yüksek kararlılığın bir kısmı ölçümün sağlamlığından değil,
     eşiklerin bu şirketleri ayırt edememesinden geliyor.
@@ -244,14 +245,18 @@ Yorum:
   - Aynı uyarı COHR'da farklı dönemlere ait iki değeri karşılaştırıyordu: TTM net kâr ile 2024
     yıllık faaliyet kârı. Uyarı kuralları artık yalnızca skor dönemiyle ±7 gün eşleşen kalemleri
     kullanıyor.
-- **Ortaya çıkan açık konu (düzeltilmedi, ayrı karar gerekir).** COHR'un skorundaki faaliyet kâr
-  marjı (%1,2), TTM gelir (dönem sonu 2026-09-30) ile 2024-06-30 yıllık faaliyet kârı bölünerek
-  hesaplanıyor.
-  - Nedeni: şirket `OperatingIncomeLoss` etiketini 2024'ten sonra raporlamamış. Oran katmanı
-    TTM'si olmayan kalemde "en son yıllık" değere düşüyor ve bu değer iki yıl eski.
-  - Uyarı notu (`TTM yok, yıllık değer kullanıldı`) gösteriliyor, ama değer dönem uyumsuz.
-  - Düzeltilirse COHR'un toplamı değişir. Skor hesabını değiştirdiği için kullanıcı onayı
-    bekleniyor.
+- **Ortaya çıkan veri hatası ve düzeltmesi (yöntem `v2.1-2026-12-ttm`, sözleşme v1.9.1).**
+  - Hata: COHR'un skorundaki faaliyet kâr marjı (%1,2), TTM gelir (dönem sonu 2026-09-30) ile
+    2024-06-30 yıllık faaliyet kârı bölünerek hesaplanıyordu. Şirket `OperatingIncomeLoss`
+    etiketini 2024'ten sonra raporlamamış; oran katmanı TTM'si olmayan kalemde "en son yıllık"
+    değere düşüyordu ve bu değer iki yıl eskiydi.
+  - Düzeltme: TTM'si olmayan kalemde yalnızca son mali yılın (E_A ± 7 gün) yıllık değerine
+    düşülür. Daha eski değer kullanılmaz; gösterge eksik sayılır ve neden yanıtta yazar. Başka
+    etikete geçilmez. Aynı kural yıllık büyüme geri düşüşüne de uygulandı.
+  - Etki: 9 şirketten yalnızca COHR değişti, 58,9 (İzlenmeli) → 61,6 (Dengeli). Kârlılık
+    bileşeni kalan üç göstergeyle hesaplanıyor. Yeni skor 60 sınırına 1,6 puan uzaklıkta,
+    güvenilirlik seviyesi "Düşük"; bant değişimi kırılgan.
+  - İki bağımsız inceleme turundan geçti.
 - **Sınırlılıklar.**
   - Ölçüm yöntem belirsizliğidir. Veri hatası, sektör uygunluğu ve skorun geleceği öngörme gücü
     ölçülmez; bunlar Paket B (Altman Z″ / Piotroski / Ohlson ile yakınsak geçerlilik) ve

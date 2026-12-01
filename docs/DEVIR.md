@@ -139,14 +139,16 @@ Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v
 - ChatGPT incelemesinden çıkan plan: A (Monte Carlo yöntem belirsizliği) ve D (yanıltıcı
   olabilecek koşul uyarıları) yapıldı. `finsight/reliability.py`; skor kaydında `reliability`;
   arayüzde "Skor güvenilirliği" kartı. Puan, ağırlık ve eşikler değişmedi.
-- Ölçüm: `docs/olcumler/README.md` §7. Ana bulgu: aralık 7–13 puan; göstergelerin %64'ü eşik
+- Ölçüm: `docs/olcumler/README.md` §7. Ana bulgu: aralık 7–13 puan; göstergelerin %65'i eşik
   dışında (tavan etkisi).
 - Kullanıcının kendi veritabanında bir kez çalıştırılmalı: `python -m finsight.reliability`
   (SEC'e gitmez; her şirkete aynı toplamlı yeni skor kaydı yazar). Çalıştırılmazsa kart
   "yeniden analiz edin" der.
+- COHR dönem uyumsuzluğu düzeltildi (yöntem `v2.1-2026-12-ttm`, sözleşme v1.9.1): TTM'si
+  olmayan kalemde yalnızca son mali yılın yıllık değerine düşülür. Yalnızca COHR değişti:
+  58,9 → 61,6. Kullanıcının veritabanında `python -m finsight.reliability` çalışınca yeni
+  sürümle yazılır.
 - Bekleyen kararlar:
-  - COHR faaliyet kâr marjında dönem uyumsuzluğu: TTM gelir ↔ 2024 faaliyet kârı. Skor hesabını
-    değiştirir.
   - Paket B (Altman / Piotroski / Ohlson ile yakınsak geçerlilik).
   - Paket C (geriye dönük test; kullanıcı bilgisayarında SEC çekimi gerekir).
 
