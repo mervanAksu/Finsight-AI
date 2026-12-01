@@ -93,7 +93,7 @@ def test_assess_is_deterministic_and_matches_contract_shape():
     assert a["samples"] == 1000 and a["seed"] == 20261201
     assert a["perturbation"] == {"weight_points": 5, "threshold_share": 0.2}
     assert a["computed_with"] == {"weights_version": "v1-2026-11",
-                                  "method_version": "v2-2026-11-ttm"}
+                                  "method_version": "v2.1-2026-12-ttm"}
     assert a["interval"]["level"] == 0.9
     json.dumps(json_safe(a))  # JSON'a dönüşür
     assert "istatistiksel güven aralığı değildir" in a["explanation"]

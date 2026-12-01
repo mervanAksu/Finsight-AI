@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.9)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.9.1)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -275,7 +275,7 @@ doludur; `derived_from` yine etiket listesidir. Anlık (bilanço) TTM noktasınd
 ### /score ve /overview.score
 Ek alanlar: `basis` (`"ttm" | "annual"`), `as_of_filing` (`{"form", "accession_no",
 "filing_date"}` — skorun dayandığı başvuru), `data_through` (= `as_of_period`),
-`method_version` (`"v2-2026-11-ttm"`; Aşama 4 öncesi kayıtlı skorlarda `"v1-2026-11"` ve
+`method_version` (`"v2.1-2026-12-ttm"` — v1.9.1; önceki kayıtlarda `"v2-2026-11-ttm"`; Aşama 4 öncesi kayıtlı skorlarda `"v1-2026-11"` ve
 `basis: "annual"`). `/score`'da ayrıca `basis_notes` (TTM'si hesaplanamayıp yıllığa düşen
 kalemler, Türkçe). `weights_version` `"v1-2026-11"` kalır (ağırlık ve eşikler değişmedi).
 Göstergelerde ek `note` (ör. büyüme: "TTM büyümesi hesaplanamadı; yıllık YoY kullanıldı") ve
@@ -510,6 +510,23 @@ Eski skorlar SEC'e gitmeden `python -m finsight.reliability [TICKER …]` ile ye
 (Yüksek / Orta / Düşük), aralık ("78,4–86,1; yöntem belirsizliği, %90"), bant kararlılığı,
 en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçüldü?" açıklaması. PDF
 çıktısında da görünür. `unavailable` ise nedeni gösterilir.
+
+### v1.9.1 — TTM geri düşüş dönem uyumu (davranış düzeltmesi, şekil aynı)
+
+- TTM'si hesaplanamayan kalemde yıllık değere **yalnızca son mali yılın dönem sonu (`E_A`,
+  ±7 gün) değeri** varsa düşülür. Kalemin en son yıllık değeri `E_A`'dan eskiyse (ör. etiket
+  son 10-K'larda artık raporlanmıyor) TTM sütununda o kalem yoktur: oran `value: null`,
+  `reason: "eksik veri: <kalem>"`; skor göstergesi o kalemsiz hesaplanır (FR-11, NFR-06).
+  Başka etikete geçilmez.
+- `basis_notes` / `ttm_reason` bu kalem için: "TTM hesaplanamadı (…); son mali yıl
+  (2026-06-30) yıllık değeri yok, en son yıllık değer 2024-06-30 (kullanılmadı)".
+- Büyüme göstergesinin yıllık YoY'a geri düşüşü de aynı kurala uyar (güncel değer `E_A`'da
+  değilse `null` + "eksik veri: <kalem>").
+- Yıllık sütunlar ve TTM'si olan kalemler değişmez. `method_version` `"v2.1-2026-12-ttm"`
+  (`weights_version` `"v1-2026-11"` aynı); `reliability.computed_with.method_version` de
+  aynıdır. Daha önce `"v2-2026-11-ttm"` ile kaydedilmiş skorlar olduğu gibi döner;
+  `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
+  `python -m finsight.reliability`.
 
 ## v1.8 — Zorla yeniden analiz (yalnızca ekleme)
 

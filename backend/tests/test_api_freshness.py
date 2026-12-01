@@ -144,7 +144,7 @@ def test_score_after_ttm_save_uses_ttm(factory):
     cid = seed(factory, "companyfacts_ttm_example.json")
     with factory() as s:
         score = jobs.compute_and_save_score(s, cid)
-    assert score["basis"] == "ttm" and score["method_version"] == "v2-2026-11-ttm"
+    assert score["basis"] == "ttm" and score["method_version"] == "v2.1-2026-12-ttm"
     assert str(score["as_of_period"]) == "2026-12-31"
 
 

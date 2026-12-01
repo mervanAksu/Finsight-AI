@@ -485,7 +485,7 @@ def test_v14_score_view_basis_fields():
     body = score_view(score)
     strict_json(body)
     assert body["basis"] == "ttm" and body["data_through"] == "2026-12-31"
-    assert body["method_version"] == "v2-2026-11-ttm"
+    assert body["method_version"] == "v2.1-2026-12-ttm"
     assert body["as_of_filing"] == {"form": "10-Q/A", "accession_no": "0000000002-27-000007",
                                     "filing_date": "2027-02-10"}
     # Aşama 4 öncesi kayıtlı skor: yöntem v1, dayanak yıllık

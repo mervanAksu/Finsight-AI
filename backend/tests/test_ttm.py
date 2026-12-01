@@ -257,7 +257,7 @@ def test_score_uses_ttm_basis(ttm_ratios):
     assert score["basis"] == "ttm"
     assert score["as_of_period"] == score["data_through"] == E_Q
     assert score["as_of_filing"]["accession_no"] == ACC_QA
-    assert score["method_version"] == METHOD_VERSION == "v2-2026-11-ttm"
+    assert score["method_version"] == METHOD_VERSION == "v2.1-2026-12-ttm"
     assert score["weights_version"] == WEIGHTS_VERSION  # ağırlıklar değişmedi
     assert any("operating_cash_flow" in n for n in score["basis_notes"])
     assert "son on iki ay (TTM)" in score["explanation"]

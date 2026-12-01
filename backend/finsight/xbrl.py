@@ -686,6 +686,12 @@ def _filing_ref(items: list) -> dict | None:
             "filing_date": latest.get("filed")}
 
 
+def reason_stale_annual(why: str, e_a: date, last_end: date) -> str:
+    """TTM'si olmayan ve son mali yıl (E_A) yıllık değeri de bulunmayan kalemin nedeni."""
+    return (f"TTM hesaplanamadı ({why}); son mali yıl ({e_a.isoformat()}) yıllık değeri yok, "
+            f"en son yıllık değer {last_end.isoformat()} (kullanılmadı)")
+
+
 def build_dynamic(annual: dict[str, list[dict]], ttm: dict[str, list[dict]] | None = None,
                   reasons: dict[str, str] | None = None) -> dict:
     """Yıllık seri + TTM noktalarından "dinamik" görünüm (skor ve son dönem oranları için).
@@ -700,7 +706,10 @@ def build_dynamic(annual: dict[str, list[dict]], ttm: dict[str, list[dict]] | No
          "reasons": {metric: neden}}
 
     TTM'si olmayan kalemde latest/prior yıllık değerlerdir (basis "annual") ve neden
-    ``reasons``'a yazılır (uydurma yapılmaz).
+    ``reasons``'a yazılır (uydurma yapılmaz). v1.9.1: yıllık değere yalnızca son mali yılın
+    (E_A, ±7 gün) değeri varsa düşülür; kalemin en son yıllık değeri E_A'dan eskiyse
+    latest/prior None olur ve neden "son mali yıl yıllık değeri yok" der (NFR-06; başka
+    etikete geçilmez).
     """
     annual = annual or {}
     e_a = latest_annual_end(annual)
@@ -723,7 +732,13 @@ def build_dynamic(annual: dict[str, list[dict]], ttm: dict[str, list[dict]] | No
     prior: dict[str, dict | None] = {}
     for metric in METRICS:
         series = sorted(annual.get(metric) or [], key=lambda i: i["period_end"])
-        a_latest = series[-1] if series else None
+        a_last = series[-1] if series else None
+        # v1.9.1 (NFR-06): yıllık geri düşüş yalnızca son mali yılın (E_A) değeriyle yapılır;
+        # kalem E_A'da raporlanmamışsa daha eski bir yılın değeri son dönem sayılmaz.
+        # E_A'da raporlanmış nokta aranır (serinin son elemanı E_A'dan sonra olsa bile).
+        a_latest = (a_last if e_a is None else
+                    next((i for i in reversed(series) if _near(i["period_end"], e_a)), None))
+        stale = a_last is not None and a_latest is None
         a_prior = None
         if a_latest is not None:
             cands = [i for i in series
@@ -740,11 +755,14 @@ def build_dynamic(annual: dict[str, list[dict]], ttm: dict[str, list[dict]] | No
             reasons.pop(metric, None)
         else:
             latest[metric], prior[metric] = a_latest, a_prior
-            if e_q is None or a_latest is None:
+            if e_q is None or a_last is None:
                 reasons.pop(metric, None)  # hiç veri yok: "yıllığa düşüldü" denmez
             else:
                 why = reasons.get(metric) or "TTM parçaları eksik"
-                reasons[metric] = f"TTM hesaplanamadı ({why}); yıllık değer kullanıldı"
+                if stale:
+                    reasons[metric] = reason_stale_annual(why, e_a, a_last["period_end"])
+                else:
+                    reasons[metric] = f"TTM hesaplanamadı ({why}); yıllık değer kullanıldı"
 
     basis = BASIS_TTM if e_q is not None else BASIS_ANNUAL
     as_of = e_q if e_q is not None else e_a

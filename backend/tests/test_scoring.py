@@ -123,7 +123,7 @@ def test_output_shape_and_explanations():
                       "data_through", "method_version", "basis_notes",
                       # v1.6 (docs/api-contract.md): kapsam
                       "coverage", "used_weight", "total_weight"}
-    assert r["basis"] == "annual" and r["method_version"] == "v2-2026-11-ttm"
+    assert r["basis"] == "annual" and r["method_version"] == "v2.1-2026-12-ttm"
     assert r["data_through"] == r["as_of_period"]
     assert [c["key"] for c in r["components"]] == [c["key"] for c in COMPONENTS]
     for c in r["components"]:

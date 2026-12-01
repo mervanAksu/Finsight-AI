@@ -1,8 +1,11 @@
 """100 puanlık açıklanabilir finansal sağlık skoru (FR-11; NFR-06, NFR-12).
 
 Kurallar .claude/skills/financial-analysis/SKILL.md §3 ile birebir aynıdır (ağırlık sürümü
-v1-2026-11; yöntem sürümü v2-2026-11-ttm: skor en son başvuruya dayanan dinamik seri üzerinde
-— son 10-K'dan sonra 10-Q varsa TTM, yoksa yıllık; docs/asama4-sozlesme.md §3).
+v1-2026-11; yöntem sürümü v2.1-2026-12-ttm: skor en son başvuruya dayanan dinamik seri
+üzerinde — son 10-K'dan sonra 10-Q varsa TTM, yoksa yıllık; docs/asama4-sozlesme.md §3).
+v2.1 (sözleşme v1.9.1): TTM'si olmayan kalemde yalnızca son mali yılın (E_A) yıllık değerine
+düşülür; kalem E_A'da raporlanmamışsa gösterge None + neden olur (eski yılın değeri
+kullanılmaz). v2-2026-11-ttm ile kaydedilmiş skorlar olduğu gibi gösterilir.
 Skor bir özet göstergedir; derecelendirme veya yatırım tavsiyesi değildir. Ağırlıklar ve
 eşikler doğrulanmış bir model değil, başlangıç önerisidir.
 
@@ -21,11 +24,13 @@ from .ratios import (
     is_prior_fiscal_year,
     match_period,
 )
-from .xbrl import BASIS_ANNUAL, BASIS_TTM, build_dynamic, yoy_ratio
+from .xbrl import BASIS_ANNUAL, BASIS_TTM, _near, build_dynamic, yoy_ratio
 
 WEIGHTS_VERSION = "v1-2026-11"
 # Yöntem sürümü (ağırlıklar ve eşikler değişmedi; veri dayanağı TTM oldu).
-METHOD_VERSION = "v2-2026-11-ttm"
+# v2.1-2026-12-ttm (sözleşme v1.9.1): TTM'si olmayan kalemde yıllık geri düşüş yalnızca son
+# mali yılın (E_A) değeriyle; daha eski yılın değeri son dönem sayılmaz (NFR-06).
+METHOD_VERSION = "v2.1-2026-12-ttm"
 NOTE_GROWTH_ANNUAL_FALLBACK = "TTM büyümesi hesaplanamadı; yıllık YoY kullanıldı"
 MIN_AVAILABLE_WEIGHT = 50
 
@@ -183,7 +188,13 @@ class _FactView:
             return cur, prev, None
         series = sorted(self.facts.get(metric) or [], key=lambda i: i["period_end"])
         a_cur = series[-1] if series else None
-        a_prev = _fact_prior(self.facts, metric, a_cur["period_end"]) if a_cur else None
+        # v2.1 (NFR-06): yıllık YoY'a yalnızca son mali yılın (E_A) değeri varsa düşülür.
+        e_a = self.dynamic.get("annual_period")
+        if a_cur is not None and e_a is not None and not _near(a_cur["period_end"], e_a):
+            a_cur = None
+        if a_cur is None:  # yıllık değer de yok: "yıllık YoY kullanıldı" denmez
+            return None, None, None
+        a_prev = _fact_prior(self.facts, metric, a_cur["period_end"])
         return a_cur, a_prev, NOTE_GROWTH_ANNUAL_FALLBACK
 
 

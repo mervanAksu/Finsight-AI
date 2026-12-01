@@ -128,7 +128,7 @@ hesabı değişmez, yalnızca ölçülür ve uyarılır.
 - Analizde (`jobs.compute_and_save_score`) hesaplanıp skorla saklanır; eski skorlar
   `python -m finsight.reliability [TICKER …]` ile SEC'e gitmeden yeniden hesaplanır.
 
-## 4. Son on iki ay (TTM) — dinamik seri (Aşama 4, yöntem sürümü `v2-2026-11-ttm`)
+## 4. Son on iki ay (TTM) — dinamik seri (Aşama 4, yöntem sürümü `v2.1-2026-12-ttm`)
 
 Kaynak: `docs/asama4-sozlesme.md` §2–3. Kod: `xbrl.extract_ttm`, `xbrl.build_dynamic`,
 `ratios.compute_ratios(..., dynamic=...)`, `scoring.compute_score(..., dynamic=...)`.
@@ -155,6 +155,12 @@ Tüm tarih eşleşmeleri ±7 gün toleranslıdır (52–53 haftalık yıllar).
   - Parça eksikse TTM üretilmez (neden: "yıllık değer (A) yok", "mali yıl başından bugüne
     (YTD) değeri yok", "önceki yılın aynı YTD dönemi yok"); o kalem için yıllık değer kullanılır
     ve neden `reasons` / `basis_notes`'a yazılır. Oranlama, yıllıklaştırma, uydurma yok.
+  - **Geri düşüş dönem uyumu (v2.1-2026-12-ttm, sözleşme v1.9.1; NFR-06):** yıllık değere
+    yalnızca son mali yılın (`E_A`, ±7 gün) değeri varsa düşülür (süreli ve anlık kalemler).
+    Kalemin en son yıllık değeri `E_A`'dan eskiyse dinamik seride `latest`/`prior` None,
+    neden "…; son mali yıl (E_A) yıllık değeri yok, en son yıllık değer <tarih> (kullanılmadı)";
+    TTM sütunundaki oran None, skor göstergesi o kalemsiz. Büyümenin yıllık YoY'a geri
+    düşüşü de aynı kurala uyar. `v2-2026-11-ttm` kayıtlı skorlar olduğu gibi gösterilir.
 - **Anlık kalem:** `E_Q` tarihli 10-Q bilançosu; ortalama için önceki değer `E_Q − 1 yıl`
   tarihli bilanço (önceki yılın aynı çeyreği; 330–400 gün kuralı). İkisi de birincil
   etiketten; önceki değer yoksa None ve oranda "ortalama yerine dönem sonu değeri" notu.

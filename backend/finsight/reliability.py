@@ -593,6 +593,8 @@ def main(argv: list[str] | None = None) -> int:
             old_total = _num((old or {}).get("total"))
             rows.append({
                 "ticker": ticker, "previous_total": old_total, "total": score.get("total"),
+                "previous_method_version": (old or {}).get("method_version"),
+                "method_version": score.get("method_version"),
                 "band": score.get("band"), "as_of_period": _iso(score.get("as_of_period")),
                 "total_unchanged": old is None or old_total == _num(score.get("total")),
                 "reliability_seconds": round(timings.get("reliability_s", 0.0), 3),
@@ -622,8 +624,14 @@ def main(argv: list[str] | None = None) -> int:
               f"{', '.join(c['code'] for c in rel.get('caveats') or []) or '—'}")
     changed = [r["ticker"] for r in rows if not r["total_unchanged"]]
     if changed:
-        print(f"\nUyarı: toplamı önceki kayıttan farklı şirketler: {', '.join(changed)} (veri "
-              "önceki skordan sonra güncellenmiş olabilir; puan kuralları değişmedi).")
+        methods = sorted({str(r["previous_method_version"]) for r in rows
+                          if not r["total_unchanged"]
+                          and r["previous_method_version"] != r["method_version"]})
+        why = (f"yöntem sürümü değişti ({', '.join(methods)} → {METHOD_VERSION}) ya da veri "
+               "önceki skordan sonra güncellenmiş olabilir" if methods else
+               "veri önceki skordan sonra güncellenmiş olabilir; puan kuralları değişmedi")
+        print(f"\nUyarı: toplamı önceki kayıttan farklı şirketler: {', '.join(changed)} "
+              f"({why}).")
     print(f"\n{DISCLAIMER}")
     if args.json_path:
         with open(args.json_path, "w", encoding="utf-8") as fh:
