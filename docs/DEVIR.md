@@ -148,9 +148,11 @@ Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v
   olmayan kalemde yalnızca son mali yılın yıllık değerine düşülür. Yalnızca COHR değişti:
   58,9 → 61,6. Kullanıcının veritabanında `python -m finsight.reliability` çalışınca yeni
   sürümle yazılır.
-- Bekleyen kararlar:
-  - Paket B (Altman / Piotroski / Ohlson ile yakınsak geçerlilik).
-  - Paket C (geriye dönük test; kullanıcı bilgisayarında SEC çekimi gerekir).
+- Paket B + C yapıldı (2 Aralık, dal `feat/skor-dogrulama`; ön kayıt `docs/dogrulama-plani.md`,
+  sonuç `docs/olcumler/README.md` §8). 2016 evreninden 150 şirket + 35 iflas. AUC: sonraki yıl
+  zarar 0,82, iflas 0,78; bantlar tekdüze. ROA'dan üstün değil (sonraki yıl zararda ROA daha iyi);
+  kârdan zarara geçişte Z″'dan iyi. Ağırlık / eşik değiştirilmedi. Araçlar: `finsight.backtest`,
+  `finsight.bench_validity` (+ `pit`, `academic_scores`, `validation_*`).
 
 ## Çalışma tuzakları
 

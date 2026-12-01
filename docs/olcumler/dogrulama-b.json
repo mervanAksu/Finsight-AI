@@ -1,0 +1,1802 @@
+{
+ "package": "B",
+ "title": "Yakınsak geçerlilik",
+ "plan": "docs/dogrulama-plani.md",
+ "weights_version": "v1-2026-11",
+ "method_version": "v2.1-2026-12-ttm",
+ "scope_note": "FinSight finansal skoru: metin tonu ve risk değişimi bileşenleri hariç (ağırlığın %85'i; kalan ağırlıklar compute_score kuralıyla yeniden oranlandı).",
+ "limitation": "Ölçütler ortak girdiler (net kâr, toplam varlık, yükümlülükler) kullandığı için korelasyonun bir kısmı mekaniktir; yüksek korelasyon 'aynı yapıyı ölçüyor' kanıtıdır, 'doğruluk' kanıtı değildir.",
+ "data_date": "2026-12-02",
+ "universe": {
+  "year": 2016,
+  "form": "10-K",
+  "seed": 20261202,
+  "target": 150,
+  "required_fiscal_years": [
+   2015,
+   2016
+  ],
+  "method": "CIK sıralı aday listesinin tohumlu permütasyonunda sırayla süzgeç; geçen ilk 'target' aday (süzgeçten geçenlerden basit rastgele örnekle eşdeğer dağılım)",
+  "candidates_total": 7373,
+  "examined": 363,
+  "filter_counts": {
+   "sic_missing": 6,
+   "financial_sic": 122,
+   "xbrl_missing": 85
+  },
+  "passed": 150,
+  "retries_used": 0,
+  "short_of_target": false,
+  "companies": [
+   {
+    "cik": "0000020740",
+    "name": "CLARCOR INC.",
+    "sic": "3714",
+    "first_10k_filed": "2016-01-22"
+   },
+   {
+    "cik": "0001585689",
+    "name": "Hilton Worldwide Holdings Inc.",
+    "sic": "7011",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0000879703",
+    "name": "Paybox Corp.",
+    "sic": "7373",
+    "first_10k_filed": "2016-03-22"
+   },
+   {
+    "cik": "0001087294",
+    "name": "CUMBERLAND PHARMACEUTICALS INC",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-14"
+   },
+   {
+    "cik": "0000921299",
+    "name": "KYNTRA BIO, INC.",
+    "sic": "2834",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0001378706",
+    "name": "AMERICAN DG ENERGY INC",
+    "sic": "4931",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0000004904",
+    "name": "AMERICAN ELECTRIC POWER CO INC",
+    "sic": "4911",
+    "first_10k_filed": "2016-02-24"
+   },
+   {
+    "cik": "0000884614",
+    "name": "UGI CORP /PA/",
+    "sic": "4932",
+    "first_10k_filed": "2016-11-22"
+   },
+   {
+    "cik": "0001402371",
+    "name": "ELRAY RESOURCES, INC.",
+    "sic": "7372",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001163739",
+    "name": "NABORS INDUSTRIES LTD",
+    "sic": "1381",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0001474432",
+    "name": "Everpure, Inc.",
+    "sic": "3572",
+    "first_10k_filed": "2016-03-25"
+   },
+   {
+    "cik": "0000922358",
+    "name": "FERRELLGAS PARTNERS L P",
+    "sic": "5900",
+    "first_10k_filed": "2016-09-28"
+   },
+   {
+    "cik": "0000002178",
+    "name": "ADAMS RESOURCES & ENERGY, INC.",
+    "sic": "5172",
+    "first_10k_filed": "2016-03-11"
+   },
+   {
+    "cik": "0001368148",
+    "name": "ATHERSYS, INC / NEW",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-11"
+   },
+   {
+    "cik": "0000109657",
+    "name": "GT Biopharma, Inc.",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001123360",
+    "name": "GLOBAL PAYMENTS INC",
+    "sic": "7389",
+    "first_10k_filed": "2016-07-28"
+   },
+   {
+    "cik": "0000891482",
+    "name": "FULL HOUSE RESORTS INC",
+    "sic": "7011",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0000812306",
+    "name": "PROCYON CORP",
+    "sic": "2834",
+    "first_10k_filed": "2016-09-28"
+   },
+   {
+    "cik": "0001571123",
+    "name": "Science Applications International Corp",
+    "sic": "7373",
+    "first_10k_filed": "2016-03-29"
+   },
+   {
+    "cik": "0001574815",
+    "name": "BMC STOCK HOLDINGS, INC.",
+    "sic": "5211",
+    "first_10k_filed": "2016-03-15"
+   },
+   {
+    "cik": "0001094084",
+    "name": "TELKONET INC",
+    "sic": "3822",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001487371",
+    "name": "GenMark Diagnostics, Inc.",
+    "sic": "3841",
+    "first_10k_filed": "2016-02-23"
+   },
+   {
+    "cik": "0001511735",
+    "name": "YAPPN CORP.",
+    "sic": "5000",
+    "first_10k_filed": "2016-08-18"
+   },
+   {
+    "cik": "0000065270",
+    "name": "METHODE ELECTRONICS INC",
+    "sic": "3678",
+    "first_10k_filed": "2016-06-23"
+   },
+   {
+    "cik": "0001254699",
+    "name": "QVC Group, Inc.",
+    "sic": "5961",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0001419793",
+    "name": "ORIGINCLEAR, INC.",
+    "sic": "3559",
+    "first_10k_filed": "2016-04-04"
+   },
+   {
+    "cik": "0000934473",
+    "name": "GENVEC INC",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-09"
+   },
+   {
+    "cik": "0000732717",
+    "name": "AT&T INC.",
+    "sic": "4813",
+    "first_10k_filed": "2016-02-18"
+   },
+   {
+    "cik": "0001552000",
+    "name": "MPLX LP",
+    "sic": "4610",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0001506928",
+    "name": "Avinger Inc",
+    "sic": "3841",
+    "first_10k_filed": "2016-03-08"
+   },
+   {
+    "cik": "0000880807",
+    "name": "AMERICAN SUPERCONDUCTOR CORP /DE/",
+    "sic": "3621",
+    "first_10k_filed": "2016-05-31"
+   },
+   {
+    "cik": "0001424657",
+    "name": "Cuentas Inc.",
+    "sic": "5140",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0001361937",
+    "name": "Harvest Oil & Gas Corp.",
+    "sic": "1311",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0001090872",
+    "name": "AGILENT TECHNOLOGIES, INC.",
+    "sic": "3826",
+    "first_10k_filed": "2016-12-20"
+   },
+   {
+    "cik": "0001321732",
+    "name": "Penumbra Inc",
+    "sic": "3841",
+    "first_10k_filed": "2016-03-08"
+   },
+   {
+    "cik": "0001431372",
+    "name": "Gastar Exploration Inc.",
+    "sic": "1311",
+    "first_10k_filed": "2016-03-10"
+   },
+   {
+    "cik": "0001084869",
+    "name": "1 800 FLOWERS COM INC",
+    "sic": "5990",
+    "first_10k_filed": "2016-09-16"
+   },
+   {
+    "cik": "0001463389",
+    "name": "ATEL 14, LLC",
+    "sic": "7359",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0000717423",
+    "name": "MURPHY OIL CORP",
+    "sic": "1311",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0001005229",
+    "name": "COLUMBUS MCKINNON CORP",
+    "sic": "3531",
+    "first_10k_filed": "2016-06-01"
+   },
+   {
+    "cik": "0000700841",
+    "name": "RCM TECHNOLOGIES, INC.",
+    "sic": "7363",
+    "first_10k_filed": "2016-03-02"
+   },
+   {
+    "cik": "0000009892",
+    "name": "BARD C R INC /NJ/",
+    "sic": "3841",
+    "first_10k_filed": "2016-02-12"
+   },
+   {
+    "cik": "0001557376",
+    "name": "Zeo ScientifiX, Inc.",
+    "sic": "2836",
+    "first_10k_filed": "2016-06-22"
+   },
+   {
+    "cik": "0000715812",
+    "name": "BIOSYNERGY INC",
+    "sic": "3829",
+    "first_10k_filed": "2016-07-28"
+   },
+   {
+    "cik": "0001024478",
+    "name": "ROCKWELL AUTOMATION, INC",
+    "sic": "3829",
+    "first_10k_filed": "2016-11-15"
+   },
+   {
+    "cik": "0001431074",
+    "name": "Bergio International, Inc.",
+    "sic": "3910",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001047127",
+    "name": "AMKOR TECHNOLOGY, INC.",
+    "sic": "3674",
+    "first_10k_filed": "2016-02-22"
+   },
+   {
+    "cik": "0001411688",
+    "name": "Container Store Group, Inc.",
+    "sic": "5700",
+    "first_10k_filed": "2016-05-10"
+   },
+   {
+    "cik": "0001168663",
+    "name": "AMANASU TECHNO HOLDINGS CORP",
+    "sic": "3751",
+    "first_10k_filed": "2016-03-31"
+   },
+   {
+    "cik": "0001076682",
+    "name": "POLARITYTE, INC.",
+    "sic": "2836",
+    "first_10k_filed": "2016-01-29"
+   },
+   {
+    "cik": "0001603494",
+    "name": "PeerLogix, Inc.",
+    "sic": "7374",
+    "first_10k_filed": "2016-04-14"
+   },
+   {
+    "cik": "0001273636",
+    "name": "APPLIED GENETIC TECHNOLOGIES CORP",
+    "sic": "2836",
+    "first_10k_filed": "2016-09-12"
+   },
+   {
+    "cik": "0001612851",
+    "name": "Palayan Resources, Inc.",
+    "sic": "1040",
+    "first_10k_filed": "2016-06-29"
+   },
+   {
+    "cik": "0001455926",
+    "name": "IRONCLAD ENCRYPTION Corp",
+    "sic": "7372",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001285550",
+    "name": "ClearPoint Neuro, Inc.",
+    "sic": "3841",
+    "first_10k_filed": "2016-03-25"
+   },
+   {
+    "cik": "0000023111",
+    "name": "COMPUTER TASK GROUP INC",
+    "sic": "7371",
+    "first_10k_filed": "2016-02-23"
+   },
+   {
+    "cik": "0001385818",
+    "name": "AYTU BIOPHARMA, INC",
+    "sic": "2834",
+    "first_10k_filed": "2016-09-01"
+   },
+   {
+    "cik": "0001502966",
+    "name": "Hypha Labs, Inc.",
+    "sic": "8734",
+    "first_10k_filed": "2016-01-13"
+   },
+   {
+    "cik": "0000093556",
+    "name": "STANLEY BLACK & DECKER, INC.",
+    "sic": "3420",
+    "first_10k_filed": "2016-02-19"
+   },
+   {
+    "cik": "0001607678",
+    "name": "Viking Therapeutics, Inc.",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-08"
+   },
+   {
+    "cik": "0000026780",
+    "name": "DANA Inc",
+    "sic": "3714",
+    "first_10k_filed": "2016-02-18"
+   },
+   {
+    "cik": "0001460329",
+    "name": "Fluent, Inc.",
+    "sic": "7310",
+    "first_10k_filed": "2016-03-18"
+   },
+   {
+    "cik": "0001105533",
+    "name": "ARGOS THERAPEUTICS INC",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0000047111",
+    "name": "HERSHEY CO",
+    "sic": "2060",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0001311538",
+    "name": "Castle Brands Inc",
+    "sic": "2080",
+    "first_10k_filed": "2016-06-14"
+   },
+   {
+    "cik": "0001357371",
+    "name": "Breitburn Energy Partners LP",
+    "sic": "1311",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0000048898",
+    "name": "HUBBELL INC",
+    "sic": "3670",
+    "first_10k_filed": "2016-02-18"
+   },
+   {
+    "cik": "0000796343",
+    "name": "ADOBE INC.",
+    "sic": "7372",
+    "first_10k_filed": "2016-01-19"
+   },
+   {
+    "cik": "0001325879",
+    "name": "AVEO PHARMACEUTICALS, INC.",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-15"
+   },
+   {
+    "cik": "0000906163",
+    "name": "NVR INC",
+    "sic": "1531",
+    "first_10k_filed": "2016-02-17"
+   },
+   {
+    "cik": "0001543623",
+    "name": "US NUCLEAR CORP.",
+    "sic": "3829",
+    "first_10k_filed": "2016-04-14"
+   },
+   {
+    "cik": "0001169055",
+    "name": "Noble Finance Co",
+    "sic": "1381",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0001415624",
+    "name": "YuMe Inc",
+    "sic": "7311",
+    "first_10k_filed": "2016-03-10"
+   },
+   {
+    "cik": "0001330421",
+    "name": "Bazaarvoice Inc",
+    "sic": "7372",
+    "first_10k_filed": "2016-06-20"
+   },
+   {
+    "cik": "0000355999",
+    "name": "ESSENDANT INC",
+    "sic": "5110",
+    "first_10k_filed": "2016-02-19"
+   },
+   {
+    "cik": "0000076321",
+    "name": "PARKER DRILLING CO /DE/",
+    "sic": "1381",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0001368365",
+    "name": "REMARK HOLDINGS, INC.",
+    "sic": "4899",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001636519",
+    "name": "MSG Knickerbockers Corp.",
+    "sic": "7990",
+    "first_10k_filed": "2016-08-19"
+   },
+   {
+    "cik": "0000018230",
+    "name": "CATERPILLAR INC",
+    "sic": "3531",
+    "first_10k_filed": "2016-02-16"
+   },
+   {
+    "cik": "0001526520",
+    "name": "TripAdvisor, Inc.",
+    "sic": "7370",
+    "first_10k_filed": "2016-02-18"
+   },
+   {
+    "cik": "0001586495",
+    "name": "Leet Technology Inc.",
+    "sic": "7372",
+    "first_10k_filed": "2016-04-14"
+   },
+   {
+    "cik": "0001506307",
+    "name": "KINDER MORGAN, INC.",
+    "sic": "4922",
+    "first_10k_filed": "2016-02-16"
+   },
+   {
+    "cik": "0001119897",
+    "name": "PCT LTD",
+    "sic": "3590",
+    "first_10k_filed": "2016-03-29"
+   },
+   {
+    "cik": "0001579684",
+    "name": "USA TODAY Co., Inc.",
+    "sic": "2711",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0001649989",
+    "name": "Outlook Therapeutics, Inc.",
+    "sic": "2836",
+    "first_10k_filed": "2016-12-29"
+   },
+   {
+    "cik": "0001590877",
+    "name": "REGENXBIO Inc.",
+    "sic": "2836",
+    "first_10k_filed": "2016-03-03"
+   },
+   {
+    "cik": "0001621434",
+    "name": "Black Stone Minerals, L.P.",
+    "sic": "1311",
+    "first_10k_filed": "2016-03-08"
+   },
+   {
+    "cik": "0001364962",
+    "name": "IMPERVA INC",
+    "sic": "7372",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0001599617",
+    "name": "DNOW Inc.",
+    "sic": "3533",
+    "first_10k_filed": "2016-02-23"
+   },
+   {
+    "cik": "0000929887",
+    "name": "APOLLO EDUCATION GROUP INC",
+    "sic": "8200",
+    "first_10k_filed": "2016-10-20"
+   },
+   {
+    "cik": "0001518832",
+    "name": "WPX ENERGY, INC.",
+    "sic": "1311",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0001392380",
+    "name": "Gevo, Inc.",
+    "sic": "2860",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0000034563",
+    "name": "FARMER BROTHERS CO",
+    "sic": "2090",
+    "first_10k_filed": "2016-09-14"
+   },
+   {
+    "cik": "0000067279",
+    "name": "MOCON INC",
+    "sic": "3829",
+    "first_10k_filed": "2016-03-04"
+   },
+   {
+    "cik": "0001019849",
+    "name": "PENSKE AUTOMOTIVE GROUP, INC.",
+    "sic": "5500",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0001022705",
+    "name": "TESCO CORP",
+    "sic": "3533",
+    "first_10k_filed": "2016-03-04"
+   },
+   {
+    "cik": "0000890543",
+    "name": "INTERNATIONAL BARRIER TECHNOLOGY INC",
+    "sic": "2890",
+    "first_10k_filed": "2016-09-28"
+   },
+   {
+    "cik": "0000059440",
+    "name": "VECTOR GROUP LTD",
+    "sic": "2111",
+    "first_10k_filed": "2016-03-08"
+   },
+   {
+    "cik": "0001398137",
+    "name": "Generation Alpha, Inc.",
+    "sic": "7380",
+    "first_10k_filed": "2016-04-06"
+   },
+   {
+    "cik": "0001547638",
+    "name": "Southcross Energy Partners LLC",
+    "sic": "4922",
+    "first_10k_filed": "2016-04-14"
+   },
+   {
+    "cik": "0001373715",
+    "name": "ServiceNow, Inc.",
+    "sic": "7372",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0000893538",
+    "name": "SM Energy Co",
+    "sic": "1311",
+    "first_10k_filed": "2016-02-24"
+   },
+   {
+    "cik": "0000842023",
+    "name": "BIO-TECHNE Corp",
+    "sic": "2836",
+    "first_10k_filed": "2016-08-29"
+   },
+   {
+    "cik": "0000823277",
+    "name": "CHS INC",
+    "sic": "5150",
+    "first_10k_filed": "2016-11-03"
+   },
+   {
+    "cik": "0001660156",
+    "name": "Worldwide Specialty Chemicals Inc.",
+    "sic": "5160",
+    "first_10k_filed": "2016-03-18"
+   },
+   {
+    "cik": "0000886035",
+    "name": "GENERAL CABLE CORP /DE/",
+    "sic": "3357",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0000843006",
+    "name": "ACCESS Newswire Inc.",
+    "sic": "8742",
+    "first_10k_filed": "2016-03-03"
+   },
+   {
+    "cik": "0001125264",
+    "name": "ATEL CAPITAL EQUIPMENT FUND IX LLC",
+    "sic": "7359",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0000061986",
+    "name": "MANITOWOC CO INC",
+    "sic": "3531",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0001067294",
+    "name": "CRACKER BARREL OLD COUNTRY STORE, INC",
+    "sic": "5812",
+    "first_10k_filed": "2016-09-26"
+   },
+   {
+    "cik": "0001611046",
+    "name": "ModuLink Inc.",
+    "sic": "7000",
+    "first_10k_filed": "2016-04-15"
+   },
+   {
+    "cik": "0001357971",
+    "name": "Energy Services of America CORP",
+    "sic": "1623",
+    "first_10k_filed": "2016-12-15"
+   },
+   {
+    "cik": "0000029905",
+    "name": "DOVER Corp",
+    "sic": "3530",
+    "first_10k_filed": "2016-02-12"
+   },
+   {
+    "cik": "0000920321",
+    "name": "CENVEO, INC",
+    "sic": "2670",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0001057379",
+    "name": "HACKETT GROUP, INC.",
+    "sic": "8742",
+    "first_10k_filed": "2016-03-16"
+   },
+   {
+    "cik": "0001388180",
+    "name": "Novus Robotics Inc.",
+    "sic": "3540",
+    "first_10k_filed": "2016-04-20"
+   },
+   {
+    "cik": "0000840489",
+    "name": "FirstCash Holdings, Inc.",
+    "sic": "5900",
+    "first_10k_filed": "2016-02-17"
+   },
+   {
+    "cik": "0001514991",
+    "name": "AMC Global Media Inc.",
+    "sic": "4841",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0001518461",
+    "name": "AmpliTech Group, Inc.",
+    "sic": "3669",
+    "first_10k_filed": "2016-03-31"
+   },
+   {
+    "cik": "0001302946",
+    "name": "TWO RIVERS WATER & FARMING Co",
+    "sic": "0100",
+    "first_10k_filed": "2016-03-28"
+   },
+   {
+    "cik": "0000849869",
+    "name": "SILGAN HOLDINGS INC",
+    "sic": "3411",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0000066740",
+    "name": "3M CO",
+    "sic": "3841",
+    "first_10k_filed": "2016-02-11"
+   },
+   {
+    "cik": "0001660690",
+    "name": "Versum Materials, Inc.",
+    "sic": "2890",
+    "first_10k_filed": "2016-12-21"
+   },
+   {
+    "cik": "0001544229",
+    "name": "Engility Holdings, Inc.",
+    "sic": "8711",
+    "first_10k_filed": "2016-03-08"
+   },
+   {
+    "cik": "0001517022",
+    "name": "Akebia Therapeutics, Inc.",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-14"
+   },
+   {
+    "cik": "0000027093",
+    "name": "U.S. GOLD CORP.",
+    "sic": "1000",
+    "first_10k_filed": "2016-07-29"
+   },
+   {
+    "cik": "0001441849",
+    "name": "CLOUD PEAK ENERGY INC.",
+    "sic": "1221",
+    "first_10k_filed": "2016-02-18"
+   },
+   {
+    "cik": "0000808362",
+    "name": "Baker Hughes Holdings LLC",
+    "sic": "3533",
+    "first_10k_filed": "2016-02-17"
+   },
+   {
+    "cik": "0001260221",
+    "name": "TransDigm Group INC",
+    "sic": "3728",
+    "first_10k_filed": "2016-11-15"
+   },
+   {
+    "cik": "0001005699",
+    "name": "MAGICJACK VOCALTEC LTD",
+    "sic": "4813",
+    "first_10k_filed": "2016-03-15"
+   },
+   {
+    "cik": "0000891024",
+    "name": "PATTERSON COMPANIES, INC.",
+    "sic": "5047",
+    "first_10k_filed": "2016-06-29"
+   },
+   {
+    "cik": "0001660719",
+    "name": "Old API Wind-down Ltd.",
+    "sic": "2834",
+    "first_10k_filed": "2016-03-15"
+   },
+   {
+    "cik": "0000315374",
+    "name": "HURCO COMPANIES INC",
+    "sic": "3823",
+    "first_10k_filed": "2016-01-08"
+   },
+   {
+    "cik": "0001429393",
+    "name": "Trutankless, Inc.",
+    "sic": "3630",
+    "first_10k_filed": "2016-05-09"
+   },
+   {
+    "cik": "0000107833",
+    "name": "WISCONSIN PUBLIC SERVICE CORP",
+    "sic": "4931",
+    "first_10k_filed": "2016-02-26"
+   },
+   {
+    "cik": "0001368308",
+    "name": "Highpower International, Inc.",
+    "sic": "3690",
+    "first_10k_filed": "2016-03-29"
+   },
+   {
+    "cik": "0001013462",
+    "name": "ANSYS INC",
+    "sic": "7372",
+    "first_10k_filed": "2016-02-25"
+   },
+   {
+    "cik": "0001592288",
+    "name": "Dimension Therapeutics, Inc.",
+    "sic": "2836",
+    "first_10k_filed": "2016-03-24"
+   },
+   {
+    "cik": "0001441693",
+    "name": "Pro Farm Group, Inc.",
+    "sic": "2870",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001396033",
+    "name": "LL Flooring Holdings, Inc.",
+    "sic": "5211",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0001483510",
+    "name": "EXP OldCo Winddown, Inc.",
+    "sic": "5600",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0000897078",
+    "name": "Resonate Blends, Inc.",
+    "sic": "7372",
+    "first_10k_filed": "2016-05-31"
+   },
+   {
+    "cik": "0001494162",
+    "name": "KinerjaPay Corp.",
+    "sic": "3674",
+    "first_10k_filed": "2016-02-11"
+   },
+   {
+    "cik": "0001157377",
+    "name": "ADVISORY BOARD CO",
+    "sic": "8741",
+    "first_10k_filed": "2016-03-11"
+   },
+   {
+    "cik": "0001557340",
+    "name": "Optec International, Inc.",
+    "sic": "2834",
+    "first_10k_filed": "2016-09-28"
+   },
+   {
+    "cik": "0001114483",
+    "name": "Integer Holdings Corp",
+    "sic": "3845",
+    "first_10k_filed": "2016-03-01"
+   },
+   {
+    "cik": "0000849146",
+    "name": "Lifevantage Corp",
+    "sic": "2834",
+    "first_10k_filed": "2016-12-12"
+   },
+   {
+    "cik": "0000885306",
+    "name": "CYNOSURE INC",
+    "sic": "3845",
+    "first_10k_filed": "2016-02-29"
+   },
+   {
+    "cik": "0001447380",
+    "name": "MOBIVITY HOLDINGS CORP.",
+    "sic": "7372",
+    "first_10k_filed": "2016-03-30"
+   },
+   {
+    "cik": "0001428336",
+    "name": "HEALTHEQUITY, INC.",
+    "sic": "7389",
+    "first_10k_filed": "2016-03-31"
+   }
+  ]
+ },
+ "bootstrap": {
+  "n_boot": 1000,
+  "seed": 20261202,
+  "cluster": "cik"
+ },
+ "main": {
+  "firm_years": 887,
+  "companies": 149,
+  "available": {
+   "score": 886,
+   "z2": 785,
+   "f_score": 808,
+   "f9_raw": 73,
+   "roa": 879,
+   "net_margin": 827
+  },
+  "spearman": [
+   {
+    "x": "score",
+    "y": "z2",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Altman Z″",
+    "n": 785,
+    "rho": 0.7437100118327228,
+    "ci_low": 0.677166081429072,
+    "ci_high": 0.8026054965095815,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "score",
+    "y": "f_score",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "n": 808,
+    "rho": 0.6181818525526832,
+    "ci_low": 0.5740141267946527,
+    "ci_high": 0.6565767668294293,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "score",
+    "y": "f9_raw",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "n": 73,
+    "rho": 0.650804699531406,
+    "ci_low": 0.4548577189854952,
+    "ci_high": 0.7970279075344838,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "score",
+    "y": "roa",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "ROA",
+    "n": 878,
+    "rho": 0.7986619927188676,
+    "ci_low": 0.7499413689512159,
+    "ci_high": 0.8379234085756433,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "score",
+    "y": "net_margin",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Net kâr marjı",
+    "n": 827,
+    "rho": 0.7839877718307664,
+    "ci_low": 0.7306853680991303,
+    "ci_high": 0.828393040320129,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "z2",
+    "y": "f_score",
+    "x_label": "Altman Z″",
+    "y_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "n": 738,
+    "rho": 0.3942105717808126,
+    "ci_low": 0.2995954576890928,
+    "ci_high": 0.4785715148174288,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "z2",
+    "y": "f9_raw",
+    "x_label": "Altman Z″",
+    "y_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "n": 70,
+    "rho": 0.5574865393878558,
+    "ci_low": 0.30490777657936197,
+    "ci_high": 0.7340509927273201,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "z2",
+    "y": "roa",
+    "x_label": "Altman Z″",
+    "y_label": "ROA",
+    "n": 778,
+    "rho": 0.6768699926198664,
+    "ci_low": 0.5822309935595994,
+    "ci_high": 0.7510649290319655,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "z2",
+    "y": "net_margin",
+    "x_label": "Altman Z″",
+    "y_label": "Net kâr marjı",
+    "n": 737,
+    "rho": 0.6374963848452714,
+    "ci_low": 0.5413961908304316,
+    "ci_high": 0.7185984474951791,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f_score",
+    "y": "f9_raw",
+    "x_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "y_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "n": 73,
+    "rho": 0.9837077481220899,
+    "ci_low": 0.9641194808110718,
+    "ci_high": 0.996230636758174,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f_score",
+    "y": "roa",
+    "x_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "y_label": "ROA",
+    "n": 808,
+    "rho": 0.6341870756430121,
+    "ci_low": 0.5828230276435552,
+    "ci_high": 0.6780312967975517,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f_score",
+    "y": "net_margin",
+    "x_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "y_label": "Net kâr marjı",
+    "n": 787,
+    "rho": 0.6333845078433379,
+    "ci_low": 0.5811303438199805,
+    "ci_high": 0.6765158630455991,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f9_raw",
+    "y": "roa",
+    "x_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "y_label": "ROA",
+    "n": 73,
+    "rho": 0.6418136798302914,
+    "ci_low": 0.48471645723787654,
+    "ci_high": 0.7491548877509517,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f9_raw",
+    "y": "net_margin",
+    "x_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "y_label": "Net kâr marjı",
+    "n": 73,
+    "rho": 0.6520466486157082,
+    "ci_low": 0.48407268497653133,
+    "ci_high": 0.798768906916278,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "roa",
+    "y": "net_margin",
+    "x_label": "ROA",
+    "y_label": "Net kâr marjı",
+    "n": 827,
+    "rho": 0.9332561110083545,
+    "ci_low": 0.9024080193505827,
+    "ci_high": 0.9531917594500824,
+    "n_boot_valid": 1000
+   }
+  ],
+  "band_by_z2_zone": {
+   "rows": [
+    "Zayıf",
+    "İzlenmeli",
+    "Dengeli",
+    "Güçlü"
+   ],
+   "cols": [
+    "sıkıntı",
+    "gri",
+    "güvenli"
+   ],
+   "counts": {
+    "Zayıf": {
+     "sıkıntı": 277,
+     "gri": 57,
+     "güvenli": 34
+    },
+    "İzlenmeli": {
+     "sıkıntı": 72,
+     "gri": 69,
+     "güvenli": 75
+    },
+    "Dengeli": {
+     "sıkıntı": 11,
+     "gri": 30,
+     "güvenli": 91
+    },
+    "Güçlü": {
+     "sıkıntı": 2,
+     "gri": 1,
+     "güvenli": 66
+    }
+   },
+   "n": 785
+  },
+  "z2_missing_components": {
+   "ebit": 65,
+   "book_equity": 40,
+   "retained_earnings": 39,
+   "current_liabilities": 28,
+   "current_assets": 24,
+   "total_liabilities": 10,
+   "total_assets": 1
+  },
+  "f_missing_signals": {
+   "eq_offer": 650,
+   "delta_lever": 473,
+   "delta_margin": 247,
+   "delta_turn": 53,
+   "delta_liquid": 31,
+   "delta_roa": 26,
+   "roa": 14,
+   "accrual": 10,
+   "cfo": 10
+  },
+  "f_signal_count": {
+   "2": 7,
+   "3": 3,
+   "4": 8,
+   "5": 41,
+   "6": 88,
+   "7": 312,
+   "8": 355,
+   "9": 73
+  },
+  "f8_signal_count": {
+   "2": 8,
+   "3": 2,
+   "4": 10,
+   "5": 59,
+   "6": 99,
+   "7": 391,
+   "8": 318
+  }
+ },
+ "main_errors": [],
+ "bankrupt": {
+  "firm_years": 155,
+  "companies": 35,
+  "available": {
+   "score": 153,
+   "z2": 138,
+   "f_score": 132,
+   "f9_raw": 13,
+   "roa": 149,
+   "net_margin": 135
+  },
+  "spearman": [
+   {
+    "x": "score",
+    "y": "z2",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Altman Z″",
+    "n": 137,
+    "rho": 0.5449657726745315,
+    "ci_low": 0.3521821667432659,
+    "ci_high": 0.7193054034323284,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "score",
+    "y": "f_score",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "n": 132,
+    "rho": 0.47843803810586943,
+    "ci_low": 0.2733707277496319,
+    "ci_high": 0.6491506520721307,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "score",
+    "y": "f9_raw",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "n": 13,
+    "rho": 0.19908632458148562,
+    "ci_low": -0.4048075441506765,
+    "ci_high": 0.842182258812757,
+    "n_boot_valid": 989
+   },
+   {
+    "x": "score",
+    "y": "roa",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "ROA",
+    "n": 149,
+    "rho": 0.5967146267942154,
+    "ci_low": 0.30013866614743834,
+    "ci_high": 0.7880717857148747,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "score",
+    "y": "net_margin",
+    "x_label": "FinSight finansal skoru (metin hariç)",
+    "y_label": "Net kâr marjı",
+    "n": 135,
+    "rho": 0.49133974261053776,
+    "ci_low": 0.14228717225359291,
+    "ci_high": 0.7505398992448684,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "z2",
+    "y": "f_score",
+    "x_label": "Altman Z″",
+    "y_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "n": 121,
+    "rho": 0.19412143729748607,
+    "ci_low": 0.04429896913563274,
+    "ci_high": 0.3563342079734899,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "z2",
+    "y": "f9_raw",
+    "x_label": "Altman Z″",
+    "y_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "n": 9,
+    "rho": -0.31622776601683794,
+    "ci_low": -1.0,
+    "ci_high": 0.9753260052187819,
+    "n_boot_valid": 964
+   },
+   {
+    "x": "z2",
+    "y": "roa",
+    "x_label": "Altman Z″",
+    "y_label": "ROA",
+    "n": 133,
+    "rho": 0.5319013272666061,
+    "ci_low": 0.29965425558268843,
+    "ci_high": 0.7139516173668234,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "z2",
+    "y": "net_margin",
+    "x_label": "Altman Z″",
+    "y_label": "Net kâr marjı",
+    "n": 119,
+    "rho": 0.4976000569719413,
+    "ci_low": 0.2748963690124877,
+    "ci_high": 0.6813637205407399,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f_score",
+    "y": "f9_raw",
+    "x_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "y_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "n": 13,
+    "rho": 0.9681818181818181,
+    "ci_low": 0.8470501101675242,
+    "ci_high": 1.0,
+    "n_boot_valid": 989
+   },
+   {
+    "x": "f_score",
+    "y": "roa",
+    "x_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "y_label": "ROA",
+    "n": 132,
+    "rho": 0.5774932422119923,
+    "ci_low": 0.46850059124894483,
+    "ci_high": 0.6675010438246005,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f_score",
+    "y": "net_margin",
+    "x_label": "Piotroski F8 (birincil; EQ_OFFER hariç, ölçeklenmiş)",
+    "y_label": "Net kâr marjı",
+    "n": 124,
+    "rho": 0.5760132333421408,
+    "ci_low": 0.43955994646630087,
+    "ci_high": 0.699660390164907,
+    "n_boot_valid": 1000
+   },
+   {
+    "x": "f9_raw",
+    "y": "roa",
+    "x_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "y_label": "ROA",
+    "n": 13,
+    "rho": 0.18754508837386324,
+    "ci_low": -0.7383521568735719,
+    "ci_high": 0.7928516701432028,
+    "n_boot_valid": 989
+   },
+   {
+    "x": "f9_raw",
+    "y": "net_margin",
+    "x_label": "Piotroski F9 ham (duyarlılık; 9 sinyal tam)",
+    "y_label": "Net kâr marjı",
+    "n": 13,
+    "rho": 0.21639817889291915,
+    "ci_low": -0.7262218884183719,
+    "ci_high": 0.8562141450341209,
+    "n_boot_valid": 989
+   },
+   {
+    "x": "roa",
+    "y": "net_margin",
+    "x_label": "ROA",
+    "y_label": "Net kâr marjı",
+    "n": 135,
+    "rho": 0.9331918837186616,
+    "ci_low": 0.890953281682344,
+    "ci_high": 0.9566392944701186,
+    "n_boot_valid": 1000
+   }
+  ],
+  "band_by_z2_zone": {
+   "rows": [
+    "Zayıf",
+    "İzlenmeli",
+    "Dengeli",
+    "Güçlü"
+   ],
+   "cols": [
+    "sıkıntı",
+    "gri",
+    "güvenli"
+   ],
+   "counts": {
+    "Zayıf": {
+     "sıkıntı": 69,
+     "gri": 16,
+     "güvenli": 13
+    },
+    "İzlenmeli": {
+     "sıkıntı": 7,
+     "gri": 6,
+     "güvenli": 14
+    },
+    "Dengeli": {
+     "sıkıntı": 1,
+     "gri": 1,
+     "güvenli": 8
+    },
+    "Güçlü": {
+     "sıkıntı": 0,
+     "gri": 0,
+     "güvenli": 2
+    }
+   },
+   "n": 137
+  },
+  "z2_missing_components": {
+   "ebit": 17,
+   "current_assets": 4,
+   "current_liabilities": 4,
+   "retained_earnings": 1
+  },
+  "f_missing_signals": {
+   "eq_offer": 129,
+   "delta_margin": 56,
+   "delta_lever": 52,
+   "delta_turn": 23,
+   "delta_roa": 15,
+   "roa": 8,
+   "delta_liquid": 7,
+   "accrual": 6,
+   "cfo": 3
+  },
+  "f_signal_count": {
+   "0": 1,
+   "2": 1,
+   "3": 3,
+   "4": 3,
+   "5": 13,
+   "6": 11,
+   "7": 55,
+   "8": 55,
+   "9": 13
+  },
+  "f8_signal_count": {
+   "0": 1,
+   "2": 2,
+   "3": 2,
+   "4": 3,
+   "5": 15,
+   "6": 12,
+   "7": 59,
+   "8": 61
+  }
+ },
+ "bankrupt_errors": [],
+ "bankrupt_cross_check": [
+  {
+   "cik": "0001310067",
+   "name": "Sears Holdings Corp",
+   "researcher_8k_date": "2018-10-15",
+   "researcher_8k_accession": "0001193125-18-298778",
+   "sec_first_8k_date": "2018-10-15",
+   "sec_first_8k_accession": "0001193125-18-298778",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001282266",
+   "name": "Windstream Holdings",
+   "researcher_8k_date": "2019-02-28",
+   "researcher_8k_accession": "0001282266-19-000005",
+   "sec_first_8k_date": "2019-02-28",
+   "sec_first_8k_accession": "0001282266-19-000005",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001004980",
+   "name": "PG&E Corp",
+   "researcher_8k_date": "2019-01-14",
+   "researcher_8k_accession": "0001193125-19-019657",
+   "sec_first_8k_date": "2019-01-14",
+   "sec_first_8k_accession": "0000950157-19-000032",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000895126",
+   "name": "Chesapeake Energy",
+   "researcher_8k_date": "2020-06-29",
+   "researcher_8k_accession": "0001104659-20-077745",
+   "sec_first_8k_date": "2020-06-29",
+   "sec_first_8k_accession": "0001104659-20-077745",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001657853",
+   "name": "Hertz Global Holdings",
+   "researcher_8k_date": "2020-05-26",
+   "researcher_8k_accession": "0001104659-20-065674",
+   "sec_first_8k_date": "2020-05-26",
+   "sec_first_8k_accession": "0001104659-20-065674",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001166126",
+   "name": "J. C. Penney Co",
+   "researcher_8k_date": "2020-05-18",
+   "researcher_8k_accession": "0001193125-20-144411",
+   "sec_first_8k_date": "2020-05-18",
+   "sec_first_8k_accession": "0001193125-20-144411",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000020520",
+   "name": "Frontier Communications",
+   "researcher_8k_date": "2020-04-15",
+   "researcher_8k_accession": "0001140361-20-008876",
+   "sec_first_8k_date": "2020-04-15",
+   "sec_first_8k_accession": "0001140361-20-008876",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001525773",
+   "name": "Intelsat S.A.",
+   "researcher_8k_date": "2020-05-14",
+   "researcher_8k_accession": "0001193125-20-142170",
+   "sec_first_8k_date": "2020-05-14",
+   "sec_first_8k_accession": "0001193125-20-142170",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000084129",
+   "name": "Rite Aid Corp",
+   "researcher_8k_date": "2023-10-16",
+   "researcher_8k_accession": "0001104659-23-109236",
+   "sec_first_8k_date": "2023-10-16",
+   "sec_first_8k_accession": "0001104659-23-109236",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000886158",
+   "name": "Bed Bath & Beyond",
+   "researcher_8k_date": "2023-04-24",
+   "researcher_8k_accession": "0001193125-23-111754",
+   "sec_first_8k_date": "2023-04-24",
+   "sec_first_8k_accession": "0001193125-23-111754",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001592058",
+   "name": "Party City Holdco",
+   "researcher_8k_date": "2023-01-18",
+   "researcher_8k_accession": "0001193125-23-009847",
+   "sec_first_8k_date": "2023-01-18",
+   "sec_first_8k_accession": "0001193125-23-009847",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000768835",
+   "name": "Big Lots",
+   "researcher_8k_date": "2024-09-10",
+   "researcher_8k_accession": "0000768835-24-000062",
+   "sec_first_8k_date": "2024-09-10",
+   "sec_first_8k_accession": "0000768835-24-000062",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001498710",
+   "name": "Spirit Airlines",
+   "researcher_8k_date": "2024-11-18",
+   "researcher_8k_accession": "0000950103-24-016405",
+   "sec_first_8k_date": "2024-11-18",
+   "sec_first_8k_accession": "0000950103-24-016405",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001483510",
+   "name": "Express, Inc.",
+   "researcher_8k_date": "2024-04-22",
+   "researcher_8k_accession": "0001193125-24-103828",
+   "sec_first_8k_date": "2024-04-22",
+   "sec_first_8k_accession": "0001193125-24-103828",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000949039",
+   "name": "Diamond Offshore Drilling",
+   "researcher_8k_date": "2020-04-27",
+   "researcher_8k_accession": "0001193125-20-119819",
+   "sec_first_8k_date": "2020-04-27",
+   "sec_first_8k_accession": "0001193125-20-119819",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001255474",
+   "name": "Whiting Petroleum",
+   "researcher_8k_date": "2020-04-01",
+   "researcher_8k_accession": "0001193125-20-093737",
+   "sec_first_8k_date": "2020-04-01",
+   "sec_first_8k_accession": "0001193125-20-093737",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000887921",
+   "name": "Revlon Inc",
+   "researcher_8k_date": "2022-06-16",
+   "researcher_8k_accession": "0001140361-22-023182",
+   "sec_first_8k_date": "2022-06-16",
+   "sec_first_8k_accession": "0001140361-22-023182",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001593034",
+   "name": "Endo International plc",
+   "researcher_8k_date": "2022-08-17",
+   "researcher_8k_accession": "0001193125-22-222687",
+   "sec_first_8k_date": "2022-08-17",
+   "sec_first_8k_accession": "0001193125-22-222687",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001567892",
+   "name": "Mallinckrodt plc",
+   "researcher_8k_date": "2020-10-13",
+   "researcher_8k_accession": "0001193125-20-267836",
+   "sec_first_8k_date": "2020-10-13",
+   "sec_first_8k_accession": "0001193125-20-267836",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000003116",
+   "name": "Akorn Inc",
+   "researcher_8k_date": "2020-05-21",
+   "researcher_8k_accession": "0001104659-20-064893",
+   "sec_first_8k_date": "2020-05-21",
+   "sec_first_8k_accession": "0001104659-20-064893",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000278130",
+   "name": "Pier 1 Imports",
+   "researcher_8k_date": "2020-02-18",
+   "researcher_8k_accession": "0001193125-20-039375",
+   "sec_first_8k_date": "2020-02-18",
+   "sec_first_8k_accession": "0001193125-20-039375",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000878726",
+   "name": "Tuesday Morning Corp",
+   "researcher_8k_date": "2020-05-28",
+   "researcher_8k_accession": "0001104659-20-067051",
+   "sec_first_8k_date": "2020-05-28",
+   "sec_first_8k_accession": "0001104659-20-067051",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000708819",
+   "name": "McDermott International",
+   "researcher_8k_date": "2020-01-22",
+   "researcher_8k_accession": "0001193125-20-011391",
+   "sec_first_8k_date": "2020-01-22",
+   "sec_first_8k_accession": "0001193125-20-011391",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000716006",
+   "name": "Yellow Corp",
+   "researcher_8k_date": "2023-08-07",
+   "researcher_8k_accession": "0001193125-23-204370",
+   "sec_first_8k_date": "2023-08-07",
+   "sec_first_8k_accession": "0001193125-23-204370",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000028823",
+   "name": "Diebold Nixdorf",
+   "researcher_8k_date": "2023-06-01",
+   "researcher_8k_accession": "0001193125-23-158463",
+   "sec_first_8k_date": "2023-06-01",
+   "sec_first_8k_accession": "0001193125-23-158463",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001502034",
+   "name": "GNC Holdings",
+   "researcher_8k_date": "2020-06-24",
+   "researcher_8k_accession": "0001193125-20-177083",
+   "sec_first_8k_date": "2020-06-24",
+   "sec_first_8k_accession": "0001193125-20-177083",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001735707",
+   "name": "Garrett Motion",
+   "researcher_8k_date": "2020-09-21",
+   "researcher_8k_accession": "0001193125-20-249717",
+   "sec_first_8k_date": "2020-09-21",
+   "sec_first_8k_accession": "0001193125-20-249717",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000014195",
+   "name": "Briggs & Stratton",
+   "researcher_8k_date": "2020-07-20",
+   "researcher_8k_accession": "0000014195-20-000046",
+   "sec_first_8k_date": "2020-07-20",
+   "sec_first_8k_accession": "0000014195-20-000046",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000931336",
+   "name": "Dean Foods",
+   "researcher_8k_date": "2019-11-12",
+   "researcher_8k_accession": "0001104659-19-062024",
+   "sec_first_8k_date": "2019-11-12",
+   "sec_first_8k_accession": "0001104659-19-062024",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001609253",
+   "name": "California Resources",
+   "researcher_8k_date": "2020-07-16",
+   "researcher_8k_accession": "0001609253-20-000114",
+   "sec_first_8k_date": "2020-07-16",
+   "sec_first_8k_accession": "0001609253-20-000114",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001400891",
+   "name": "iHeartMedia",
+   "researcher_8k_date": "2018-03-15",
+   "researcher_8k_accession": "0001193125-18-083055",
+   "sec_first_8k_date": "2018-03-15",
+   "sec_first_8k_accession": "0001193125-18-083055",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001008654",
+   "name": "Tupperware Brands",
+   "researcher_8k_date": "2024-09-18",
+   "researcher_8k_accession": "0001008654-24-000068",
+   "sec_first_8k_date": "2024-09-18",
+   "sec_first_8k_accession": "0001008654-24-000068",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001418100",
+   "name": "Avaya Holdings",
+   "researcher_8k_date": "2023-02-14",
+   "researcher_8k_accession": "0001193125-23-039349",
+   "sec_first_8k_date": "2023-02-14",
+   "sec_first_8k_accession": "0001193125-23-039349",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0001501134",
+   "name": "Invitae",
+   "researcher_8k_date": "2024-02-14",
+   "researcher_8k_accession": "0001501134-24-000016",
+   "sec_first_8k_date": "2024-02-14",
+   "sec_first_8k_accession": "0001501134-24-000016",
+   "status": "uyumlu",
+   "warning": false
+  },
+  {
+   "cik": "0000106455",
+   "name": "Westmoreland Coal",
+   "researcher_8k_date": "2018-10-09",
+   "researcher_8k_accession": "0001193125-18-295931",
+   "sec_first_8k_date": "2018-10-09",
+   "sec_first_8k_accession": "0001193125-18-295931",
+   "status": "uyumlu",
+   "warning": false
+  }
+ ],
+ "z2_threshold_note": "Z″ güvenli bölge eşiği 2,60 yaygın kullanımdır; birincil kaynakta doğrulanamadı.",
+ "disclaimer": "FinSight AI eğitim ve araştırma amaçlı bir prototiptir. Sunulan analizler yatırım tavsiyesi değildir.",
+ "sec_requests": 1
+}
