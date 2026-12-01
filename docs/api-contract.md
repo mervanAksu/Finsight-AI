@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.8)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.9)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -378,6 +378,138 @@ farkı 45 günden fazla (farklı çeyrek sonları; 52–53 haftalık mali yıl k
 aylık mali yıl sonu farkı da not almaz, ör. Ocak sonu ↔ Aralık sonu),
 `method_version` farklı, bir şirketin `applicability` değeri `"limited"` (bu not skoru olan
 tek şirket olsa da verilir). Skoru olmayan şirket nota girmez.
+
+## v1.9 — Skor güvenilirliği (Paket A + D, yalnızca ekleme)
+
+Amaç: "Bu puanın güvenilirliği nasıl test edildi, hangi koşullarda yanıltıcı olabilir?"
+sorusuna her şirket için ölçülmüş bir cevap. Puan hesabı, ağırlıklar ve eşikler **değişmez**
+(`weights_version` `"v1-2026-11"`, `method_version` `"v2-2026-11-ttm"`); bu ek yalnızca ölçer ve
+uyarır. Modül: `backend/finsight/reliability.py`. FR-11, NFR-06, NFR-12.
+
+### /score ve /overview.score — ek alan `reliability`
+
+```jsonc
+{"reliability": {
+  "status": "ok",                 // "ok" | "unavailable"
+  "reason": null,                 // unavailable ise Türkçe neden
+  "level": "high",                // "high" | "medium" | "low" (aşağıdaki kural); unavailable → null
+  "method": "mc-v1",
+  "samples": 1000, "seed": 20261201,
+  "perturbation": {"weight_points": 5, "threshold_share": 0.2},
+  "interval": {"low": 78.4, "high": 86.1, "level": 0.9},   // 5. ve 95. yüzdelik, 1 ondalık
+  "band_stability": 0.94,         // örneklerin taban bantla aynı bantta kalma oranı (0–1)
+  "band_distribution": {"Güçlü": 0.94, "Dengeli": 0.06, "İzlenmeli": 0.0, "Zayıf": 0.0},
+  "nearest_band_edge": {"edge": 75, "distance": 7.7},       // 45 / 60 / 75 sınırlarından en yakını
+  "saturated_indicators": ["fcf_margin"],   // değeri eşik aralığının dışında kalan (puan 0/100'e takılan) göstergeler
+  "used_indicators": 12,          // değerle puanlanan gösterge sayısı (kural tabanlı puanlar hariç)
+  "caveats": [
+    {"code": "negative_equity_profitable", "severity": "high",   // "high" | "medium" | "info"
+     "message": "Türkçe açıklama",
+     "evidence": {"stockholders_equity": -1200000000, "net_income": 8100000000},
+     "source": {"form": "10-K", "accession_no": "…", "filing_date": "2025-02-20"}}   // yoksa null
+  ],
+  "explanation": "Türkçe özet: aralık, bant kararlılığı, uyarı sayısı ve ölçümün ne olmadığı",
+  "computed_with": {"weights_version": "v1-2026-11", "method_version": "v2-2026-11-ttm"}}}
+```
+
+**Paket A — yöntem belirsizliği (Monte Carlo).** Aynı veri, oran ve metin sinyalleriyle
+`scoring.compute_score(components_spec=…)` 1000 kez çağrılır (sabit tohum → aynı girdi her zaman
+aynı sonucu verir). Her örnekte bağımsız olarak:
+- her bileşenin ağırlığı `U(max(1, w − 5), w + 5)` (bench_score'daki ±5 puan sınırı);
+- her göstergenin eşikleri `a' = a + U(−0,2; 0,2)·(b − a)`, `b' = b + U(−0,2; 0,2)·(b − a)`
+  (bench_score'daki aralığın %20'si; ters yönlü göstergede de geçerli).
+
+Kural tabanlı puanlar (net kâr ≤ 0 iken nakit akışı kuralı, negatif özkaynakta kaldıraç = 0) ve
+hesaplanamayan bileşenler örneklerde de aynı kalır (bunlar `compute_score` içindeki kurallardır).
+Bu aralık **istatistiksel güven aralığı değildir**: yalnızca ağırlık ve eşik seçiminin skora
+etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz (bunu
+`explanation` da söyler). Toplam üretilemeyen örnek (kullanılan ağırlık < 50) yüzdeliklere
+girmez; böyle örnek varsa `explanation`'da sayısı belirtilir.
+
+**Paket D — yanıltıcı olabilecek koşullar (`caveats`).** Kurallar skorun dayandığı dönem
+(`as_of_period`, TTM varsa TTM) için değerlendirilir; her uyarı kanıt değerleri ve mümkünse
+kaynak başvuruyla döner. Uyarı eşikleri skor eşiği değildir, yalnızca dikkat çeker:
+
+| `code` | Koşul | `severity` |
+| --- | --- | --- |
+| `financial_sector` | SIC 6000–6799 (`applicability.status = "limited"`) | high |
+| `low_coverage` | `coverage < 1` (eksik bileşen ağırlığı kalanlara dağıtıldı) | `coverage < 0,85` → high, değilse medium |
+| `negative_equity_profitable` | özkaynak ≤ 0 **ve** net kâr > 0 **ve** faaliyet nakit akışı > 0 (kaldıraç kural gereği 0; geri alım / temettü birikimi olabilir) | high |
+| `nonoperating_gain` | net kâr marjı > 0 ve net kâr marjı − faaliyet kâr marjı > 0,05 (faaliyet dışı / tek seferlik kazanç kârlılığı şişirmiş olabilir; zarar eden şirkette uygulanmaz) | medium |
+| `nonoperating_loss` | faaliyet kâr marjı > 0 ve faaliyet kâr marjı − net kâr marjı > 0,15 (olağandışı gider, değer düşüklüğü olabilir) | medium |
+| `high_accruals` | net kâr > 0 ve (net kâr − faaliyet nakit akışı) / toplam varlık > 0,10 (Sloan, 1996) | medium |
+| `small_revenue_base` | gelir < 100 milyon USD (yüzde büyüme oynak) | medium |
+| `large_asset_change` | toplam varlık bir yılda > %50 arttı veya > %33 azaldı (hızlı büyüme, birleşme / satın alma veya elden çıkarma olabilir; oranlar ve büyüme önceki dönemle doğrudan karşılaştırılamayabilir) | medium |
+| `fallback_tone_model` | metin tonu bileşeni kullanıldı ve duygu modeli FinBERT değil (yedek sözlük) | medium |
+| `restated_data` | skorun kullandığı temel kalemlerden biri sonradan düzeltilmiş (`restated`) | info |
+| `near_band_edge` | `nearest_band_edge.distance < 2,5` | medium |
+
+**`level` kuralı** (açık ve sabit):
+- `"low"`: `band_stability < 0,70` **veya** severity `high` olan bir uyarı var **veya** `coverage < 0,85`;
+- `"high"`: `band_stability ≥ 0,90` **ve** `coverage = 1` **ve** `high`/`medium` uyarı yok;
+- diğer durumlar `"medium"`.
+
+**Uygulama netleştirmeleri (backend, v1.9).**
+- Hiçbir örnekte toplam üretilemezse `interval`, `band_distribution`, `band_stability` `null`
+  olur ve `level = "low"`; `band_distribution` değerleri ve `band_stability` 3 ondalığa yuvarlanır
+  (`band_stability` = taban bandın payı).
+- `restated_data` yalnızca TTM dayanağında değerlendirilebilir (ilk raporlanan değer TTM
+  parçalarında, `derived_from[].original_value`); yıllık dayanakta bu bilgi tutulmadığı için
+  uyarı üretilmez. Kaynak başvurunun tarihi bu uyarıda `null` olabilir.
+- `high_accruals` paydası dönem sonu toplam varlıktır (Sloan ortalama varlık kullanır).
+- `fallback_tone_model` yalnızca tonu üreten model adı biliniyorsa verilir (adında "finbert"
+  geçmiyorsa yedek sayılır).
+- `low_coverage` ve `near_band_edge` uyarılarının `source` alanı skorun `as_of_filing`'idir;
+  `financial_sector` için `null`.
+- `evidence` anahtarları ve birimleri (sayılar ham; para USD, oranlar ham oran `0.12` = %12):
+  | Anahtar | Birim | Uyarı |
+  | --- | --- | --- |
+  | `revenue`, `net_income`, `operating_cash_flow`, `total_assets`, `prior_total_assets`, `stockholders_equity` | USD | ilgili kurallar |
+  | `net_margin`, `operating_margin`, `difference`, `accrual_ratio`, `change`, `coverage` | oran | marj, tahakkuk, varlık değişimi, kapsam |
+  | `used_weight`, `total_weight`, `total`, `edge`, `distance` | puan | `low_coverage`, `near_band_edge` |
+  | `period_end`, `prior_period_end` | ISO tarih | `large_asset_change` |
+  | `missing_components` | bileşen anahtarı listesi | `low_coverage` |
+  | `sic`, `tone_model` | metin | `financial_sector`, `fallback_tone_model` |
+  | `items` | `[{metric, role, period_end, value, original_value, accession_no, form}]` | `restated_data` |
+- `saturated_indicators` bilgi amaçlıdır: değeri eşik aralığının dışında kalan göstergelerin
+  puanı 0 veya 100'e takılır, bu göstergelerde eşik kaydırması skoru değiştirmez. Çok sayıda
+  doygun gösterge, yüksek bant kararlılığının bir kısmının bu tavan / taban etkisinden geldiğini
+  gösterir (ayırt etme gücü sınırlı).
+- `level` kuralı **ham** (yuvarlanmamış) bant kararlılığıyla değerlendirilir; yanıttaki
+  `band_stability` 3 ondalığa yuvarlanmış gösterimdir (ör. ham 0,6996 → `0.7` gösterilir ama
+  `level = "low"`).
+- Uyarı kurallarında kullanılan her kalemin (akış ve bilanço) dönem sonu skorun `as_of_period`'u
+  ile ±7 gün eşleşmelidir (oranlarla aynı kural). TTM dayanağında TTM'si olmayıp yıllık değere
+  düşen kalem bu kurallara girmez; o kural sessizce atlanır (farklı dönemler karıştırılmaz).
+  Marj kuralları için net kâr, faaliyet kârı ve gelir aynı dönemde olmalıdır.
+- `restated_data` yalnızca önemli düzeltmeleri alır (ilk ve son değer arasındaki göreli fark
+  > %0,1; `xbrl._materially_restated`, birim yuvarlamaları sayılmaz); `items` (kalem,
+  accession_no, dönem) üçlüsüne göre tekildir.
+- Kural gereği puanı sabitlenen bileşenin (negatif özkaynakta kaldıraç = 0) göstergeleri
+  `used_indicators` ve `saturated_indicators`'a girmez. Bunun için `/score.components[]`'e
+  bilgi alanı `override` (bool; puan kural gereği sabitlendi) eklendi; puan ve toplam değişmez.
+  v1.9 öncesi kayıtlı skorlarda bu alan yoktur.
+- Taban skor `interval` dışında kalabilir: ağırlık aralığı küçük ağırlıklarda asimetriktir
+  (ör. 5 puanlık bileşen `U(1, 10)`) ve doygun göstergeler eşik kaydırmasına tek yönlü tepki
+  verir; bu bir hata değildir. `financial_sector` uyarısı, hesaplama anındaki SIC kodunu kullanır
+  (sonradan değişen SIC kayıtlı uyarıyı güncellemez; `applicability` ise isteğe göre hesaplanır).
+- `jobs.compute_and_save_score` içinde güvenilirlik hesabı hata verirse skor yine kaydedilir ve
+  `reliability` `{"status": "unavailable", "reason": "Güvenilirlik hesaplanamadı: …"}` olur.
+
+**Kayıt ve eski skorlar.** `reliability` analiz sırasında (`jobs.compute_and_save_score`)
+hesaplanır ve skor kaydının içinde saklanır; istek anında hesaplanmaz (NFR-04). v1.9 öncesi
+kayıtlı skorlarda ve toplamı üretilmemiş skorlarda `{"status": "unavailable", "reason": "…",
+"level": null, "interval": null, "band_stability": null, "band_distribution": null,
+"nearest_band_edge": null, "saturated_indicators": [], "used_indicators": null, "caveats": [],
+"explanation": null, "computed_with": null, …}` döner (`method`, `samples`, `seed`, `perturbation` dolu).
+Eski skorlar SEC'e gitmeden `python -m finsight.reliability [TICKER …]` ile yeniden hesaplanır
+(veritabanındaki veriden skor + güvenilirlik; yeni skor kaydı yazılır, toplam değişmez).
+`/compare` ve `/companies` değişmez.
+
+**Arayüz.** Genel bakış sekmesinde skorun altında "Skor güvenilirliği" kartı: seviye
+(Yüksek / Orta / Düşük), aralık ("78,4–86,1; yöntem belirsizliği, %90"), bant kararlılığı,
+en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçüldü?" açıklaması. PDF
+çıktısında da görünür. `unavailable` ise nedeni gösterilir.
 
 ## v1.8 — Zorla yeniden analiz (yalnızca ekleme)
 
