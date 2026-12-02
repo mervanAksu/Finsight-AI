@@ -92,6 +92,14 @@ def _diff_text(base: str, entry: dict) -> str:
 _BASE_NAMES = {"roa": "ROA", "z2": "Z″"}
 
 
+def _enough_events(records: list[dict], okey: str, require: tuple, n: int, ev: int) -> bool:
+    """Plan §5: en az MIN_EVENTS olaylı firma-yılı; O3'te ayrıca en az MIN_EVENTS olaylı
+    ŞİRKET (plan "Sapmalar", 2. inceleme)."""
+    if ev < MIN_EVENTS or n - ev <= 0:
+        return False
+    return okey != "o3" or event_companies(records, okey, require=require)[1] >= MIN_EVENTS
+
+
 def analyze_backtest(records: list[dict], *, n_boot: int = 1000, seed: int = SEED) -> dict:
     """Bir örneklemin (ana veya iflas) Paket C metrikleri (saf)."""
     stats: dict = {}
@@ -100,12 +108,12 @@ def analyze_backtest(records: list[dict], *, n_boot: int = 1000, seed: int = SEE
         for mkey, _ in MEASURES:
             n, ev = count_events(records, okey, require=(mkey,))
             plan[(okey, mkey)] = (n, ev)
-            if ev >= MIN_EVENTS and n - ev > 0:
+            if _enough_events(records, okey, (mkey,), n, ev):
                 stats[f"auc:{okey}:{mkey}"] = auc_stat(mkey, okey)
         for a, b in COMPARISONS:
             n, ev = count_events(records, okey, require=(a, b))
             plan[(okey, f"{a}-{b}")] = (n, ev)
-            if ev >= MIN_EVENTS and n - ev > 0:
+            if _enough_events(records, okey, (a, b), n, ev):
                 stats[f"diff:{okey}:{a}-{b}"] = auc_diff_stat(a, b, okey)
     for mkey in ("score", "roa", "z2"):
         stats[f"rho:o2:{mkey}"] = spearman_stat(mkey, "o2")
@@ -303,6 +311,8 @@ def main(argv: list[str] | None = None) -> int:
     exit_code = report_errors(dataset)
     result = analyze_dataset(dataset, n_boot=args.n_boot, seed=args.seed)
     result["sec_requests"] = dataset.get("sec_requests")
+    if exit_code:
+        result["incomplete"] = True  # veri eksik: ölçüm olarak kullanılmamalı
     print_summary(result)
     if args.json:
         write_json(args.json, result)

@@ -5,9 +5,11 @@ import json
 from argparse import Namespace
 from datetime import date
 
+import httpx
 import pytest
 
 from finsight import validation_data as vd
+from finsight.sec_client import SecError
 from finsight import pit
 from finsight.pit import observation_points
 
@@ -420,10 +422,37 @@ def test_collect_all_404_is_not_retried():
     assert client.calls == ["subs:0000000999"]
 
 
+@pytest.mark.parametrize("exc", [ValueError("hata"), KeyError("x"),
+                                 SecError("yok", 404), SecError("istek", 400)])
+def test_collect_all_does_not_retry_deterministic_errors(monkeypatch, exc):
+    def boom(*a, **k):
+        raise exc
+    monkeypatch.setattr(vd, "collect_company", boom)
+    waits: list[float] = []
+    out = vd.collect_all(None, [{"cik": "901"}], vd.SAMPLE_MAIN, data_date=date(2026, 12, 1),
+                         progress=None, sleep=_no_sleep(waits))
+    assert len(out["errors"]) == 1 and waits == []
+
+
+@pytest.mark.parametrize("exc", [
+    SecError("ağ"), SecError("çok istek", 429), SecError("Request Rate Threshold", 403),
+    SecError("JSON değil", 200), TimeoutError("t"), httpx.ConnectError("c"),
+    httpx.ReadTimeout("r"), httpx.RemoteProtocolError("p")])
+def test_collect_all_retries_transient_errors(monkeypatch, exc):
+    def boom(*a, **k):
+        raise exc
+    monkeypatch.setattr(vd, "collect_company", boom)
+    waits: list[float] = []
+    vd.collect_all(None, [{"cik": "901"}], vd.SAMPLE_MAIN, data_date=date(2026, 12, 1),
+                   progress=None, sleep=_no_sleep(waits))
+    assert waits == [5.0, 10.0, 20.0]
+
+
 def test_collect_all_excludes_financial_when_asked():
     out = vd.collect_all(_collect_client(), [{"cik": "902"}], vd.SAMPLE_BANKRUPT,
                          data_date=date(2026, 12, 1), progress=None, exclude_financial=True)
     assert out["records"] == [] and out["companies"][0]["excluded"]
+    assert out["companies"][0]["firm_years"] == 0
 
 
 def test_load_bankrupt_list_formats(tmp_path):

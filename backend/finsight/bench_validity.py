@@ -201,6 +201,8 @@ def main(argv: list[str] | None = None) -> int:
     exit_code = report_errors(dataset)
     result = analyze_dataset(dataset, n_boot=args.n_boot, seed=args.seed)
     result["sec_requests"] = dataset.get("sec_requests")
+    if exit_code:
+        result["incomplete"] = True  # veri eksik: ölçüm olarak kullanılmamalı
     print_summary(result)
     if args.json:
         write_json(args.json, result)
