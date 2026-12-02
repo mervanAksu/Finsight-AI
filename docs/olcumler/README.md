@@ -219,13 +219,13 @@ Bu aralık istatistiksel güven aralığı değildir. Yalnızca ağırlık ve e�
 sürüyor.
 
 Yorum:
-- **Aralık genişliği 7–13 puan.** Ağırlık ve eşik seçimi tek başına skoru ±4–6 puan
+- **Aralık genişliği 8–13 puan.** Ağırlık ve eşik seçimi tek başına skoru ±4–6 puan
   oynatabiliyor. Skorun ondalık hanesi anlamlı bir hassasiyet taşımıyor; skor bir aralık olarak
   okunmalı.
 - **Bant etiketinin güvenilirliği sınıra uzaklığa bağlı.**
   - COHR ve WVE sınıra 1–1,6 puan yakın; örneklerin üçte birinden fazlasında bant değişiyor
     (kararlılık 0,65 / 0,65).
-  - Sınırdan 6 puandan uzak beş şirkette bant örneklerin en az %95'inde korunuyor.
+  - Sınırdan 6 puandan uzak altı şirkette bant örneklerin en az %95'inde korunuyor.
   - Bu bulgu §6'daki senaryo analiziyle tutarlı.
 - **Tavan etkisi önemli bir sınırlılık.** Kullanılan 113 göstergenin 73'ü (%65) eşik aralığının
   dışında; puanları 0 veya 100'de kalıyor. NVDA ve PLTR'de bu oran 11 / 13.
@@ -256,7 +256,8 @@ Yorum:
   - Etki: 9 şirketten yalnızca COHR değişti, 58,9 (İzlenmeli) → 61,6 (Dengeli). Kârlılık
     bileşeni kalan üç göstergeyle hesaplanıyor. Yeni skor 60 sınırına 1,6 puan uzaklıkta,
     güvenilirlik seviyesi "Düşük"; bant değişimi kırılgan.
-  - İki bağımsız inceleme turundan geçti.
+  - Bir bağımsız inceleme turundan geçti. İnceleme sonrası yapılan iki küçük düzeltme (büyüme
+    notu ve `growth_pair` seçimi) testlidir ama ayrıca bağımsız incelenmedi.
 - **Sınırlılıklar.**
   - Ölçüm yöntem belirsizliğidir. Veri hatası, sektör uygunluğu ve skorun geleceği öngörme gücü
     ölçülmez; bunlar Paket B (Altman Z″ / Piotroski / Ohlson ile yakınsak geçerlilik) ve
@@ -265,11 +266,15 @@ Yorum:
 
 ## 8. Skor doğrulaması: yakınsak geçerlilik (B) ve geriye dönük test (C) (2 Aralık 2026, dal `feat/skor-dogrulama`)
 
-Yöntem önceden kayda geçirildi: `docs/dogrulama-plani.md`. Sapmalar bölümü, sonuçlar görülmeden
-alınan kararları tarihleriyle listeler. Ağırlıklar ve eşikler bu sonuçlara göre değiştirilmedi.
+Yöntem sonuçlar açılmadan yazıldı: `docs/dogrulama-plani.md`. Sapmalar bölümü, sonuçlar görülmeden
+alınan kararları tarihleriyle listeler. Plan git'e çalıştırmalardan sonra kaydedildi; bu nedenle
+git geçmişi ön kaydı bağımsız olarak kanıtlamaz. Sonuçlar açılmadan önce ajanın deneme
+çalıştırması (örnek başına 3 şirket) görülmüştü. Ağırlıklar ve eşikler bu sonuçlara göre değiştirilmedi.
 Kod iki bağımsız inceleme turundan geçti. Birinci tur bir kritik hata buldu: 2016 öncesi iflas
 kaydı firma-yıllarını siliyordu. Hata gerçek sonuçlar alınmadan düzeltildi; ilk (hatalı)
-çalıştırmanın çıktısı açılmadı.
+çalıştırmanın çıktısı açılmadı. İkinci turun şu bulguları düzeltilmedi: `collect_all` geçici SEC
+hatasında şirketi yeniden denemeden atlayıp 0 koduyla çıkıyor (bu çalıştırmada hata olmadı) ve
+küçük bulgular (K1–K6).
 
 Komutlar (`backend` içinde, veri tarihi sabit):
 
@@ -287,8 +292,11 @@ Ham çıktılar:
 
 **Veri:**
 - **Ana evren:** 2016'da 10-K veren 7.373 şirketten sabit tohumla 363 aday incelendi. Elenenler:
-  122 finans SIC, 85 XBRL eksik, 6 SIC yok. Kalan 150 şirket alındı; veri toplama hatası 0.
-  Sonuç: 887 firma-yılı (FY2016–FY2023), 149 şirket.
+  122 finans SIC, 85 XBRL eksik, 6 SIC yok. Kalan 150 şirket alındı; veri toplama hatası 0
+  (`errors` boş). Sonuç: 887 firma-yılı (FY2016–FY2023), 149 şirket. Eksik şirket Breitburn Energy
+  Partners: iflası 2016-05-16'da, ilk gözlem noktasından önce olduğu için firma-yılı yok.
+- **Örnek çakışması:** Express, Inc. (CIK 0001483510) hem ana evrende hem iflas ek örneğinde.
+  Örnekler ayrı çözümlendi; şirket ana evrendeki 16 olaylı şirketten biridir.
 - **İflas ek örneği:** 35 şirket, 155 firma-yılı. Listedeki 8-K tarihleri SEC'teki ilk Item 1.03
   kaydıyla 35 / 35 uyumlu.
 - **Ölçülen skor:** FinSight finansal skoru, metin bileşenleri hariç (ağırlığın %85'i).
@@ -348,9 +356,11 @@ O2 skorun geçerliliği için kullanılabilir bir ölçüt değil. Bant ortalama
 yakın: +0,018 / −0,000 / −0,003 / −0,011.
 
 **Ön kayıtlı duyarlılık analizi (F8):**
-- F8'i olan 808 firma-yılının 400'ünde ΔLEVER eksik; bunlar büyük çoğunlukla borçsuz şirketler.
-- Bu firma-yılları çıkarılınca F8 AUC'ları: O1 0,739, O1b 0,570, O3 0,651. Sonuçlar
-  değişmiyor.
+- F8'i olan 808 firma-yılının 400'ünde ΔLEVER eksik. 344'ünde iki yılda da uzun vadeli borç
+  etiketi yok (borçsuzluk ya da başka etiket; ayrılmadı), 56'sında etiket tek yılda var veya
+  yıllar arasında farklı.
+- Bu firma-yılları çıkarılınca F8 AUC'ları: O1 0,771 → 0,739, O1b 0,558 → 0,570,
+  O3 0,663 → 0,651.
 
 **İflas ek örneği:** Bu örnek sonuca göre seçildi (case-control); yalnızca iflas eden şirketler
 var.
@@ -383,7 +393,7 @@ var.
 
 - **Metin bileşenleri ölçülmedi.** Metin tonu ve risk değişimi (ağırlığın %15'i) bu testte
   yoktur.
-- **Ana evren mikro ölçekli şirket ağırlıklı.** Firma-yıllarının %40'ı "Zayıf" bandında.
+- **Ana evren mikro ölçekli şirket ağırlıklı.** Firma-yıllarının %46'sı (407 / 887) "Zayıf" bandında.
   Büyük şirketlere genelleme sınırlıdır.
 - **Sansür ve seçim etkileri:**
   - O1'in %8,5'i sansürlü. Zorda kalan şirketler raporlamayı bırakabildiği için sansür bilgi
@@ -392,12 +402,13 @@ var.
     süzgecinde elenebilir. Elenenlerden 7'sinin güncel SIC'i 6770.
   - Evren süzgeci FY2016 verisini kullandığı için 2016 içinde batan şirketler kapsam dışıdır.
 - **İflas olayı ölçümü:**
-  - 16 olaylı şirket küçük bir sayıdır; O3 aralıkları geniştir.
+  - 16 olaylı şirket küçük bir sayıdır; O3 aralıkları geniştir. "En az 10 olaylı şirket" kuralı
+    kodda değil, elle uygulandı.
   - Bağlı ortaklık iflasları da Item 1.03 olarak sayılabilir.
 - **Piotroski F (birincil ölçüt F8):**
   - EQ_OFFER, sistematik eksiklik nedeniyle F8'e girmedi.
   - Dokuz sinyalli F9 yalnızca 73 firma-yılında hesaplanabildi.
-  - ΔLEVER borçsuz şirketlerde eksik.
+  - ΔLEVER, borç etiketi olmayan veya değişen firma-yıllarında eksik.
 - **Altman Z″:** X3 için EBIT yerine faaliyet kârı kullanıldı. Güvenli bölge eşiği 2,60 birincil
   kaynakta doğrulanamadı.
 - **Çoklu karşılaştırma:** Sonuçlar keşifseldir; çoklu karşılaştırma düzeltmesi yapılmadı.

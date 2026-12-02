@@ -139,7 +139,7 @@ Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v
 - ChatGPT incelemesinden çıkan plan: A (Monte Carlo yöntem belirsizliği) ve D (yanıltıcı
   olabilecek koşul uyarıları) yapıldı. `finsight/reliability.py`; skor kaydında `reliability`;
   arayüzde "Skor güvenilirliği" kartı. Puan, ağırlık ve eşikler değişmedi.
-- Ölçüm: `docs/olcumler/README.md` §7. Ana bulgu: aralık 7–13 puan; göstergelerin %65'i eşik
+- Ölçüm: `docs/olcumler/README.md` §7. Ana bulgu: aralık 8–13 puan; göstergelerin %65'i eşik
   dışında (tavan etkisi).
 - Kullanıcının kendi veritabanında bir kez çalıştırılmalı: `python -m finsight.reliability`
   (SEC'e gitmez; her şirkete aynı toplamlı yeni skor kaydı yazar). Çalıştırılmazsa kart
