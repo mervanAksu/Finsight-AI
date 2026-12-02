@@ -526,6 +526,23 @@ def test_cited_not_found_is_not_found(kw_chunks, reply):
     assert out["mode"] == "not_found" and out["found"] is False and out["sources"] == []
 
 
+@pytest.mark.parametrize("tail", ["\n\nŞirket tedarik riski bildiriyor [1].",
+                                  " Ancak tedarik riski bildiriliyor [1]."])
+def test_fixed_not_found_sentence_first_means_not_found(kw_chunks, tail):
+    """M-03 C3 (FR-10): sabit cümleyle başlayan yanıt, ardında atıflı cümle olsa da not_found'dur."""
+    for head in (NOT_FOUND_ANSWER, NOT_FOUND_ANSWER[:-1] + " [1]."):
+        out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(),
+                              FakeLLM(head + tail))
+        assert out["mode"] == "not_found" and out["found"] is False and out["sources"] == []
+        assert out["answer"] == NOT_FOUND_ANSWER
+
+
+def test_fixed_not_found_sentence_later_keeps_answer(kw_chunks):
+    reply = "Tedarik riski bildiriliyor [1]. " + NOT_FOUND_ANSWER
+    out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
+    assert out["mode"] == "llm" and out["found"] is True
+
+
 def test_partial_answer_with_not_found_part_is_kept(kw_chunks):
     reply = "Tedarik riski bildiriliyor [1]. Kur hakkında bilgi bulunamadı [1]."
     out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))

@@ -569,7 +569,8 @@ pencerelerle yeniden ayarlanmadı (küçük denemede 7 ilgisiz sorudan 6'sı eş
   5456'da. C1 yine mali yıl 2025 rakamlarını verdi (yeni 10-K parçası gelmedi).
 - **C3:** §9'daki biçim ("… ilişkin bilgi bulunmamaktadır [1]") artık `not_found` (testli). Ancak
   canlı koşuda model bu kez "bulunamadı" cümlesine atıflı bir cümle ekledi; mod yine `llm`
-  (bu yanıtta eski kod da `llm` verirdi). Atıflı içeriği gizlememek için kural genişletilmedi. **Açık.**
+  (bu yanıtta eski kod da `llm` verirdi). Ölçümden sonra, kullanıcı kararıyla kapatıldı: sabit
+  cümleyle **başlayan** yanıt `not_found` (testli; canlı LLM'le yeniden koşulmadı).
 - **C4:** İngilizce soruya Türkçe cevap sürüyor (kapsam dışı).
 - **Parça sınırı:** C4 ve C5'te "nakit ve kısa vadeli yatırımlar" alıntılanan parçada değil, önceki parçada.
 

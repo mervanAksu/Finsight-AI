@@ -137,7 +137,7 @@ P0 inceleme bulguları (30 Kasım, ChatGPT ↔ Claude karşılaştırması; dal 
    (p95 6,7 sn; 20 soru, tek kullanıcı), sadakat 72 evet / 8 kısmen / 1 hayır. Getirme düzeltildi
    (pencereli gömme, sözleşme v1.11, §10): yanlış / eksik cevap 4 → 2; ikinci koşuda p95 10,0 sn
    (**NFR-05 sınırda, karşılanmadı**). Açık: A9 (yanlış yokluk iddiası), A4, eski 10-K parçaları (C1),
-   C3'ün "bulunamadı + atıflı cümle" biçimi, C4 (İngilizce soruya Türkçe cevap).
+   C4 (İngilizce soruya Türkçe cevap).
    **Yapılacak:** gerçek veritabanında her şirket için `python -m finsight.ingest <T> --analyze --force`
    (eski kayıtlar çalışır ama iyileşmez; yeni biçimi eski kod okuyamaz, önce yedek alınmalı).
 
