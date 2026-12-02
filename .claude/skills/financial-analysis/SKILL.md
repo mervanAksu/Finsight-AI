@@ -118,8 +118,8 @@ bir model değildir; başlangıç önerisidir ve 4. aşamada duyarlılık analiz
 
 **Güvenilirlik (v1.9; `finsight.reliability`, sözleşme "v1.9 — Skor güvenilirliği"):** puan
 hesabı değişmez, yalnızca ölçülür ve uyarılır.
-- Yöntem belirsizliği (Monte Carlo, `mc-v1`): üretimdeki `compute_score(components_spec=…)`
-  1000 kez, tohum 20261201; ağırlık `U(max(1, w−5), w+5)`, eşikler aralığın ±%20'si. Aralık =
+- Yöntem belirsizliği (Monte Carlo, `mc-v2`): üretimdeki `compute_score(components_spec=…)`
+  1000 kez, tohum 20261201; ağırlık `U(w−d, w+d)`, d = min(5, w−1), eşikler aralığın ±%20'si. Aralık =
   5.–95. yüzdelik (istatistiksel güven aralığı değildir); bant kararlılığı = taban bantta kalan pay.
 - Uyarılar (`caveats`) ve `level` kuralı: kod adları, eşikler ve önem dereceleri sözleşmedeki
   tablodan birebir (financial_sector, low_coverage, negative_equity_profitable, nonoperating_gain,
@@ -128,7 +128,7 @@ hesabı değişmez, yalnızca ölçülür ve uyarılır.
 - Analizde (`jobs.compute_and_save_score`) hesaplanıp skorla saklanır; eski skorlar
   `python -m finsight.reliability [TICKER …]` ile SEC'e gitmeden yeniden hesaplanır.
 
-## 4. Son on iki ay (TTM) — dinamik seri (Aşama 4, yöntem sürümü `v2.1-2026-12-ttm`)
+## 4. Son on iki ay (TTM) — dinamik seri (Aşama 4, yöntem sürümü `v2.2-2026-12-ttm`)
 
 Kaynak: `docs/asama4-sozlesme.md` §2–3. Kod: `xbrl.extract_ttm`, `xbrl.build_dynamic`,
 `ratios.compute_ratios(..., dynamic=...)`, `scoring.compute_score(..., dynamic=...)`.
@@ -153,8 +153,8 @@ Tüm tarih eşleşmeleri ±7 gün toleranslıdır (52–53 haftalık yıllar).
     hesaplanmış olur. Aynı dönem için daha önce FARKLI değer raporlanmışsa parçada
     `restated: true` ve `original_value` (ilk raporlanan değer) gösterilir.
   - Parça eksikse TTM üretilmez (neden: "yıllık değer (A) yok", "mali yıl başından bugüne
-    (YTD) değeri yok", "önceki yılın aynı YTD dönemi yok"); o kalem için yıllık değer kullanılır
-    ve neden `reasons` / `basis_notes`'a yazılır. Oranlama, yıllıklaştırma, uydurma yok.
+    (YTD) değeri yok", "önceki yılın aynı YTD dönemi yok"); o kalem için yıllık değer gösterilir
+    (TTM değeriyle aynı oranda kullanılmaz: oran None + neden, v2.2) ve neden `reasons` / `basis_notes`'a yazılır. Oranlama, yıllıklaştırma, uydurma yok.
   - **Geri düşüş dönem uyumu (v2.1-2026-12-ttm, sözleşme v1.9.1; NFR-06):** yıllık değere
     yalnızca son mali yılın (`E_A`, ±7 gün) değeri varsa düşülür (süreli ve anlık kalemler).
     Kalemin en son yıllık değeri `E_A`'dan eskiyse dinamik seride `latest`/`prior` None,

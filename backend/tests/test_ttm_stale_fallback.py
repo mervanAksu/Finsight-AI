@@ -18,7 +18,7 @@ from datetime import date
 import pytest
 from conftest import load
 
-from finsight.ratios import NOTE_MIXED_BASIS, compute_ratios
+from finsight.ratios import NOTE_MIXED_BASIS, REASON_MIXED_BASIS, compute_ratios
 from finsight.scoring import compute_score, lin
 from finsight.xbrl import build_dynamic, extract_all, extract_ttm
 
@@ -83,10 +83,10 @@ def test_fallback_kept_when_latest_annual_is_at_e_a():
     ocf = dyn["latest"]["operating_cash_flow"]
     assert ocf["value"] == 150 and ocf["period_end"] == E_A
     assert dyn["prior"]["operating_cash_flow"]["value"] == 130
-    assert dyn["reasons"]["operating_cash_flow"].endswith("; yıllık değer kullanıldı")
+    assert "; yalnızca yıllık değer var" in dyn["reasons"]["operating_cash_flow"]
+    # v2.2: yıllık OCF ile TTM net kâr bölünmez
     q = _ratio(res, "ocf_to_net_income", E_Q)
-    assert q["value"] == pytest.approx(150 / 131)
-    assert q["note"] == NOTE_MIXED_BASIS + "operating_cash_flow"
+    assert q["value"] is None and q["reason"] == REASON_MIXED_BASIS + "operating_cash_flow"
 
 
 # --------------------------------------------------------------------------- (b) süreli kalem eski
@@ -159,7 +159,7 @@ def test_balance_item_at_e_a_within_tolerance_still_falls_back():
     _set(cf, "AssetsCurrent", rows)
     _, dyn, _ = _pipeline(cf)
     assert dyn["latest"]["current_assets"]["value"] == 900
-    assert dyn["reasons"]["current_assets"].endswith("; yıllık değer kullanıldı")
+    assert "; yalnızca yıllık değer var" in dyn["reasons"]["current_assets"]
 
 
 # --------------------------------------------------------------------------- (d) COHR benzeri skor
@@ -176,7 +176,9 @@ def test_cohr_like_total_differs_from_buggy_value_and_matches_no_indicator():
                     if i["period_end"] == FY24)
     buggy_dyn = {**dyn, "latest": {**dyn["latest"], "operating_income": old_item}}
     buggy_res = compute_ratios(facts, periods=3, dynamic=buggy_dyn)
-    assert _ratio(buggy_res, "operating_margin", E_Q)["value"] == pytest.approx(300 / 1290)
+    entry = _ratio(buggy_res, "operating_margin", E_Q)
+    assert entry["reason"].startswith(REASON_MIXED_BASIS)  # v2.2: bu yol da kapalı
+    entry.update(value=300 / 1290, status="ok", reason=None)
     buggy = compute_score(buggy_res, facts, None, dynamic=buggy_dyn)
 
     ref_facts, ref_dyn, ref_res = _pipeline(_base())  # etiket hiç yok
@@ -185,7 +187,7 @@ def test_cohr_like_total_differs_from_buggy_value_and_matches_no_indicator():
     assert fixed["total"] is not None and buggy["total"] is not None
     assert fixed["total"] != buggy["total"]
     assert fixed["total"] == reference["total"]
-    assert fixed["method_version"] == "v2.1-2026-12-ttm"
+    assert fixed["method_version"] == "v2.2-2026-12-ttm"
 
 
 # --------------------------------------------------------------------------- büyüme geri düşüşü
@@ -230,3 +232,63 @@ def test_point_after_e_a_does_not_hide_value_at_e_a():
     dyn = build_dynamic(annual)
     assert dyn["annual_period"] == e_a
     assert dyn["latest"]["current_assets"]["value"] == 50.0
+
+
+# --------------------------------------------------------------------------- v2.2: karışık dayanak
+
+
+def _growing() -> dict:
+    """Faaliyet kârı yalnızca 10-K'da (E_A = 2026-06-30: 200); gelir TTM'si var."""
+    cf = _base()
+    _set(cf, "OperatingIncomeLoss", [_k("2025-07-01", "2026-06-30", 200, fy=2026,
+                                        accn="0000000002-26-000010", filed="2026-07-31")])
+    return cf
+
+
+def test_mixed_basis_ratio_not_computed_and_not_scored():
+    """Yıllık faaliyet kârı (E_A) ÷ TTM gelir (E_Q) üretilmez, skora girmez (FR-06, FR-11)."""
+    facts, dyn, res = _pipeline(_growing())
+    assert dyn["latest"]["operating_income"]["value"] == 200
+    om = _ratio(res, "operating_margin", E_Q)
+    assert om["value"] is None and om["status"] == "missing"
+    assert om["reason"] == REASON_MIXED_BASIS + "operating_income"
+    assert _ratio(res, "operating_margin", E_A)["value"] == pytest.approx(200 / 1200)
+    ind = _indicator(_component(compute_score(res, facts, None, dynamic=dyn), "profitability"),
+                     "operating_margin")
+    assert ind["points"] is None and ind["reason"] == om["reason"]
+
+
+def test_all_annual_inputs_keep_ratio_with_note():
+    """Pay ve payda ikisi de yıllıksa oran tutarlıdır: değer + note."""
+    cf = _base()
+    for tag in ("AssetsCurrent", "LiabilitiesCurrent"):
+        rows = cf["facts"]["us-gaap"][tag]["units"]["USD"]
+        _set(cf, tag, [r for r in rows if r["form"] == "10-K"])
+    _, dyn, res = _pipeline(cf)
+    cr = _ratio(res, "current_ratio", E_Q)
+    assert cr["value"] == pytest.approx(dyn["latest"]["current_assets"]["value"]
+                                        / dyn["latest"]["current_liabilities"]["value"])
+    assert cr["note"] == NOTE_MIXED_BASIS + "current_assets, current_liabilities"
+
+
+def test_loss_rule_needs_cash_flow_of_same_period():
+    """Net kâr TTM ≤ 0 iken yıllık (E_A) nakit akışının işareti puan vermez."""
+    facts, dyn, res = _pipeline(_base())
+    loss = {**dyn["latest"]["net_income"], "value": -10.0}
+    dyn2 = {**dyn, "latest": {**dyn["latest"], "net_income": loss}}
+    score = compute_score(compute_ratios(facts, periods=3, dynamic=dyn2), facts, None,
+                          dynamic=dyn2)
+    ind = _indicator(_component(score, "cash_quality"), "ocf_to_net_income")
+    assert ind["points"] is None
+    assert ind["reason"] == REASON_MIXED_BASIS + "operating_cash_flow"
+
+
+def test_gross_profit_component_carries_restatement_flag():
+    """Türetilmiş brüt kârın bileşeni, alt parçası düzenlenmişse restated: true taşır (NFR-06)."""
+    from finsight.xbrl import _component as ttm_component
+
+    item = {"metric": "revenue", "tag": "Revenues", "accession_no": "a", "form": "10-Q",
+            "period_end": E_Q, "value": 1.0,
+            "derived_from": [{"restated": True, "original_value": 2.0}, {"restated": False}]}
+    assert ttm_component(item)["restated"] is True
+    assert ttm_component({**item, "derived_from": []})["restated"] is False

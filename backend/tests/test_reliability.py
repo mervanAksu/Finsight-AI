@@ -89,11 +89,11 @@ def test_assess_is_deterministic_and_matches_contract_shape():
                       "interval", "band_stability", "band_distribution", "nearest_band_edge",
                       "saturated_indicators", "used_indicators", "caveats", "explanation",
                       "computed_with"}
-    assert a["status"] == "ok" and a["reason"] is None and a["method"] == "mc-v1"
+    assert a["status"] == "ok" and a["reason"] is None and a["method"] == "mc-v2"
     assert a["samples"] == 1000 and a["seed"] == 20261201
     assert a["perturbation"] == {"weight_points": 5, "threshold_share": 0.2}
     assert a["computed_with"] == {"weights_version": "v1-2026-11",
-                                  "method_version": "v2.1-2026-12-ttm"}
+                                  "method_version": "v2.2-2026-12-ttm"}
     assert a["interval"]["level"] == 0.9
     json.dumps(json_safe(a))  # JSON'a dönüşür
     assert "istatistiksel güven aralığı değildir" in a["explanation"]
@@ -157,7 +157,7 @@ def test_sample_specs_respect_bounds_and_do_not_mutate_components():
     for spec in specs:
         for base, comp in zip(COMPONENTS, spec):
             w = base["weight"]
-            assert max(1, w - 5) <= comp["weight"] <= w + 5
+            assert w - min(5, w - 1) <= comp["weight"] <= w + min(5, w - 1)
             for (k0, _, _, a, b), (k1, _, _, a2, b2) in zip(base["indicators"],
                                                             comp["indicators"]):
                 width = abs(b - a)
@@ -439,7 +439,7 @@ def test_unavailable_when_total_none_or_no_score():
     r = rel.assess(score, ratios, facts, NO_SIGNALS)
     assert r == rel.unavailable(rel.REASON_NO_TOTAL)
     assert r["status"] == "unavailable" and r["level"] is None and r["caveats"] == []
-    assert r["method"] == "mc-v1" and r["samples"] == 1000 and r["perturbation"]
+    assert r["method"] == "mc-v2" and r["samples"] == 1000 and r["perturbation"]
     assert rel.assess(None, ratios, facts, NO_SIGNALS)["status"] == "unavailable"
 
 

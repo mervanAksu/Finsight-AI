@@ -31,6 +31,8 @@ REASON_NET_INCOME = "net kâr sıfır veya negatif; oran anlamlı değil"
 REASON_REVENUE = "gelir negatif; marj oranı anlamlı değil"
 # TTM sütununda TTM'si hesaplanamayıp yıllık değere düşen girdiler (sözleşme v1.4).
 NOTE_MIXED_BASIS = "TTM yok, yıllık değer kullanıldı: "
+# v2.2: TTM ve yıllık girdiler aynı oranda bölünmez (dönemleri farklıdır).
+REASON_MIXED_BASIS = "TTM ve yıllık dönem aynı oranda kullanılmaz; TTM'si olmayan kalem: "
 
 RATIO_DEFS: list[dict] = [
     {"key": "gross_margin", "label": "Brüt kâr marjı",
@@ -186,13 +188,20 @@ def _ttm_index(idx: dict[str, dict[date, dict]], dynamic: dict) -> dict[str, dic
     return out
 
 
-def _mixed_basis_note(entry: dict, key: str, dynamic: dict) -> None:
-    """TTM sütununda yıllık değere düşen girdi varsa note'a yazılır (karışık dayanak)."""
+def _check_basis(entry: dict, key: str, dynamic: dict) -> None:
+    """TTM sütununda yıllık değere düşen girdiler (v2.2, NFR-06).
+
+    Girdilerin bir kısmı TTM (E_Q), bir kısmı yıllık (E_A) ise oran üretilmez: pay ve payda
+    farklı dönemlerdir. Tüm girdiler yıllıksa oran kendi içinde tutarlıdır; note yazılır."""
     num_metrics, den_metric, _, _ = _SPECS[key]
     latest = dynamic.get("latest") or {}
-    annual = [m for m in [*num_metrics, den_metric]
-              if latest.get(m) is not None and latest[m].get("basis") != BASIS_TTM]
-    if annual:
+    used = [m for m in [*num_metrics, den_metric] if latest.get(m) is not None]
+    annual = [m for m in used if latest[m].get("basis") != BASIS_TTM]
+    if annual and len(annual) < len(used):
+        if entry["status"] == "ok" or entry["reason"] == REASON_NET_INCOME:
+            entry.update(value=None, status="missing", note=None,
+                         reason=REASON_MIXED_BASIS + ", ".join(annual))
+    elif annual:
         extra = NOTE_MIXED_BASIS + ", ".join(annual)
         entry["note"] = f"{entry['note']}; {extra}" if entry["note"] else extra
 
@@ -234,7 +243,7 @@ def compute_ratios(facts: dict[str, list[dict]], periods: int = 3,
         if ttm_idx is not None and ttm_end is not None and dynamic is not None:
             entry = _compute_one(d["key"], ttm_end, ttm_idx)
             entry["basis"] = BASIS_TTM
-            _mixed_basis_note(entry, d["key"], dynamic)
+            _check_basis(entry, d["key"], dynamic)
             values.append(entry)
         out = {**d, "values": values}
         if dynamic is not None:

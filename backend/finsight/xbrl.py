@@ -546,12 +546,14 @@ ROLE_COMPONENT = "component"
 
 
 def _component(item: dict) -> dict:
-    """Türetilmiş TTM'nin bileşeni (NFR-06): bileşen TTM ise kendi parçaları da taşınır."""
+    """Türetilmiş TTM'nin bileşeni (NFR-06): bileşen TTM ise kendi parçaları da taşınır. Alt
+    parçalardan biri düzenlenmişse ``restated``; ilk değer bileşen düzeyinde bilinmez (None)."""
+    parts = [p for p in (item.get("derived_from") or []) if isinstance(p, dict)]
     return {"role": ROLE_COMPONENT, "metric": item["metric"], "tag": item["tag"],
             "accession_no": item["accession_no"], "form": item["form"],
             "period_start": item.get("period_start"), "period_end": item["period_end"],
-            "value": item["value"],
-            "parts": [p for p in (item.get("derived_from") or []) if isinstance(p, dict)]}
+            "value": item["value"], "parts": parts,
+            "restated": any(p.get("restated") for p in parts), "original_value": None}
 
 
 def _derive_ttm_gross_profit(out: dict, reasons: dict) -> None:
@@ -591,11 +593,9 @@ def _derive_ttm_total_liabilities(us_gaap: dict, out: dict, reasons: dict, unit:
         if t_fact is None or e_fact is None:
             continue
         latest = max((t_fact, e_fact), key=lambda f: f["filed"])
-        comps = [{"role": ROLE_COMPONENT, "metric": m, "tag": tg, "accession_no": f["accn"],
-                  "form": f["form"], "period_start": None, "period_end": _req_date(f["end"]),
-                  "value": f["val"]}
-                 for m, tg, f in (("liabilities_and_equity", t_tag, t_fact),
-                                  ("total_equity", e_tag, e_fact))]
+        comps = [{**_part(ROLE_COMPONENT, tg, f, s), "metric": m}
+                 for m, tg, f, s in (("liabilities_and_equity", t_tag, t_fact, lse),
+                                     ("total_equity", e_tag, e_fact, total_eq))]
         derived.append({
             "metric": "total_liabilities", "tag": DERIVED_TAG, "period_start": None,
             "period_end": _req_date(t_fact["end"]), "value": t_fact["val"] - e_fact["val"],
@@ -762,7 +762,8 @@ def build_dynamic(annual: dict[str, list[dict]], ttm: dict[str, list[dict]] | No
                 if stale:
                     reasons[metric] = reason_stale_annual(why, e_a, a_last["period_end"])
                 else:
-                    reasons[metric] = f"TTM hesaplanamadı ({why}); yıllık değer kullanıldı"
+                    reasons[metric] = (f"TTM hesaplanamadı ({why}); yalnızca yıllık değer var, "
+                                       "TTM değerleriyle aynı oranda kullanılmaz")
 
     basis = BASIS_TTM if e_q is not None else BASIS_ANNUAL
     as_of = e_q if e_q is not None else e_a
@@ -805,8 +806,9 @@ REASON_Q_GAP = "önceki çeyrek eksik (iki çeyreklik boşluk); çeyrek değeri 
 REASON_Q_MISSING = "bu çeyrek için değer yok"
 REASON_Q_NO_BALANCE = "bu çeyrek sonu için bilanço değeri yok"
 REASON_Q_NONE = "Çeyreklik veri bulunamadı (10-Q / 10-K çeyrek değerleri yok)."
-REASON_Q_RESTATED_MIX = ("parçalardan yalnızca biri sonradan yeniden düzenlenmiş; fark iki ayrı "
-                         "tanımı karıştıracağı için çeyrek değeri türetilmedi")
+REASON_Q_RESTATED_MIX = ("parçalar farklı ölçüde yeniden düzenlenmiş (veya yalnızca biri "
+                         "düzenlenmiş); fark iki ayrı tanımı karıştıracağı için çeyrek değeri "
+                         "türetilmedi")
 METHOD_DERIVED = "derived"  # anlık: toplam yükümlülük = (yükümlülük + özkaynak) − özkaynak
 _VALUE_KEYS = ("period_start", "period_end", "value", "method", "parts", "reason", "tag",
                "accession_no", "form", "filed")
@@ -917,6 +919,28 @@ def _materially_restated(part: dict) -> bool:
     return base > 0 and abs(value - original) / base > RESTATEMENT_TOLERANCE
 
 
+# İki parça da düzenlenmişse göreli düzeltmeler (son / ilk) en fazla bu kadar ayrışabilir.
+RESTATEMENT_MISMATCH = 0.05
+
+
+def _restatement_conflict(a: dict, b: dict) -> bool:
+    """İki YTD / yıllık parçanın farkı iki ayrı tanımı karıştırır mı?
+
+    Yalnızca biri önemli ölçüde düzenlenmişse evet. İkisi de düzenlenmişse başvuruları her
+    zaman farklıdır (9 aylık karşılaştırma 10-Q'da, yıllık karşılaştırma 10-K'dadır); bu yüzden
+    başvuru tarihi değil düzeltmelerin tutarlılığı ölçülür: fark (çeyrek) özgün farka ya da onun
+    yıllıkla aynı oranda düzeltilmiş haline yakın olmalıdır (ör. +%50 ve +%0,7 çatışır)."""
+    ra, rb = _materially_restated(a), _materially_restated(b)
+    if not (ra and rb):
+        return ra != rb
+    oa, ob = float(a["original_value"]), float(b["original_value"])
+    va, vb = float(a["value"]), float(b["value"])
+    original = oa - ob
+    expected = [original] + ([original * va / oa] if oa else [])
+    return not any(abs(va - vb - x) <= RESTATEMENT_MISMATCH * abs(x) + 1e-9 * abs(oa)
+                   for x in expected)
+
+
 def _duration_quarters(tag: str, facts: list[dict]) -> list[dict]:
     """Süreli kalemin ayrık çeyrek değerleri (eskiden yeniye); öğelerde _VALUE_KEYS +
     fiscal_year, fiscal_quarter."""
@@ -954,9 +978,9 @@ def _duration_quarters(tag: str, facts: list[dict]) -> list[dict]:
                     annual = _is_annual_duration(cur) and cur.get("form") in ANNUAL_FORMS
                     parts = [_part(ROLE_ANNUAL if annual else ROLE_YTD_CURRENT, tag, cur, facts),
                              _part(ROLE_YTD_PREVIOUS, tag, prev, facts)]
-                    if _materially_restated(parts[0]) != _materially_restated(parts[1]):
-                        # Biri yeniden düzenlenmiş, diğeri değil: fark iki ayrı tanımı karıştırır
-                        # (düzeltmenin tamamı bu çeyreğe yüklenir). Değer üretilmez (uydurma yok).
+                    if _restatement_conflict(parts[0], parts[1]):
+                        # Fark iki ayrı tanımı karıştırır (düzeltmenin farkı bu çeyreğe
+                        # yüklenir). Değer üretilmez (uydurma yok).
                         item.update(reason=REASON_Q_RESTATED_MIX, parts=parts)
                     else:
                         item.update(_fact_ref(tag, cur), value=cur["val"] - prev["val"],
@@ -993,12 +1017,13 @@ def _quarter_total_liabilities(us_gaap: dict, end: date, unit: str) -> dict | No
     for metric_name, tags in (("liabilities_and_equity", _LSE_TAGS),
                               ("total_equity", _TOTAL_EQUITY_TAGS)):  # TTM ile aynı ad
         tag = annual_primary_tag(us_gaap, tags, True, unit)
-        fact = _find_instant(_periodic_facts(us_gaap, tag, unit), end) if tag else None
+        series = _periodic_facts(us_gaap, tag, unit) if tag else []
+        fact = _find_instant(series, end)
         if fact is None:
             return None
-        components.append((metric_name, tag, fact))
-    (_, lse_tag, lse), (_, eq_tag, eq) = components
-    parts = [{**_part(ROLE_COMPONENT, t, f), "metric": m} for m, t, f in components]
+        components.append((metric_name, tag, fact, series))
+    lse, eq = components[0][2], components[1][2]
+    parts = [{**_part(ROLE_COMPONENT, t, f, s), "metric": m} for m, t, f, s in components]
     return {**_empty_value(DERIVED_TAG, None, _req_date(lse["end"]), None),
             **_fact_ref(DERIVED_TAG, lse), "value": lse["val"] - eq["val"],
             "method": METHOD_DERIVED, "parts": parts}
