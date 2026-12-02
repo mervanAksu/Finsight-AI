@@ -3146,6 +3146,220 @@ table {
   max-width: 72ch;
 }
 
+/* ------------------------------------------------------------------ Skor güvenilirliği (v1.9) */
+/* Seviye damgası: çerçeveli, dolgusuz; renk + metin (renk tek başına anlam taşımaz). */
+.tone-border-positive { border-color: var(--positive); }
+.tone-border-warning { border-color: var(--warning); }
+.tone-border-negative { border-color: var(--negative); }
+.rel-level {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 8px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 2px;
+  font-size: 13.5px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.rel-level-k {
+  color: var(--ink-2);
+}
+.rel-level-v {
+  font-weight: 600;
+}
+.rel-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 20px;
+  margin: 0 0 18px;
+}
+.rel-fact {
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+.rel-fact dt {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rel-fact dd {
+  margin: 0;
+}
+.rel-fact-num {
+  margin-top: 2px !important;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.rel-fact-note {
+  margin-top: 2px !important;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.rel-sub {
+  margin-bottom: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rel-dist {
+  margin-bottom: 18px;
+}
+.rel-dist-bar {
+  display: flex;
+  gap: 2px;
+  height: 10px;
+  background: var(--surface-2);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.rel-dist-seg {
+  min-width: 3px;
+  height: 100%;
+}
+.rel-dist-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.rel-dist-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rel-swatch {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 1px;
+}
+.rel-caveats {
+  margin-bottom: 14px;
+}
+.rel-none {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.rel-caveat-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.rel-caveat {
+  padding: 10px 0 10px 12px;
+  border-bottom: 1px solid var(--rule);
+  border-left: 3px solid var(--rule-ctl);
+}
+.rel-caveat.sev-high {
+  border-left-color: var(--negative);
+}
+.rel-caveat.sev-medium {
+  border-left-color: var(--warning-rule);
+}
+.rel-caveat.sev-info {
+  border-left-color: var(--accent);
+}
+.rel-sev {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rel-caveat-msg {
+  margin-top: 2px;
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.rel-caveat-ev {
+  margin-top: 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.rel-caveat-src {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.rel-acc {
+  overflow-wrap: anywhere;
+}
+.rel-saturated {
+  margin-bottom: 14px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-how {
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.rel-how-toggle {
+  font-size: 13.5px;
+}
+.rel-how-toggle[aria-expanded="true"] .comp-chev {
+  transform: rotate(180deg);
+}
+.rel-how-body {
+  margin-top: 8px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.rel-how-body p + p {
+  margin-top: 8px;
+}
+.rel-meta {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.rel-unavailable {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  max-width: 72ch;
+  background: var(--surface-2);
+  border-left: 3px solid var(--rule-ctl);
+  border-radius: 2px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.rel-unavailable svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+  color: var(--ink-3);
+}
+.rel-unavailable-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .rel-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
 /* ------------------------------------------------------------------ Yazdırma / PDF (FR-16) */
 /* Ekranda yalnızca yazdırmaya ait öğeler gizli; yazdırma modunda (tüm sekmeler) bölüm başlıkları görünür. */
 .print-only,
@@ -3365,5 +3579,25 @@ table {
   }
   .print-sources-table {
     margin: 8px 0 16px;
+  }
+
+  /* v1.9: güvenilirlik kartı basılır; "Nasıl ölçüldü?" açık basılır (FR-16). */
+  .rel-how-body[hidden] {
+    display: block !important;
+  }
+  .rel-how-toggle .comp-chev {
+    display: none;
+  }
+  .rel-how-toggle {
+    padding: 0;
+    font-weight: 600;
+  }
+  .rel-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rel-caveat,
+  .rel-fact,
+  .rel-unavailable {
+    break-inside: avoid;
   }
 }

@@ -1,0 +1,250 @@
+{
+ "description": "Paket C ek iflas örneği (case-control). Olay etiketi bu listeden değil, şirketin SEC submissions verisindeki ilk 8-K Item 1.03 kaydından alınır; buradaki tarih/accession yalnızca araştırmacının EDGAR'da gördüğü kayıttır (çapraz kontrol için). Derleme: researcher ajanı, 2 Aralık 2026. Çıkarılanlar: Toys \"R\" Us (Item 1.03 yok), WeWork (SIC 6512). PG&E için ilk Item 1.03 kaydı 2019-01-14.",
+ "companies": [
+  {
+   "name": "Sears Holdings Corp",
+   "cik": "0001310067",
+   "sic": "5311",
+   "researcher_8k_date": "2018-10-15",
+   "researcher_8k_accession": "0001193125-18-298778"
+  },
+  {
+   "name": "Windstream Holdings",
+   "cik": "0001282266",
+   "sic": "4813",
+   "researcher_8k_date": "2019-02-28",
+   "researcher_8k_accession": "0001282266-19-000005"
+  },
+  {
+   "name": "PG&E Corp",
+   "cik": "0001004980",
+   "sic": "4931",
+   "researcher_8k_date": "2019-01-14",
+   "researcher_8k_accession": "0001193125-19-019657"
+  },
+  {
+   "name": "Chesapeake Energy",
+   "cik": "0000895126",
+   "sic": "1311",
+   "researcher_8k_date": "2020-06-29",
+   "researcher_8k_accession": "0001104659-20-077745"
+  },
+  {
+   "name": "Hertz Global Holdings",
+   "cik": "0001657853",
+   "sic": "7510",
+   "researcher_8k_date": "2020-05-26",
+   "researcher_8k_accession": "0001104659-20-065674"
+  },
+  {
+   "name": "J. C. Penney Co",
+   "cik": "0001166126",
+   "sic": "5311",
+   "researcher_8k_date": "2020-05-18",
+   "researcher_8k_accession": "0001193125-20-144411"
+  },
+  {
+   "name": "Frontier Communications",
+   "cik": "0000020520",
+   "sic": "4813",
+   "researcher_8k_date": "2020-04-15",
+   "researcher_8k_accession": "0001140361-20-008876"
+  },
+  {
+   "name": "Intelsat S.A.",
+   "cik": "0001525773",
+   "sic": "4899",
+   "researcher_8k_date": "2020-05-14",
+   "researcher_8k_accession": "0001193125-20-142170"
+  },
+  {
+   "name": "Rite Aid Corp",
+   "cik": "0000084129",
+   "sic": "5912",
+   "researcher_8k_date": "2023-10-16",
+   "researcher_8k_accession": "0001104659-23-109236"
+  },
+  {
+   "name": "Bed Bath & Beyond",
+   "cik": "0000886158",
+   "sic": "5700",
+   "researcher_8k_date": "2023-04-24",
+   "researcher_8k_accession": "0001193125-23-111754"
+  },
+  {
+   "name": "Party City Holdco",
+   "cik": "0001592058",
+   "sic": "5900",
+   "researcher_8k_date": "2023-01-18",
+   "researcher_8k_accession": "0001193125-23-009847"
+  },
+  {
+   "name": "Big Lots",
+   "cik": "0000768835",
+   "sic": "5331",
+   "researcher_8k_date": "2024-09-10",
+   "researcher_8k_accession": "0000768835-24-000062"
+  },
+  {
+   "name": "Spirit Airlines",
+   "cik": "0001498710",
+   "sic": "4512",
+   "researcher_8k_date": "2024-11-18",
+   "researcher_8k_accession": "0000950103-24-016405"
+  },
+  {
+   "name": "Express, Inc.",
+   "cik": "0001483510",
+   "sic": "5600",
+   "researcher_8k_date": "2024-04-22",
+   "researcher_8k_accession": "0001193125-24-103828"
+  },
+  {
+   "name": "Diamond Offshore Drilling",
+   "cik": "0000949039",
+   "sic": "1381",
+   "researcher_8k_date": "2020-04-27",
+   "researcher_8k_accession": "0001193125-20-119819"
+  },
+  {
+   "name": "Whiting Petroleum",
+   "cik": "0001255474",
+   "sic": "1311",
+   "researcher_8k_date": "2020-04-01",
+   "researcher_8k_accession": "0001193125-20-093737"
+  },
+  {
+   "name": "Revlon Inc",
+   "cik": "0000887921",
+   "sic": "2844",
+   "researcher_8k_date": "2022-06-16",
+   "researcher_8k_accession": "0001140361-22-023182"
+  },
+  {
+   "name": "Endo International plc",
+   "cik": "0001593034",
+   "sic": "2834",
+   "researcher_8k_date": "2022-08-17",
+   "researcher_8k_accession": "0001193125-22-222687"
+  },
+  {
+   "name": "Mallinckrodt plc",
+   "cik": "0001567892",
+   "sic": "2834",
+   "researcher_8k_date": "2020-10-13",
+   "researcher_8k_accession": "0001193125-20-267836"
+  },
+  {
+   "name": "Akorn Inc",
+   "cik": "0000003116",
+   "sic": "2834",
+   "researcher_8k_date": "2020-05-21",
+   "researcher_8k_accession": "0001104659-20-064893"
+  },
+  {
+   "name": "Pier 1 Imports",
+   "cik": "0000278130",
+   "sic": "5700",
+   "researcher_8k_date": "2020-02-18",
+   "researcher_8k_accession": "0001193125-20-039375"
+  },
+  {
+   "name": "Tuesday Morning Corp",
+   "cik": "0000878726",
+   "sic": "5331",
+   "researcher_8k_date": "2020-05-28",
+   "researcher_8k_accession": "0001104659-20-067051"
+  },
+  {
+   "name": "McDermott International",
+   "cik": "0000708819",
+   "sic": "3443",
+   "researcher_8k_date": "2020-01-22",
+   "researcher_8k_accession": "0001193125-20-011391"
+  },
+  {
+   "name": "Yellow Corp",
+   "cik": "0000716006",
+   "sic": "4213",
+   "researcher_8k_date": "2023-08-07",
+   "researcher_8k_accession": "0001193125-23-204370"
+  },
+  {
+   "name": "Diebold Nixdorf",
+   "cik": "0000028823",
+   "sic": "3578",
+   "researcher_8k_date": "2023-06-01",
+   "researcher_8k_accession": "0001193125-23-158463"
+  },
+  {
+   "name": "GNC Holdings",
+   "cik": "0001502034",
+   "sic": "5400",
+   "researcher_8k_date": "2020-06-24",
+   "researcher_8k_accession": "0001193125-20-177083"
+  },
+  {
+   "name": "Garrett Motion",
+   "cik": "0001735707",
+   "sic": "3714",
+   "researcher_8k_date": "2020-09-21",
+   "researcher_8k_accession": "0001193125-20-249717"
+  },
+  {
+   "name": "Briggs & Stratton",
+   "cik": "0000014195",
+   "sic": "3510",
+   "researcher_8k_date": "2020-07-20",
+   "researcher_8k_accession": "0000014195-20-000046"
+  },
+  {
+   "name": "Dean Foods",
+   "cik": "0000931336",
+   "sic": "2020",
+   "researcher_8k_date": "2019-11-12",
+   "researcher_8k_accession": "0001104659-19-062024"
+  },
+  {
+   "name": "California Resources",
+   "cik": "0001609253",
+   "sic": "1311",
+   "researcher_8k_date": "2020-07-16",
+   "researcher_8k_accession": "0001609253-20-000114"
+  },
+  {
+   "name": "iHeartMedia",
+   "cik": "0001400891",
+   "sic": "4832",
+   "researcher_8k_date": "2018-03-15",
+   "researcher_8k_accession": "0001193125-18-083055"
+  },
+  {
+   "name": "Tupperware Brands",
+   "cik": "0001008654",
+   "sic": "3089",
+   "researcher_8k_date": "2024-09-18",
+   "researcher_8k_accession": "0001008654-24-000068"
+  },
+  {
+   "name": "Avaya Holdings",
+   "cik": "0001418100",
+   "sic": "7372",
+   "researcher_8k_date": "2023-02-14",
+   "researcher_8k_accession": "0001193125-23-039349"
+  },
+  {
+   "name": "Invitae",
+   "cik": "0001501134",
+   "sic": "8071",
+   "researcher_8k_date": "2024-02-14",
+   "researcher_8k_accession": "0001501134-24-000016"
+  },
+  {
+   "name": "Westmoreland Coal",
+   "cik": "0000106455",
+   "sic": "1221",
+   "researcher_8k_date": "2018-10-09",
+   "researcher_8k_accession": "0001193125-18-295931"
+  }
+ ]
+}

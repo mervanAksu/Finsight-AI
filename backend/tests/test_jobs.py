@@ -108,6 +108,9 @@ def test_ingest_job_end_to_end_steps_progress_and_results(factory, monkeypatch, 
                    for c in risk["changes"] if c["change_type"] == "added")
         score = repo.load_latest_score(s, company["id"])
         assert score["total"] is not None
+        # v1.9: güvenilirlik analiz sırasında hesaplanıp skorla kaydedilir
+        assert score["reliability"]["status"] == "ok"
+        assert "fallback_tone_model" in {c["code"] for c in score["reliability"]["caveats"]}
         text_tone = next(c for c in score["components"] if c["key"] == "text_tone")
         assert text_tone["available"] is True
         docs = s.scalars(select(FilingDocument)).all()
@@ -531,10 +534,16 @@ def _slow_world(factory, tmp_path, delay: float):
     return sec, SlowSentiment(), timeline
 
 
-def test_download_overlaps_inference_same_summary_and_score(tmp_path):
+def test_download_overlaps_inference_same_summary_and_score(tmp_path, monkeypatch):
     """docs/performans-asama4.md §6.1: sonraki belge çıkarım sırasında iner; sonuç aynıdır."""
     import time
 
+    import functools
+
+    # v1.9 skor güvenilirliği (1000 örnekte ~0,5 sn) bu zamanlama ölçümünün konusu değil;
+    # 20 örnekle küçültülür ama iki yolda da gerçekten çalışır.
+    monkeypatch.setattr(jobs.reliability, "assess",
+                        functools.partial(jobs.reliability.assess, samples=20))
     delay = 0.25
     f_fast, f_slow = memory_session_factory(), memory_session_factory()
     sec_fast = FakeSec()
@@ -551,6 +560,13 @@ def test_download_overlaps_inference_same_summary_and_score(tmp_path):
         [{k: f[k] for k in keys} for f in fast["filings"]]
     assert slow["score"]["total"] == fast["score"]["total"]
     assert slow["risk"] == fast["risk"]
+    rels = []
+    for factory_ in (f_fast, f_slow):
+        with factory_() as s:
+            rels.append(repo.load_latest_score(s, repo.load_company(s, TICKER)["id"])
+                        ["reliability"])
+    assert rels[0]["status"] == "ok" and rels[0]["samples"] == 20
+    assert rels[0] == rels[1]  # iki yol aynı güvenilirlik sonucunu üretir
 
     downloads = [e for e in timeline.events if e[0] == "download" and e[3] - e[2] >= delay]
     inference = [e for e in timeline.events if e[0] == "sentiment"]

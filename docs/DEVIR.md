@@ -1,4 +1,4 @@
-# Oturum devri (30 Kasım 2026)
+# Oturum devri (2 Aralık 2026)
 
 Yeni oturum önce `CLAUDE.md`'yi, sonra bu dosyayı okur. Ayrıntı gerektiğinde yalnızca ilgili
 belgeyi açar; tüm `docs/` klasörünü baştan okumaz.
@@ -134,6 +134,25 @@ P0 inceleme bulguları (30 Kasım, ChatGPT ↔ Claude karşılaştırması; dal 
 5. Kullanıcı testi (5–8 kişi, SUS).
 6. 4. raporun yazımı (Claude Docs). Rapor 3'teki yer tutucular da doldurulmalı.
 7. LLM entegrasyonu: en son.
+
+Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v1.9):
+- ChatGPT incelemesinden çıkan plan: A (Monte Carlo yöntem belirsizliği) ve D (yanıltıcı
+  olabilecek koşul uyarıları) yapıldı. `finsight/reliability.py`; skor kaydında `reliability`;
+  arayüzde "Skor güvenilirliği" kartı. Puan, ağırlık ve eşikler değişmedi.
+- Ölçüm: `docs/olcumler/README.md` §7. Ana bulgu: aralık 8–13 puan; göstergelerin %65'i eşik
+  dışında (tavan etkisi).
+- Kullanıcının kendi veritabanında bir kez çalıştırılmalı: `python -m finsight.reliability`
+  (SEC'e gitmez; her şirkete aynı toplamlı yeni skor kaydı yazar). Çalıştırılmazsa kart
+  "yeniden analiz edin" der.
+- COHR dönem uyumsuzluğu düzeltildi (yöntem `v2.1-2026-12-ttm`, sözleşme v1.9.1): TTM'si
+  olmayan kalemde yalnızca son mali yılın yıllık değerine düşülür. Yalnızca COHR değişti:
+  58,9 → 61,6. Kullanıcının veritabanında `python -m finsight.reliability` çalışınca yeni
+  sürümle yazılır.
+- Paket B + C yapıldı (2 Aralık, dal `feat/skor-dogrulama`; ön kayıt `docs/dogrulama-plani.md`,
+  sonuç `docs/olcumler/README.md` §8). 2016 evreninden 150 şirket + 35 iflas. AUC: sonraki yıl
+  zarar 0,82, iflas 0,78; bantlar tekdüze. ROA'dan üstün değil (sonraki yıl zararda ROA daha iyi);
+  kârdan zarara geçişte Z″'dan iyi. Ağırlık / eşik değiştirilmedi. Araçlar: `finsight.backtest`,
+  `finsight.bench_validity` (+ `pit`, `academic_scores`, `validation_*`).
 
 ## Çalışma tuzakları
 

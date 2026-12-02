@@ -26,6 +26,15 @@ akışı, yatırım harcaması vb.):
 `TTM = A + YTD_cur − YTD_prior`. `YTD_cur` veya `YTD_prior` yoksa o kalem için TTM üretilmez
 (`None` + neden) ve yıllık değer kullanılır; uydurma/oranlama yapılmaz.
 
+**Geri düşüş dönem uyumu (v1.9.1, yöntem `v2.1-2026-12-ttm`; NFR-06):** TTM'si olmayan
+kalemde (süreli veya anlık) yıllık değere yalnızca o değer son mali yılın dönem sonu `E_A` ile
+(±7 gün) eşleşiyorsa düşülür; önceki değer de onun bir yıl öncesidir. Kalemin en son yıllık
+değeri `E_A`'dan eskiyse dinamik seride o kalem `None`'dır (önceki değer de `None`), neden:
+"TTM hesaplanamadı (…); son mali yıl (`E_A`) yıllık değeri yok, en son yıllık değer `<tarih>`
+(kullanılmadı)". TTM sütunundaki oran `None` + "eksik veri: <kalem>", skor göstergesi o
+kalemsiz hesaplanır; büyümenin yıllık YoY'a geri düşüşü de aynı kurala uyar. Başka etikete
+geçilmez. Yıllık sütunlar değişmez.
+
 **Anlık kalemler** (toplam varlık, özkaynak, nakit, borç, dönen varlık/borç): `E_Q` tarihli 10-Q
 bilanço değeri. Ortalama gerektiren oranlar için önceki değer `E_Q − 1 yıl` tarihli bilançodur
 (önceki yılın aynı çeyreği; `is_prior_fiscal_year` kuralı 330–400 gün aynen geçerli).
@@ -55,7 +64,9 @@ Yıllık noktalar `basis: "annual"` taşır (alan yoksa annual sayılır). Grafi
 - Skor (`compute_score`) dinamik seri üzerinde çalışır: en son nokta TTM (veya yalnızca yıllık
   varsa yıllık). Yanıtta: `basis` (`"ttm"`/`"annual"`), `as_of_period` (= `E_Q` veya `E_A`),
   `as_of_filing` (`{"form", "accession_no", "filing_date"}`), `data_through` (= `as_of_period`).
-  Ağırlıklar ve eşikler değişmez; yöntem sürümü `v1-2026-11` → `v2-2026-11-ttm`.
+  Ağırlıklar ve eşikler değişmez; yöntem sürümü `v1-2026-11` → `v2-2026-11-ttm` →
+  `v2.1-2026-12-ttm` (v1.9.1: geri düşüş dönem uyumu, §2). Eski sürümle kaydedilmiş skorlar
+  olduğu gibi gösterilir.
 - Metin tonu bileşeni: **en son** analiz edilmiş başvurunun MD&A'sı (10-K Item 7 veya daha yeni
   10-Q Part I Item 2) + en son 10-K'nın risk bölümü. Risk farkı iki son 10-K arasında kalır.
 - Analize seçilen başvurular: son iki 10-K + son 10-K'dan sonra yayımlanmış **en son** 10-Q

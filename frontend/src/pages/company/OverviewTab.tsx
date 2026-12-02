@@ -28,6 +28,7 @@ import {
 } from "../../format";
 import { componentLabel, metricLabel, useI18n } from "../../i18n";
 import type { Lang } from "../../i18n";
+import { ReliabilityCard } from "../../components/ReliabilityCard";
 import { useAsync } from "../../lib/useAsync";
 import { hrefFor } from "../../router";
 import type { KeyMetric, Overview, ScoreComponent, ScoreResponse } from "../../types";
@@ -42,11 +43,22 @@ export function OverviewTab({ ticker, overview }: { ticker: string; overview: Ov
 
   return (
     <div className="grid-12">
-      <Panel className="span-7" title={t("overview.contribTitle")} subtitle={t("overview.contribLead")}>
-        {score.state.status === "loading" && <SkeletonBlock lines={7} />}
-        {score.state.status === "error" && <ErrorCard error={score.state.error} onRetry={score.reload} />}
-        {score.state.status === "success" && <ScoreBreakdown data={score.state.data} analyzed={overview.analyzed} />}
-      </Panel>
+      <div className="span-7 stack">
+        <Panel title={t("overview.contribTitle")} subtitle={t("overview.contribLead")}>
+          {score.state.status === "loading" && <SkeletonBlock lines={7} />}
+          {score.state.status === "error" && <ErrorCard error={score.state.error} onRetry={score.reload} />}
+          {score.state.status === "success" && <ScoreBreakdown data={score.state.data} analyzed={overview.analyzed} />}
+        </Panel>
+        {/* v1.9: skor güvenilirliği (FR-11); eski sunucuda alan yok → kart yok. */}
+        {score.state.status === "success" && (
+          <ReliabilityCard
+            reliability={score.state.data.reliability ?? overview.score?.reliability}
+            band={score.state.data.band}
+            components={score.state.data.components}
+            cik={cik}
+          />
+        )}
+      </div>
 
       <Panel className="span-5" title={t("overview.keyMetrics")} subtitle={t("overview.statementLead")}>
         <table className="data-table statement">

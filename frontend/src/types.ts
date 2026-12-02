@@ -212,7 +212,40 @@ export interface ScoreQualityFields {
   total_weight?: number | null;
   applicability?: ScoreApplicability | null;
 }
-export interface ScoreSummary extends ScoreBasisFields, ScoreQualityFields {
+/** v1.9: skor güvenilirliği uyarısı (Paket D). `code` sözleşmedeki tablodan; bilinmeyen kod da gösterilir. */
+export interface ReliabilityCaveat {
+  code: string;
+  severity: "high" | "medium" | "info";
+  message: string;
+  evidence?: Record<string, unknown> | null;
+  source: FilingStamp | null;
+}
+/** v1.9: skor güvenilirliği (Paket A Monte Carlo + Paket D uyarılar). `unavailable` iken ölçüm alanları null. */
+export interface ScoreReliability {
+  status: "ok" | "unavailable";
+  reason: string | null;
+  level: "high" | "medium" | "low" | null;
+  method: string;
+  samples: number;
+  seed: number;
+  perturbation: { weight_points: number; threshold_share: number };
+  /** 5. ve 95. yüzdelik; `level` 0,9 */
+  interval: { low: number; high: number; level: number } | null;
+  band_stability: number | null;
+  /** Bant adı (Türkçe, ör. "Güçlü") → örnek payı (0–1) */
+  band_distribution: Record<string, number> | null;
+  nearest_band_edge: { edge: number; distance: number } | null;
+  saturated_indicators: string[];
+  used_indicators: number | null;
+  caveats: ReliabilityCaveat[];
+  explanation: string | null;
+  computed_with: { weights_version: string; method_version: string } | null;
+}
+/** v1.9: eski sunucuda alan hiç yoktur (kart gösterilmez). */
+export interface ScoreReliabilityField {
+  reliability?: ScoreReliability | null;
+}
+export interface ScoreSummary extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;
@@ -331,7 +364,7 @@ export interface ScoreComponent {
   indicators: ScoreIndicator[];
   explanation: string;
 }
-export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields {
+export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;

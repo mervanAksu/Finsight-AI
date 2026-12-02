@@ -31,6 +31,7 @@ from . import DISCLAIMER
 from .analyze import latest_annual_summaries
 from .edgar import item_label, pad_cik, split_items
 from .ratios import RATIO_DEFS
+from .reliability import reliability_for_view
 from .scoring import METHOD_VERSION, WEIGHTS_VERSION, applicability, coverage_fields
 from .sentiment import summarize
 from .xbrl import BASIS_ANNUAL, BASIS_TTM, DERIVED_TAG, METRIC_LABELS, METRICS, yoy_ratio
@@ -376,7 +377,8 @@ def score_notes(companies: Sequence[dict]) -> list[str]:
 
 def score_view(score: dict | None, company: dict | None = None) -> dict:
     """GET /score: skor yoksa 200 ile total=None, components=[]. v1.6: kapsam ve
-    uygulanabilirlik alanları (company verilirse SIC'e göre)."""
+    uygulanabilirlik alanları (company verilirse SIC'e göre). v1.9: ``reliability`` kayıtlı
+    skordan okunur; v1.9 öncesi kayıtta veya toplam None ise ``unavailable`` (FR-11, NFR-06)."""
     if not score:
         return {"total": None, "band": None, "as_of_period": None,
                 "weights_version": WEIGHTS_VERSION, "components": [],
@@ -384,6 +386,7 @@ def score_view(score: dict | None, company: dict | None = None) -> dict:
                 "basis": None, "as_of_filing": None, "data_through": None,
                 "method_version": METHOD_VERSION, "basis_notes": [],
                 **score_quality(None, company),
+                "reliability": reliability_for_view(None),
                 "disclaimer": DISCLAIMER}
     out = {
         "total": score.get("total"),
@@ -395,6 +398,7 @@ def score_view(score: dict | None, company: dict | None = None) -> dict:
         "explanation": score.get("explanation"),
         **score_basis(score),
         **score_quality(score, company),
+        "reliability": reliability_for_view(score),
         "disclaimer": DISCLAIMER,
     }
     return json_safe(out)
@@ -583,7 +587,8 @@ def overview_view(company: dict, facts: dict[str, list[dict]], score: dict | Non
         score_part = {"total": _num(score.get("total")), "band": score.get("band"),
                       "as_of_period": _iso(score.get("as_of_period")),
                       **{k: v for k, v in score_basis(score).items() if k != "basis_notes"},
-                      **score_quality(score, company)}
+                      **score_quality(score, company),
+                      "reliability": reliability_for_view(score)}
     if latest_filing is None:
         latest_filing = next((f for f in filings if f.get("analyzed")), None)
     return json_safe({

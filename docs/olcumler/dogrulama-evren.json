@@ -1,0 +1,1984 @@
+{
+ "year": 2016,
+ "form": "10-K",
+ "seed": 20261202,
+ "target": 150,
+ "required_fiscal_years": [
+  2015,
+  2016
+ ],
+ "method": "CIK sıralı aday listesinin tohumlu permütasyonunda sırayla süzgeç; geçen ilk 'target' aday (süzgeçten geçenlerden basit rastgele örnekle eşdeğer dağılım)",
+ "candidates_total": 7373,
+ "examined": 363,
+ "filter_counts": {
+  "sic_missing": 6,
+  "financial_sic": 122,
+  "xbrl_missing": 85
+ },
+ "passed": 150,
+ "retries_used": 0,
+ "short_of_target": false,
+ "companies": [
+  {
+   "cik": "0000020740",
+   "name": "CLARCOR INC.",
+   "sic": "3714",
+   "first_10k_filed": "2016-01-22"
+  },
+  {
+   "cik": "0001585689",
+   "name": "Hilton Worldwide Holdings Inc.",
+   "sic": "7011",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0000879703",
+   "name": "Paybox Corp.",
+   "sic": "7373",
+   "first_10k_filed": "2016-03-22"
+  },
+  {
+   "cik": "0001087294",
+   "name": "CUMBERLAND PHARMACEUTICALS INC",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-14"
+  },
+  {
+   "cik": "0000921299",
+   "name": "KYNTRA BIO, INC.",
+   "sic": "2834",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0001378706",
+   "name": "AMERICAN DG ENERGY INC",
+   "sic": "4931",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0000004904",
+   "name": "AMERICAN ELECTRIC POWER CO INC",
+   "sic": "4911",
+   "first_10k_filed": "2016-02-24"
+  },
+  {
+   "cik": "0000884614",
+   "name": "UGI CORP /PA/",
+   "sic": "4932",
+   "first_10k_filed": "2016-11-22"
+  },
+  {
+   "cik": "0001402371",
+   "name": "ELRAY RESOURCES, INC.",
+   "sic": "7372",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001163739",
+   "name": "NABORS INDUSTRIES LTD",
+   "sic": "1381",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0001474432",
+   "name": "Everpure, Inc.",
+   "sic": "3572",
+   "first_10k_filed": "2016-03-25"
+  },
+  {
+   "cik": "0000922358",
+   "name": "FERRELLGAS PARTNERS L P",
+   "sic": "5900",
+   "first_10k_filed": "2016-09-28"
+  },
+  {
+   "cik": "0000002178",
+   "name": "ADAMS RESOURCES & ENERGY, INC.",
+   "sic": "5172",
+   "first_10k_filed": "2016-03-11"
+  },
+  {
+   "cik": "0001368148",
+   "name": "ATHERSYS, INC / NEW",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-11"
+  },
+  {
+   "cik": "0000109657",
+   "name": "GT Biopharma, Inc.",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001123360",
+   "name": "GLOBAL PAYMENTS INC",
+   "sic": "7389",
+   "first_10k_filed": "2016-07-28"
+  },
+  {
+   "cik": "0000891482",
+   "name": "FULL HOUSE RESORTS INC",
+   "sic": "7011",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0000812306",
+   "name": "PROCYON CORP",
+   "sic": "2834",
+   "first_10k_filed": "2016-09-28"
+  },
+  {
+   "cik": "0001571123",
+   "name": "Science Applications International Corp",
+   "sic": "7373",
+   "first_10k_filed": "2016-03-29"
+  },
+  {
+   "cik": "0001574815",
+   "name": "BMC STOCK HOLDINGS, INC.",
+   "sic": "5211",
+   "first_10k_filed": "2016-03-15"
+  },
+  {
+   "cik": "0001094084",
+   "name": "TELKONET INC",
+   "sic": "3822",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001487371",
+   "name": "GenMark Diagnostics, Inc.",
+   "sic": "3841",
+   "first_10k_filed": "2016-02-23"
+  },
+  {
+   "cik": "0001511735",
+   "name": "YAPPN CORP.",
+   "sic": "5000",
+   "first_10k_filed": "2016-08-18"
+  },
+  {
+   "cik": "0000065270",
+   "name": "METHODE ELECTRONICS INC",
+   "sic": "3678",
+   "first_10k_filed": "2016-06-23"
+  },
+  {
+   "cik": "0001254699",
+   "name": "QVC Group, Inc.",
+   "sic": "5961",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0001419793",
+   "name": "ORIGINCLEAR, INC.",
+   "sic": "3559",
+   "first_10k_filed": "2016-04-04"
+  },
+  {
+   "cik": "0000934473",
+   "name": "GENVEC INC",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-09"
+  },
+  {
+   "cik": "0000732717",
+   "name": "AT&T INC.",
+   "sic": "4813",
+   "first_10k_filed": "2016-02-18"
+  },
+  {
+   "cik": "0001552000",
+   "name": "MPLX LP",
+   "sic": "4610",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0001506928",
+   "name": "Avinger Inc",
+   "sic": "3841",
+   "first_10k_filed": "2016-03-08"
+  },
+  {
+   "cik": "0000880807",
+   "name": "AMERICAN SUPERCONDUCTOR CORP /DE/",
+   "sic": "3621",
+   "first_10k_filed": "2016-05-31"
+  },
+  {
+   "cik": "0001424657",
+   "name": "Cuentas Inc.",
+   "sic": "5140",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0001361937",
+   "name": "Harvest Oil & Gas Corp.",
+   "sic": "1311",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0001090872",
+   "name": "AGILENT TECHNOLOGIES, INC.",
+   "sic": "3826",
+   "first_10k_filed": "2016-12-20"
+  },
+  {
+   "cik": "0001321732",
+   "name": "Penumbra Inc",
+   "sic": "3841",
+   "first_10k_filed": "2016-03-08"
+  },
+  {
+   "cik": "0001431372",
+   "name": "Gastar Exploration Inc.",
+   "sic": "1311",
+   "first_10k_filed": "2016-03-10"
+  },
+  {
+   "cik": "0001084869",
+   "name": "1 800 FLOWERS COM INC",
+   "sic": "5990",
+   "first_10k_filed": "2016-09-16"
+  },
+  {
+   "cik": "0001463389",
+   "name": "ATEL 14, LLC",
+   "sic": "7359",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0000717423",
+   "name": "MURPHY OIL CORP",
+   "sic": "1311",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0001005229",
+   "name": "COLUMBUS MCKINNON CORP",
+   "sic": "3531",
+   "first_10k_filed": "2016-06-01"
+  },
+  {
+   "cik": "0000700841",
+   "name": "RCM TECHNOLOGIES, INC.",
+   "sic": "7363",
+   "first_10k_filed": "2016-03-02"
+  },
+  {
+   "cik": "0000009892",
+   "name": "BARD C R INC /NJ/",
+   "sic": "3841",
+   "first_10k_filed": "2016-02-12"
+  },
+  {
+   "cik": "0001557376",
+   "name": "Zeo ScientifiX, Inc.",
+   "sic": "2836",
+   "first_10k_filed": "2016-06-22"
+  },
+  {
+   "cik": "0000715812",
+   "name": "BIOSYNERGY INC",
+   "sic": "3829",
+   "first_10k_filed": "2016-07-28"
+  },
+  {
+   "cik": "0001024478",
+   "name": "ROCKWELL AUTOMATION, INC",
+   "sic": "3829",
+   "first_10k_filed": "2016-11-15"
+  },
+  {
+   "cik": "0001431074",
+   "name": "Bergio International, Inc.",
+   "sic": "3910",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001047127",
+   "name": "AMKOR TECHNOLOGY, INC.",
+   "sic": "3674",
+   "first_10k_filed": "2016-02-22"
+  },
+  {
+   "cik": "0001411688",
+   "name": "Container Store Group, Inc.",
+   "sic": "5700",
+   "first_10k_filed": "2016-05-10"
+  },
+  {
+   "cik": "0001168663",
+   "name": "AMANASU TECHNO HOLDINGS CORP",
+   "sic": "3751",
+   "first_10k_filed": "2016-03-31"
+  },
+  {
+   "cik": "0001076682",
+   "name": "POLARITYTE, INC.",
+   "sic": "2836",
+   "first_10k_filed": "2016-01-29"
+  },
+  {
+   "cik": "0001603494",
+   "name": "PeerLogix, Inc.",
+   "sic": "7374",
+   "first_10k_filed": "2016-04-14"
+  },
+  {
+   "cik": "0001273636",
+   "name": "APPLIED GENETIC TECHNOLOGIES CORP",
+   "sic": "2836",
+   "first_10k_filed": "2016-09-12"
+  },
+  {
+   "cik": "0001612851",
+   "name": "Palayan Resources, Inc.",
+   "sic": "1040",
+   "first_10k_filed": "2016-06-29"
+  },
+  {
+   "cik": "0001455926",
+   "name": "IRONCLAD ENCRYPTION Corp",
+   "sic": "7372",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001285550",
+   "name": "ClearPoint Neuro, Inc.",
+   "sic": "3841",
+   "first_10k_filed": "2016-03-25"
+  },
+  {
+   "cik": "0000023111",
+   "name": "COMPUTER TASK GROUP INC",
+   "sic": "7371",
+   "first_10k_filed": "2016-02-23"
+  },
+  {
+   "cik": "0001385818",
+   "name": "AYTU BIOPHARMA, INC",
+   "sic": "2834",
+   "first_10k_filed": "2016-09-01"
+  },
+  {
+   "cik": "0001502966",
+   "name": "Hypha Labs, Inc.",
+   "sic": "8734",
+   "first_10k_filed": "2016-01-13"
+  },
+  {
+   "cik": "0000093556",
+   "name": "STANLEY BLACK & DECKER, INC.",
+   "sic": "3420",
+   "first_10k_filed": "2016-02-19"
+  },
+  {
+   "cik": "0001607678",
+   "name": "Viking Therapeutics, Inc.",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-08"
+  },
+  {
+   "cik": "0000026780",
+   "name": "DANA Inc",
+   "sic": "3714",
+   "first_10k_filed": "2016-02-18"
+  },
+  {
+   "cik": "0001460329",
+   "name": "Fluent, Inc.",
+   "sic": "7310",
+   "first_10k_filed": "2016-03-18"
+  },
+  {
+   "cik": "0001105533",
+   "name": "ARGOS THERAPEUTICS INC",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0000047111",
+   "name": "HERSHEY CO",
+   "sic": "2060",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0001311538",
+   "name": "Castle Brands Inc",
+   "sic": "2080",
+   "first_10k_filed": "2016-06-14"
+  },
+  {
+   "cik": "0001357371",
+   "name": "Breitburn Energy Partners LP",
+   "sic": "1311",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0000048898",
+   "name": "HUBBELL INC",
+   "sic": "3670",
+   "first_10k_filed": "2016-02-18"
+  },
+  {
+   "cik": "0000796343",
+   "name": "ADOBE INC.",
+   "sic": "7372",
+   "first_10k_filed": "2016-01-19"
+  },
+  {
+   "cik": "0001325879",
+   "name": "AVEO PHARMACEUTICALS, INC.",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-15"
+  },
+  {
+   "cik": "0000906163",
+   "name": "NVR INC",
+   "sic": "1531",
+   "first_10k_filed": "2016-02-17"
+  },
+  {
+   "cik": "0001543623",
+   "name": "US NUCLEAR CORP.",
+   "sic": "3829",
+   "first_10k_filed": "2016-04-14"
+  },
+  {
+   "cik": "0001169055",
+   "name": "Noble Finance Co",
+   "sic": "1381",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0001415624",
+   "name": "YuMe Inc",
+   "sic": "7311",
+   "first_10k_filed": "2016-03-10"
+  },
+  {
+   "cik": "0001330421",
+   "name": "Bazaarvoice Inc",
+   "sic": "7372",
+   "first_10k_filed": "2016-06-20"
+  },
+  {
+   "cik": "0000355999",
+   "name": "ESSENDANT INC",
+   "sic": "5110",
+   "first_10k_filed": "2016-02-19"
+  },
+  {
+   "cik": "0000076321",
+   "name": "PARKER DRILLING CO /DE/",
+   "sic": "1381",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0001368365",
+   "name": "REMARK HOLDINGS, INC.",
+   "sic": "4899",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001636519",
+   "name": "MSG Knickerbockers Corp.",
+   "sic": "7990",
+   "first_10k_filed": "2016-08-19"
+  },
+  {
+   "cik": "0000018230",
+   "name": "CATERPILLAR INC",
+   "sic": "3531",
+   "first_10k_filed": "2016-02-16"
+  },
+  {
+   "cik": "0001526520",
+   "name": "TripAdvisor, Inc.",
+   "sic": "7370",
+   "first_10k_filed": "2016-02-18"
+  },
+  {
+   "cik": "0001586495",
+   "name": "Leet Technology Inc.",
+   "sic": "7372",
+   "first_10k_filed": "2016-04-14"
+  },
+  {
+   "cik": "0001506307",
+   "name": "KINDER MORGAN, INC.",
+   "sic": "4922",
+   "first_10k_filed": "2016-02-16"
+  },
+  {
+   "cik": "0001119897",
+   "name": "PCT LTD",
+   "sic": "3590",
+   "first_10k_filed": "2016-03-29"
+  },
+  {
+   "cik": "0001579684",
+   "name": "USA TODAY Co., Inc.",
+   "sic": "2711",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0001649989",
+   "name": "Outlook Therapeutics, Inc.",
+   "sic": "2836",
+   "first_10k_filed": "2016-12-29"
+  },
+  {
+   "cik": "0001590877",
+   "name": "REGENXBIO Inc.",
+   "sic": "2836",
+   "first_10k_filed": "2016-03-03"
+  },
+  {
+   "cik": "0001621434",
+   "name": "Black Stone Minerals, L.P.",
+   "sic": "1311",
+   "first_10k_filed": "2016-03-08"
+  },
+  {
+   "cik": "0001364962",
+   "name": "IMPERVA INC",
+   "sic": "7372",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0001599617",
+   "name": "DNOW Inc.",
+   "sic": "3533",
+   "first_10k_filed": "2016-02-23"
+  },
+  {
+   "cik": "0000929887",
+   "name": "APOLLO EDUCATION GROUP INC",
+   "sic": "8200",
+   "first_10k_filed": "2016-10-20"
+  },
+  {
+   "cik": "0001518832",
+   "name": "WPX ENERGY, INC.",
+   "sic": "1311",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0001392380",
+   "name": "Gevo, Inc.",
+   "sic": "2860",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0000034563",
+   "name": "FARMER BROTHERS CO",
+   "sic": "2090",
+   "first_10k_filed": "2016-09-14"
+  },
+  {
+   "cik": "0000067279",
+   "name": "MOCON INC",
+   "sic": "3829",
+   "first_10k_filed": "2016-03-04"
+  },
+  {
+   "cik": "0001019849",
+   "name": "PENSKE AUTOMOTIVE GROUP, INC.",
+   "sic": "5500",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0001022705",
+   "name": "TESCO CORP",
+   "sic": "3533",
+   "first_10k_filed": "2016-03-04"
+  },
+  {
+   "cik": "0000890543",
+   "name": "INTERNATIONAL BARRIER TECHNOLOGY INC",
+   "sic": "2890",
+   "first_10k_filed": "2016-09-28"
+  },
+  {
+   "cik": "0000059440",
+   "name": "VECTOR GROUP LTD",
+   "sic": "2111",
+   "first_10k_filed": "2016-03-08"
+  },
+  {
+   "cik": "0001398137",
+   "name": "Generation Alpha, Inc.",
+   "sic": "7380",
+   "first_10k_filed": "2016-04-06"
+  },
+  {
+   "cik": "0001547638",
+   "name": "Southcross Energy Partners LLC",
+   "sic": "4922",
+   "first_10k_filed": "2016-04-14"
+  },
+  {
+   "cik": "0001373715",
+   "name": "ServiceNow, Inc.",
+   "sic": "7372",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0000893538",
+   "name": "SM Energy Co",
+   "sic": "1311",
+   "first_10k_filed": "2016-02-24"
+  },
+  {
+   "cik": "0000842023",
+   "name": "BIO-TECHNE Corp",
+   "sic": "2836",
+   "first_10k_filed": "2016-08-29"
+  },
+  {
+   "cik": "0000823277",
+   "name": "CHS INC",
+   "sic": "5150",
+   "first_10k_filed": "2016-11-03"
+  },
+  {
+   "cik": "0001660156",
+   "name": "Worldwide Specialty Chemicals Inc.",
+   "sic": "5160",
+   "first_10k_filed": "2016-03-18"
+  },
+  {
+   "cik": "0000886035",
+   "name": "GENERAL CABLE CORP /DE/",
+   "sic": "3357",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0000843006",
+   "name": "ACCESS Newswire Inc.",
+   "sic": "8742",
+   "first_10k_filed": "2016-03-03"
+  },
+  {
+   "cik": "0001125264",
+   "name": "ATEL CAPITAL EQUIPMENT FUND IX LLC",
+   "sic": "7359",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0000061986",
+   "name": "MANITOWOC CO INC",
+   "sic": "3531",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0001067294",
+   "name": "CRACKER BARREL OLD COUNTRY STORE, INC",
+   "sic": "5812",
+   "first_10k_filed": "2016-09-26"
+  },
+  {
+   "cik": "0001611046",
+   "name": "ModuLink Inc.",
+   "sic": "7000",
+   "first_10k_filed": "2016-04-15"
+  },
+  {
+   "cik": "0001357971",
+   "name": "Energy Services of America CORP",
+   "sic": "1623",
+   "first_10k_filed": "2016-12-15"
+  },
+  {
+   "cik": "0000029905",
+   "name": "DOVER Corp",
+   "sic": "3530",
+   "first_10k_filed": "2016-02-12"
+  },
+  {
+   "cik": "0000920321",
+   "name": "CENVEO, INC",
+   "sic": "2670",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0001057379",
+   "name": "HACKETT GROUP, INC.",
+   "sic": "8742",
+   "first_10k_filed": "2016-03-16"
+  },
+  {
+   "cik": "0001388180",
+   "name": "Novus Robotics Inc.",
+   "sic": "3540",
+   "first_10k_filed": "2016-04-20"
+  },
+  {
+   "cik": "0000840489",
+   "name": "FirstCash Holdings, Inc.",
+   "sic": "5900",
+   "first_10k_filed": "2016-02-17"
+  },
+  {
+   "cik": "0001514991",
+   "name": "AMC Global Media Inc.",
+   "sic": "4841",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0001518461",
+   "name": "AmpliTech Group, Inc.",
+   "sic": "3669",
+   "first_10k_filed": "2016-03-31"
+  },
+  {
+   "cik": "0001302946",
+   "name": "TWO RIVERS WATER & FARMING Co",
+   "sic": "0100",
+   "first_10k_filed": "2016-03-28"
+  },
+  {
+   "cik": "0000849869",
+   "name": "SILGAN HOLDINGS INC",
+   "sic": "3411",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0000066740",
+   "name": "3M CO",
+   "sic": "3841",
+   "first_10k_filed": "2016-02-11"
+  },
+  {
+   "cik": "0001660690",
+   "name": "Versum Materials, Inc.",
+   "sic": "2890",
+   "first_10k_filed": "2016-12-21"
+  },
+  {
+   "cik": "0001544229",
+   "name": "Engility Holdings, Inc.",
+   "sic": "8711",
+   "first_10k_filed": "2016-03-08"
+  },
+  {
+   "cik": "0001517022",
+   "name": "Akebia Therapeutics, Inc.",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-14"
+  },
+  {
+   "cik": "0000027093",
+   "name": "U.S. GOLD CORP.",
+   "sic": "1000",
+   "first_10k_filed": "2016-07-29"
+  },
+  {
+   "cik": "0001441849",
+   "name": "CLOUD PEAK ENERGY INC.",
+   "sic": "1221",
+   "first_10k_filed": "2016-02-18"
+  },
+  {
+   "cik": "0000808362",
+   "name": "Baker Hughes Holdings LLC",
+   "sic": "3533",
+   "first_10k_filed": "2016-02-17"
+  },
+  {
+   "cik": "0001260221",
+   "name": "TransDigm Group INC",
+   "sic": "3728",
+   "first_10k_filed": "2016-11-15"
+  },
+  {
+   "cik": "0001005699",
+   "name": "MAGICJACK VOCALTEC LTD",
+   "sic": "4813",
+   "first_10k_filed": "2016-03-15"
+  },
+  {
+   "cik": "0000891024",
+   "name": "PATTERSON COMPANIES, INC.",
+   "sic": "5047",
+   "first_10k_filed": "2016-06-29"
+  },
+  {
+   "cik": "0001660719",
+   "name": "Old API Wind-down Ltd.",
+   "sic": "2834",
+   "first_10k_filed": "2016-03-15"
+  },
+  {
+   "cik": "0000315374",
+   "name": "HURCO COMPANIES INC",
+   "sic": "3823",
+   "first_10k_filed": "2016-01-08"
+  },
+  {
+   "cik": "0001429393",
+   "name": "Trutankless, Inc.",
+   "sic": "3630",
+   "first_10k_filed": "2016-05-09"
+  },
+  {
+   "cik": "0000107833",
+   "name": "WISCONSIN PUBLIC SERVICE CORP",
+   "sic": "4931",
+   "first_10k_filed": "2016-02-26"
+  },
+  {
+   "cik": "0001368308",
+   "name": "Highpower International, Inc.",
+   "sic": "3690",
+   "first_10k_filed": "2016-03-29"
+  },
+  {
+   "cik": "0001013462",
+   "name": "ANSYS INC",
+   "sic": "7372",
+   "first_10k_filed": "2016-02-25"
+  },
+  {
+   "cik": "0001592288",
+   "name": "Dimension Therapeutics, Inc.",
+   "sic": "2836",
+   "first_10k_filed": "2016-03-24"
+  },
+  {
+   "cik": "0001441693",
+   "name": "Pro Farm Group, Inc.",
+   "sic": "2870",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001396033",
+   "name": "LL Flooring Holdings, Inc.",
+   "sic": "5211",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0001483510",
+   "name": "EXP OldCo Winddown, Inc.",
+   "sic": "5600",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0000897078",
+   "name": "Resonate Blends, Inc.",
+   "sic": "7372",
+   "first_10k_filed": "2016-05-31"
+  },
+  {
+   "cik": "0001494162",
+   "name": "KinerjaPay Corp.",
+   "sic": "3674",
+   "first_10k_filed": "2016-02-11"
+  },
+  {
+   "cik": "0001157377",
+   "name": "ADVISORY BOARD CO",
+   "sic": "8741",
+   "first_10k_filed": "2016-03-11"
+  },
+  {
+   "cik": "0001557340",
+   "name": "Optec International, Inc.",
+   "sic": "2834",
+   "first_10k_filed": "2016-09-28"
+  },
+  {
+   "cik": "0001114483",
+   "name": "Integer Holdings Corp",
+   "sic": "3845",
+   "first_10k_filed": "2016-03-01"
+  },
+  {
+   "cik": "0000849146",
+   "name": "Lifevantage Corp",
+   "sic": "2834",
+   "first_10k_filed": "2016-12-12"
+  },
+  {
+   "cik": "0000885306",
+   "name": "CYNOSURE INC",
+   "sic": "3845",
+   "first_10k_filed": "2016-02-29"
+  },
+  {
+   "cik": "0001447380",
+   "name": "MOBIVITY HOLDINGS CORP.",
+   "sic": "7372",
+   "first_10k_filed": "2016-03-30"
+  },
+  {
+   "cik": "0001428336",
+   "name": "HEALTHEQUITY, INC.",
+   "sic": "7389",
+   "first_10k_filed": "2016-03-31"
+  }
+ ],
+ "rejected": [
+  {
+   "cik": "0001210227",
+   "reason": "financial_sic",
+   "sic": "6021"
+  },
+  {
+   "cik": "0001609714",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000726516",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001380412",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001622893",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001502555",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001338242",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001322554",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001033012",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0001424812",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0000719220",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001582982",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001422143",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001502630",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0000844059",
+   "reason": "financial_sic",
+   "sic": "6500"
+  },
+  {
+   "cik": "0001502152",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue, net_income"
+  },
+  {
+   "cik": "0001267753",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001380393",
+   "reason": "financial_sic",
+   "sic": "6282"
+  },
+  {
+   "cik": "0001088034",
+   "reason": "financial_sic",
+   "sic": "6099"
+  },
+  {
+   "cik": "0001521549",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001114927",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0000910679",
+   "reason": "financial_sic",
+   "sic": "6036"
+  },
+  {
+   "cik": "0001123270",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0001168213",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001063761",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001586099",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001528172",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue"
+  },
+  {
+   "cik": "0001398659",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0000049648",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue, net_income, total_assets; FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001099568",
+   "reason": "financial_sic",
+   "sic": "6799"
+  },
+  {
+   "cik": "0001590717",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001473597",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: net_income; FY2016: net_income"
+  },
+  {
+   "cik": "0000086312",
+   "reason": "financial_sic",
+   "sic": "6331"
+  },
+  {
+   "cik": "0001576709",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001487428",
+   "reason": "sic_missing"
+  },
+  {
+   "cik": "0001522699",
+   "reason": "financial_sic",
+   "sic": "6221"
+  },
+  {
+   "cik": "0001585790",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001501570",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0000828916",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001476045",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001549785",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000086759",
+   "reason": "financial_sic",
+   "sic": "6500"
+  },
+  {
+   "cik": "0001644889",
+   "reason": "financial_sic",
+   "sic": "6770"
+  },
+  {
+   "cik": "0001042729",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0000864270",
+   "reason": "financial_sic",
+   "sic": "6141"
+  },
+  {
+   "cik": "0000884731",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001655591",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001636513",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001428389",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0000034115",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001123316",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001321741",
+   "reason": "sic_missing"
+  },
+  {
+   "cik": "0001011835",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001285701",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001452872",
+   "reason": "financial_sic",
+   "sic": "6794"
+  },
+  {
+   "cik": "0001099219",
+   "reason": "financial_sic",
+   "sic": "6311"
+  },
+  {
+   "cik": "0001036960",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001227025",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001490906",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0000931182",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001409253",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001563166",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001264157",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001308547",
+   "reason": "financial_sic",
+   "sic": "6794"
+  },
+  {
+   "cik": "0000051253",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001603811",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001037189",
+   "reason": "financial_sic",
+   "sic": "6221"
+  },
+  {
+   "cik": "0001560194",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001070750",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001654785",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001499717",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue, net_income"
+  },
+  {
+   "cik": "0000833795",
+   "reason": "financial_sic",
+   "sic": "6500"
+  },
+  {
+   "cik": "0000720672",
+   "reason": "financial_sic",
+   "sic": "6211"
+  },
+  {
+   "cik": "0001156445",
+   "reason": "financial_sic",
+   "sic": "6513"
+  },
+  {
+   "cik": "0001094738",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001283596",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000091668",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0000829114",
+   "reason": "financial_sic",
+   "sic": "6500"
+  },
+  {
+   "cik": "0001649934",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001607549",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001023844",
+   "reason": "financial_sic",
+   "sic": "6200"
+  },
+  {
+   "cik": "0001489300",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001575051",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001519955",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001655008",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001515673",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001067983",
+   "reason": "financial_sic",
+   "sic": "6331"
+  },
+  {
+   "cik": "0001216752",
+   "reason": "financial_sic",
+   "sic": "6141"
+  },
+  {
+   "cik": "0001652101",
+   "reason": "financial_sic",
+   "sic": "6770"
+  },
+  {
+   "cik": "0001361248",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001604119",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001556541",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001409175",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001006028",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001329842",
+   "reason": "financial_sic",
+   "sic": "6111"
+  },
+  {
+   "cik": "0001358654",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001553830",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001340909",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001583077",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001565821",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001493225",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0000899629",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001267565",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0000108985",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001430174",
+   "reason": "financial_sic",
+   "sic": "6770"
+  },
+  {
+   "cik": "0001566328",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001023860",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001018003",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001498311",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000912593",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001487730",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001592782",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue"
+  },
+  {
+   "cik": "0001598646",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001165002",
+   "reason": "financial_sic",
+   "sic": "6282"
+  },
+  {
+   "cik": "0000039263",
+   "reason": "financial_sic",
+   "sic": "6021"
+  },
+  {
+   "cik": "0001163348",
+   "reason": "financial_sic",
+   "sic": "6331"
+  },
+  {
+   "cik": "0001547355",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001590181",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001358483",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001653542",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000844143",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001333170",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001099941",
+   "reason": "sic_missing"
+  },
+  {
+   "cik": "0001623024",
+   "reason": "financial_sic",
+   "sic": "6770"
+  },
+  {
+   "cik": "0001499268",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0000899689",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001577310",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001527531",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001048055",
+   "reason": "financial_sic",
+   "sic": "6500"
+  },
+  {
+   "cik": "0000857949",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue"
+  },
+  {
+   "cik": "0001037540",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0000355019",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: total_assets; FY2016: total_assets"
+  },
+  {
+   "cik": "0001083848",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0000106170",
+   "reason": "xbrl_missing",
+   "detail": "companyfacts yok"
+  },
+  {
+   "cik": "0001029730",
+   "reason": "financial_sic",
+   "sic": "6211"
+  },
+  {
+   "cik": "0001520358",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001495932",
+   "reason": "financial_sic",
+   "sic": "6531"
+  },
+  {
+   "cik": "0001320414",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0000776901",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001297587",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001552033",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001578732",
+   "reason": "financial_sic",
+   "sic": "6531"
+  },
+  {
+   "cik": "0001605481",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue"
+  },
+  {
+   "cik": "0001598893",
+   "reason": "sic_missing"
+  },
+  {
+   "cik": "0001631055",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000893958",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000842162",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001502629",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0000707179",
+   "reason": "financial_sic",
+   "sic": "6021"
+  },
+  {
+   "cik": "0000828530",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0000723533",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue, total_assets; FY2016: revenue, total_assets"
+  },
+  {
+   "cik": "0001631001",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001469284",
+   "reason": "financial_sic",
+   "sic": "6770"
+  },
+  {
+   "cik": "0000035527",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001609319",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: net_income; FY2016: net_income"
+  },
+  {
+   "cik": "0001212545",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001527383",
+   "reason": "financial_sic",
+   "sic": "6029"
+  },
+  {
+   "cik": "0001567572",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001168165",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue, net_income, total_assets; FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001310383",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001621990",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000053320",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001403256",
+   "reason": "financial_sic",
+   "sic": "6282"
+  },
+  {
+   "cik": "0001567980",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001425627",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001536226",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000039677",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001656681",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000946647",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0001416265",
+   "reason": "financial_sic",
+   "sic": "6199"
+  },
+  {
+   "cik": "0000081318",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001621368",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001492658",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001351345",
+   "reason": "financial_sic",
+   "sic": "6799"
+  },
+  {
+   "cik": "0001536089",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue"
+  },
+  {
+   "cik": "0001639353",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000060086",
+   "reason": "financial_sic",
+   "sic": "6331"
+  },
+  {
+   "cik": "0001585389",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001516559",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001643550",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001563756",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001141807",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0001589644",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0001354371",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000012400",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue, net_income; FY2016: net_income"
+  },
+  {
+   "cik": "0001365388",
+   "reason": "financial_sic",
+   "sic": "6770"
+  },
+  {
+   "cik": "0001371489",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001342936",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001655153",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000759944",
+   "reason": "financial_sic",
+   "sic": "6022"
+  },
+  {
+   "cik": "0000916365",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0000313143",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue"
+  },
+  {
+   "cik": "0001328237",
+   "reason": "financial_sic",
+   "sic": "6221"
+  },
+  {
+   "cik": "0001313918",
+   "reason": "financial_sic",
+   "sic": "6199"
+  },
+  {
+   "cik": "0001485176",
+   "reason": "financial_sic",
+   "sic": "6036"
+  },
+  {
+   "cik": "0001588272",
+   "reason": "sic_missing"
+  },
+  {
+   "cik": "0000354260",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0000931755",
+   "reason": "financial_sic",
+   "sic": "6500"
+  },
+  {
+   "cik": "0001589061",
+   "reason": "financial_sic",
+   "sic": "6512"
+  },
+  {
+   "cik": "0001580485",
+   "reason": "financial_sic",
+   "sic": "6770"
+  },
+  {
+   "cik": "0001629137",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001381668",
+   "reason": "financial_sic",
+   "sic": "6035"
+  },
+  {
+   "cik": "0000746598",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0000074208",
+   "reason": "financial_sic",
+   "sic": "6798"
+  },
+  {
+   "cik": "0001034563",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001307969",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001024305",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001593773",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue; FY2016: revenue"
+  },
+  {
+   "cik": "0001561206",
+   "reason": "xbrl_missing",
+   "detail": "FY2016: revenue"
+  },
+  {
+   "cik": "0001490349",
+   "reason": "sic_missing"
+  },
+  {
+   "cik": "0001656047",
+   "reason": "financial_sic",
+   "sic": "6189"
+  },
+  {
+   "cik": "0000934445",
+   "reason": "xbrl_missing",
+   "detail": "FY2015: revenue, net_income, total_assets; FY2016: revenue, net_income, total_assets"
+  },
+  {
+   "cik": "0001522420",
+   "reason": "financial_sic",
+   "sic": "6022"
+  }
+ ]
+}

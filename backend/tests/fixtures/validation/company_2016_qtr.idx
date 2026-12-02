@@ -1,0 +1,20 @@
+Description:           Master Index of EDGAR Dissemination Feed by Company Name
+Last Data Received:    March 31, 2016
+Comments:              webmaster@sec.gov
+Anonymous FTP:         ftp://ftp.sec.gov/edgar/
+
+
+
+
+Company Name                                                  Form Type   CIK         Date Filed  File Name
+---------------------------------------------------------------------------------------------------------------------------------------------
+                                                              485BPOS          1593547     2016-02-26  edgar/data/1593547/00000001593547-16-000001.txt         
+Example Alpha Manufacturing Corp                              10-K             901         2016-03-01  edgar/data/901/0000000901-16-000001.txt         
+Example Alpha Manufacturing Corp                              10-Q             901         2016-05-01  edgar/data/901/0000000901-16-000001.txt         
+Example Beta Bank Corp                                        10-K             902         2016-03-02  edgar/data/902/0000000902-16-000001.txt         
+Example Gamma Retail Corp                                     NT 10-K          903         2016-03-30  edgar/data/903/0000000903-16-000001.txt         
+Example Gamma Retail Corp                                     10-K             903         2016-04-12  edgar/data/903/0000000903-16-000001.txt         
+Example Delta Holdings Corp                                   10-K/A           904         2016-03-05  edgar/data/904/0000000904-16-000001.txt         
+Example Epsilon Software Corp                                 10-K             905         2016-02-20  edgar/data/905/0000000905-16-000001.txt         
+Example Epsilon Software Corp                                 10-K             905         2016-11-20  edgar/data/905/0000000905-16-000001.txt         
+Example Zeta Shell Corp                                       10-K405          906         2016-02-20  edgar/data/906/0000000906-16-000001.txt         
