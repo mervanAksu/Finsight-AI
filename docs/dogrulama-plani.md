@@ -152,6 +152,10 @@ kullanılmaz.
   - Ana evrende veri toplama hatası (`errors`) varsa sonuç raporunun başında belirtilir.
   - Sınırlılık: iflastan sonra kabuk kalan şirketlerin güncel SIC'i 6770'e (blank check)
     dönebilir ve finans süzgecinde dışlanır; bu sayı evren dosyasından raporlanır.
+- 2 Aralık 2026, **sonuçlar görüldükten sonra (dış inceleme):** O3'teki "en az 10 olaylı şirket"
+  kuralı `backtest.py`'ye eklendi (sonuçlar değişmez). `collect_all` yalnızca 429 / 403 / 5xx / ağ
+  hatasında yeniden dener. Eksik veriyle yazılan sonuç JSON'u `incomplete: true` taşır. Evren
+  seçimindeki PIT eksiği sınırlılık olarak raporlandı; evren yeniden çekilmedi.
 - 2 Aralık 2026, **sonuçlar görüldükten sonra (yalnızca veri toplama sağlamlığı):** `collect_all`
   geçici hatada şirketi yeniden dener (404 kalıcıdır); yine alınamayan şirket sonuçların başında
   listelenir ve CLI 3 koduyla çıkar. Ölçüt, örnek ve kayıtlar değişmedi.

@@ -10,6 +10,11 @@ Belge 23 Kasım 2026 tarihli depo durumunu yansıtır. Aynı gün başka ajanlar
 (`docs/asama4-sozlesme.md`) ve güvenlik değişiklikleri üzerinde çalışıyordu; sayılar bu
 değişikliklerle birlikte yeniden alınmalıdır (bkz. §6).
 
+**Güncelleme (2 Aralık 2026):** aşağıda eksik görünen şu işler sonradan yapıldı: çeyreklik QoQ
+(FR-05), 10 şirketlik bölüm kontrolü (FR-07, `olcumler/fr07-bolum-dogrulama.md`), tarayıcı
+yazdırma ile PDF (FR-16), `pytest --cov` (NFR-09) ve skor duyarlılığı. Güncel sayılar:
+`docs/olcumler/README.md`.
+
 ## 1. Test katmanları ve nerede koştuğu
 
 | Katman | Araç | Bulut oturumu | Kullanıcı bilgisayarı |

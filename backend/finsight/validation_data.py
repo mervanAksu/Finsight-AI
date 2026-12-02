@@ -433,6 +433,22 @@ def _status(exc: Exception) -> int | None:
     return getattr(exc, "status", None)
 
 
+def _is_transient(exc: Exception) -> bool:
+    """Yeniden denemeye değer hata: 429 / 5xx, 403 (SEC hız sınırını 403 ile de bildirir), 200
+    (JSON yerine bakım sayfası) veya durum kodu olmayan ağ hatası (SecClient httpx istisnalarını
+    sarmaz). Diğer 4xx ve programlama / veri hataları (ValueError, KeyError…) belirlenimcidir."""
+    from .sec_client import SecError
+
+    status = _status(exc)
+    if status is not None:
+        return status in (200, 403, 429, 500, 502, 503, 504)
+    try:
+        from httpx import TransportError
+    except ImportError:
+        return isinstance(exc, (SecError, OSError))
+    return isinstance(exc, (SecError, OSError, TransportError))
+
+
 def _progress(stream, text: str) -> None:
     if stream is not None:
         print(text, file=stream, flush=True)
@@ -588,7 +604,7 @@ def collect_all(client, companies: list[dict], sample: str, *, data_date: date,
                 sleep: Callable[[float], None] | None = None) -> dict:
     """Şirket listesini toplar; hata şirket başına yakalanır ve kayda geçer.
 
-    404 kalıcıdır; diğer hatalarda şirket ``retries`` kez (artan bekleme) yeniden denenir.
+    Yalnızca geçici hatada (``_is_transient``) şirket ``retries`` kez (artan bekleme) yeniden denenir.
     Yine alınamazsa ``errors``'a yazılır; CLI bunu ``report_errors`` ile bildirir (kod 3)."""
     import time
 
@@ -604,7 +620,7 @@ def collect_all(client, companies: list[dict], sample: str, *, data_date: date,
                 break
             except Exception as exc:  # noqa: BLE001 - tek şirket tüm çalışmayı düşürmez
                 last_exc = exc
-                if _status(exc) == 404:
+                if not _is_transient(exc):
                     break
                 if attempt < retries:
                     _progress(progress, f"  [{sample}] {cik} alınamadı ({exc}); yeniden "
@@ -622,6 +638,7 @@ def collect_all(client, companies: list[dict], sample: str, *, data_date: date,
                                 f"{cc['researcher_8k_date']}, SEC {cc['sec_first_8k_date']})")
         if exclude_financial and got["financial_sic"]:
             got["excluded"] = "finans SIC (6000–6799)"
+            got["firm_years"] = 0
             recs = []
         infos.append(got)
         records.extend(recs)

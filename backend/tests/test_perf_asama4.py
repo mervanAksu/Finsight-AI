@@ -456,6 +456,8 @@ def test_configured_name_reflects_fp16_and_backend(monkeypatch, caplog):
     assert configured_finbert_name() == "ProsusAI/finbert"
     monkeypatch.setenv("FINSIGHT_FP16", "auto")  # donanıma bağlı: yüklemeden tahmin edilmez
     assert configured_finbert_name() == "ProsusAI/finbert"
+    monkeypatch.setenv("FINSIGHT_FP16", "true")  # fp16_from_env ile aynı kabul
+    assert configured_finbert_name() == "ProsusAI/finbert+fp16"
     monkeypatch.setenv("FINSIGHT_FP16", "1")
     monkeypatch.setenv("FINSIGHT_FINBERT_BACKEND", "onnx")
     assert configured_finbert_name() == "ProsusAI/finbert+onnx+fp16"

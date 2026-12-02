@@ -143,6 +143,8 @@ def _part_view(part: dict, cik=None) -> dict:
             "accession_no": part.get("accession_no"),
             "period_start": _iso(part.get("period_start")),
             "period_end": _iso(part.get("period_end")), "value": _num(part.get("value")),
+            "restated": bool(part.get("restated")),
+            "original_value": _num(part.get("original_value")),
             "url": filing_folder_url(cik, part.get("accession_no"))}
 
 
@@ -214,8 +216,7 @@ def _quarter_value_view(v: dict, cik) -> dict:
         "yoy": _num(v.get("yoy")),
         "method": v.get("method"),
         "source": source_view(v, cik) if has_source else None,
-        "parts": ([{**_part_view(p, cik), "restated": bool(p.get("restated")),
-                    "original_value": _num(p.get("original_value"))} for p in parts]
+        "parts": ([_part_view(p, cik) for p in parts]
                   if parts else None),
         "reason": v.get("reason"),
     }

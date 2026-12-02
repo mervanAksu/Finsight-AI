@@ -249,7 +249,7 @@ function Answer({ response, turnId }: { response: AskResponse; turnId: number })
           </span>
         </p>
       )}
-      {response.mode === "extractive" && (
+      {response.mode === "extractive" && !response.warning && (
         <p className="msg-note">
           <LuInfo aria-hidden="true" />
           {t("ask.extractiveNote")}

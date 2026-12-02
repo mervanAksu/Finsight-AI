@@ -144,7 +144,7 @@ def test_score_after_ttm_save_uses_ttm(factory):
     cid = seed(factory, "companyfacts_ttm_example.json")
     with factory() as s:
         score = jobs.compute_and_save_score(s, cid)
-    assert score["basis"] == "ttm" and score["method_version"] == "v2.1-2026-12-ttm"
+    assert score["basis"] == "ttm" and score["method_version"] == "v2.2-2026-12-ttm"
     assert str(score["as_of_period"]) == "2026-12-31"
 
 
@@ -312,3 +312,22 @@ def test_refresh_main_end_to_end_with_file_db(tmp_path, monkeypatch, capsys):
 
 def test_facts_url_constant_used():
     assert FACTS_URL.endswith(f"CIK{CIK}.json")
+
+
+def test_dead_alias_job_lock_is_released(factory):
+    """Dış inceleme B6: GOOG altında ölmüş iş, GOOGL için yeni işi süresiz engellemez."""
+    from datetime import timedelta
+
+    from finsight.models import utcnow
+
+    with factory() as s:
+        dead, _ = repo.create_job_if_idle(s, "GOOG", cik="1652044")
+        assert repo.claim_job(s, dead["id"])
+    with factory() as s:
+        same, new = repo.create_job_if_idle(s, "GOOGL", cik="1652044")
+        assert (same["id"], new) == (dead["id"], False)  # canlı iş korunur
+    with factory() as s:
+        later = utcnow() + repo.STALE_JOB_AFTER + timedelta(minutes=1)
+        job, new = repo.create_job_if_idle(s, "GOOGL", cik="1652044", now=later)
+        assert new and job["id"] != dead["id"]
+        assert repo.get_job(s, dead["id"])["status"] == "error"

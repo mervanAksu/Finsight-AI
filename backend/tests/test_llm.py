@@ -70,6 +70,7 @@ def test_anthropic_request_shape_and_text_join():
         "max_tokens": 321,
         "system": "SİSTEM",
         "messages": [{"role": "user", "content": "Soru?"}],
+        "output_config": {"effort": "low"},
     }
 
 
@@ -269,3 +270,60 @@ def test_get_llm_client_passes_transport_and_base_url(monkeypatch):
     client = get_llm_client(transport=rec.transport)
     assert client.complete("s", "u") == "ok"
     assert str(rec.requests[0].url) == "https://proxy.example/v1/chat/completions"
+
+
+def test_effort_is_sent_only_to_models_that_support_it():
+    rec = Recorder(anthropic_ok())
+    AnthropicClient(KEY, model="claude-haiku-4-5", transport=rec.transport).complete("s", "u")
+    body = json.loads(rec.requests[0].content)
+    assert "output_config" not in body and body["max_tokens"] == 4000
+
+
+def test_thinking_only_response_is_an_error_not_an_empty_answer():
+    """FR-10: sınırın tamamı düşünmeye gittiyse (gerçek Haiku 5.5 yanıtı) boş cevap sayılmaz."""
+    resp = httpx.Response(200, json={"stop_reason": "max_tokens",
+                                     "content": [{"type": "thinking", "thinking": ""}]})
+    client = AnthropicClient(KEY, transport=Recorder(resp).transport)
+    with pytest.raises(LLMError, match="uzunluk sınırı"):
+        client.complete("s", "u")
+
+
+@pytest.mark.parametrize("stop,expected", [("max_tokens", True), ("end_turn", False)])
+def test_anthropic_truncation_is_reported(stop, expected):
+    resp = httpx.Response(200, json={"stop_reason": stop,
+                                     "content": [{"type": "text", "text": "Yarım [1]"}]})
+    out = AnthropicClient(KEY, transport=Recorder(resp).transport).complete("s", "u")
+    assert out == "Yarım [1]" and out.truncated is expected
+
+
+@pytest.mark.parametrize("reason,expected", [("length", True), ("stop", False)])
+def test_openai_truncation_is_reported(reason, expected):
+    resp = httpx.Response(200, json={"choices": [
+        {"finish_reason": reason, "message": {"content": "Yarım [1]"}}]})
+    out = OpenAICompatibleClient(KEY, transport=Recorder(resp).transport).complete("s", "u")
+    assert out == "Yarım [1]" and out.truncated is expected
+
+
+def test_openai_truncated_empty_response_is_an_error():
+    resp = httpx.Response(200, json={"choices": [
+        {"finish_reason": "length", "message": {"content": None}}]})
+    with pytest.raises(LLMError, match="uzunluk sınırı"):
+        OpenAICompatibleClient(KEY, transport=Recorder(resp).transport).complete("s", "u")
+
+
+def test_refused_partial_response_is_an_error():
+    resp = httpx.Response(200, json={"stop_reason": "refusal",
+                                     "content": [{"type": "text", "text": "Yarım [1]. Bu"}]})
+    with pytest.raises(LLMError, match="reddetti"):
+        AnthropicClient(KEY, transport=Recorder(resp).transport).complete("s", "u")
+    resp = httpx.Response(200, json={"choices": [
+        {"finish_reason": "content_filter", "message": {"content": "Yarım [1]. Bu"}}]})
+    with pytest.raises(LLMError, match="reddetti"):
+        OpenAICompatibleClient(KEY, transport=Recorder(resp).transport).complete("s", "u")
+
+
+def test_context_window_stop_is_truncated():
+    resp = httpx.Response(200, json={"stop_reason": "model_context_window_exceeded",
+                                     "content": [{"type": "text", "text": "Yarım [1]"}]})
+    out = AnthropicClient(KEY, transport=Recorder(resp).transport).complete("s", "u")
+    assert out.truncated is True

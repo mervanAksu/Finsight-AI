@@ -1,11 +1,12 @@
 """100 puanlık açıklanabilir finansal sağlık skoru (FR-11; NFR-06, NFR-12).
 
 Kurallar .claude/skills/financial-analysis/SKILL.md §3 ile birebir aynıdır (ağırlık sürümü
-v1-2026-11; yöntem sürümü v2.1-2026-12-ttm: skor en son başvuruya dayanan dinamik seri
+v1-2026-11; yöntem sürümü v2.2-2026-12-ttm: skor en son başvuruya dayanan dinamik seri
 üzerinde — son 10-K'dan sonra 10-Q varsa TTM, yoksa yıllık; docs/asama4-sozlesme.md §3).
 v2.1 (sözleşme v1.9.1): TTM'si olmayan kalemde yalnızca son mali yılın (E_A) yıllık değerine
 düşülür; kalem E_A'da raporlanmamışsa gösterge None + neden olur (eski yılın değeri
-kullanılmaz). v2-2026-11-ttm ile kaydedilmiş skorlar olduğu gibi gösterilir.
+kullanılmaz). v2.2 (sözleşme v1.10): TTM (E_Q) ve yıllık (E_A) girdiler aynı oranda bölünmez;
+oran None + neden olur. Eski yöntemle kaydedilmiş skorlar olduğu gibi gösterilir.
 Skor bir özet göstergedir; derecelendirme veya yatırım tavsiyesi değildir. Ağırlıklar ve
 eşikler doğrulanmış bir model değil, başlangıç önerisidir.
 
@@ -30,7 +31,9 @@ WEIGHTS_VERSION = "v1-2026-11"
 # Yöntem sürümü (ağırlıklar ve eşikler değişmedi; veri dayanağı TTM oldu).
 # v2.1-2026-12-ttm (sözleşme v1.9.1): TTM'si olmayan kalemde yıllık geri düşüş yalnızca son
 # mali yılın (E_A) değeriyle; daha eski yılın değeri son dönem sayılmaz (NFR-06).
-METHOD_VERSION = "v2.1-2026-12-ttm"
+# v2.2-2026-12-ttm (sözleşme v1.10): pay ve paydası farklı dönemden (E_Q / E_A) gelen oran
+# hesaplanmaz; net kâr ≤ 0 kuralında nakit akışının işareti aynı dönemden olmalıdır.
+METHOD_VERSION = "v2.2-2026-12-ttm"
 NOTE_GROWTH_ANNUAL_FALLBACK = "TTM büyümesi hesaplanamadı; yıllık YoY kullanıldı"
 MIN_AVAILABLE_WEIGHT = 50
 
@@ -255,7 +258,8 @@ def _build_component(comp: dict, latest: dict, view: _FactView, signals: dict
         ocf_spec, fcf_spec = specs
         ni = view.at("net_income")
         ocf = view.at("operating_cash_flow")
-        if ni is not None and ni["value"] <= 0 and ocf is not None:
+        if ni is not None and ni["value"] <= 0 and ocf is not None \
+                and _near(ni["period_end"], ocf["period_end"]):
             positive = ocf["value"] > 0
             reason = (REASON_NET_INCOME + "; faaliyetlerden nakit akışı "
                       + ("pozitif" if positive else "pozitif değil"))

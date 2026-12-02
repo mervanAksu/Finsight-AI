@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.9.1)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.10)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -31,8 +31,9 @@ Ortak nesneler:
 
 ### Netleştirmeler (v1.1)
 - Company alanlarından `sic`, `sic_description`, `fiscal_year_end` `null` olabilir; `exchanges` boş liste olabilir.
-- `/overview` yanıtında `analyzed: bool` alanı vardır (metin analizi yapılmış mı). Arama
-  sonuçlarındaki `ingested` = finansal veri çekilmiş; `analyzed` = metin analizi de yapılmış.
+- `/overview` yanıtında `analyzed: bool` alanı vardır (metin analizi yapılmış mı). `/companies`
+  listesinde de `analyzed` vardır. Arama sonuçlarında yalnızca `ingested` (finansal veri
+  çekilmiş) bulunur.
 - `/facts`: değeri olmayan dönem listede yer almaz (`value: null` gönderilmez).
 - `/score` hesaplanamamışsa: `total`, `band`, `as_of_period`, `explanation` `null`; `components` boş.
   Gösterge anahtarları: oran anahtarları + `revenue_yoy`, `net_income_yoy`, `mdna_net_tone`,
@@ -219,10 +220,13 @@ Gövde: `{"question": "Tedarik zinciri riskleri nasıl değişti?"}` (1–500 ka
  "mode": "llm",
  "model": "claude-haiku-5-5", "latency_ms": 2140, "disclaimer": "..."}
 ```
-`mode`: `llm` (LLM cevabı) | `extractive` (LLM yok; en ilgili alıntılar) | `not_found`.
+`mode`: `llm` (LLM cevabı) | `extractive` (LLM yok veya cevabı kullanılamadı; en ilgili alıntılar) | `not_found`.
 `advice_refused` (bool, her zaman var): soru yatırım tavsiyesi niyeti taşıyorsa `true`; cevabın
 başına sabit ret cümlesi eklenir, yalnızca rapor olguları verilir. `warning` (isteğe bağlı
 string): ör. parçalar farklı bir gömme modeliyle oluşturulmuşsa yeniden analiz uyarısı.
+LLM açıkken `extractive` dönerse `warning` nedeni yazar (cevap alınamadı / doğrulanabilir ifade
+kalmadı / günlük sınır doldu); `extractive` ve `warning` yoksa LLM yapılandırılmamıştır.
+`mode: "llm"` iken cevap uzunluk sınırında kesildiyse `warning` bunu bildirir.
 LLM cevabındaki tavsiye cümleleri ve atıfsız sayısal cümleler sunucuda ayıklanır.
 `found=false` iken `answer` "Bu bilgi işlenen raporlarda bulunamadı." anlamında bir cümledir ve `sources` boştur
 (tavsiye niyetli soruda: "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili işlenen raporlarda bilgi bulunamadı.").
@@ -275,7 +279,7 @@ doludur; `derived_from` yine etiket listesidir. Anlık (bilanço) TTM noktasınd
 ### /score ve /overview.score
 Ek alanlar: `basis` (`"ttm" | "annual"`), `as_of_filing` (`{"form", "accession_no",
 "filing_date"}` — skorun dayandığı başvuru), `data_through` (= `as_of_period`),
-`method_version` (`"v2.1-2026-12-ttm"` — v1.9.1; önceki kayıtlarda `"v2-2026-11-ttm"`; Aşama 4 öncesi kayıtlı skorlarda `"v1-2026-11"` ve
+`method_version` (`"v2.2-2026-12-ttm"` — v1.10; önceki kayıtlarda `"v2.1-2026-12-ttm"`, `"v2-2026-11-ttm"`; Aşama 4 öncesi kayıtlı skorlarda `"v1-2026-11"` ve
 `basis: "annual"`). `/score`'da ayrıca `basis_notes` (TTM'si hesaplanamayıp yıllığa düşen
 kalemler, Türkçe). `weights_version` `"v1-2026-11"` kalır (ağırlık ve eşikler değişmedi).
 Göstergelerde ek `note` (ör. büyüme: "TTM büyümesi hesaplanamadı; yıllık YoY kullanıldı") ve
@@ -293,8 +297,9 @@ analiz edilen başvurudan (10-K Item 7 veya daha yeni 10-Q Part I Item 2), risk 
 - `periods` listesinin sonuna TTM dönemi eklenir (`E_Q`, ör. `"2026-09-30"`).
 - `period_info`: `[{"period_end", "basis", "label"}]` (`label` yıllıkta `"2026-06-30"`, TTM'de
   `"TTM 2026-09-30"`).
-- Her oranda `basis` (en son noktanın dayanağı); her değerde `basis`. TTM sütununda yıllık
-  değere düşen girdi varsa `note`: `"TTM yok, yıllık değer kullanıldı: operating_cash_flow"`.
+- Her oranda `basis` (en son noktanın dayanağı); her değerde `basis`. TTM sütununda
+  girdilerin yalnızca bir kısmı yıllık değere düşmüşse oran hesaplanmaz (v1.10); tümü yıllıksa
+  `note`: `"TTM yok, yıllık değer kullanıldı: current_assets, current_liabilities"`.
   Ortalamalı oranlarda (ROA/ROE) önceki değer `E_Q − 1 yıl` bilançosudur.
 - `/compare` ve `/export.csv` aynı (TTM dahil) dönem listesini kullanır. `/compare`
   `companies[]` öğelerinde ek: `basis` (`"ttm" | "annual"`, son sütunun dayanağı) ve
@@ -393,7 +398,7 @@ uyarır. Modül: `backend/finsight/reliability.py`. FR-11, NFR-06, NFR-12.
   "status": "ok",                 // "ok" | "unavailable"
   "reason": null,                 // unavailable ise Türkçe neden
   "level": "high",                // "high" | "medium" | "low" (aşağıdaki kural); unavailable → null
-  "method": "mc-v1",
+  "method": "mc-v2",
   "samples": 1000, "seed": 20261201,
   "perturbation": {"weight_points": 5, "threshold_share": 0.2},
   "interval": {"low": 78.4, "high": 86.1, "level": 0.9},   // 5. ve 95. yüzdelik, 1 ondalık
@@ -415,7 +420,8 @@ uyarır. Modül: `backend/finsight/reliability.py`. FR-11, NFR-06, NFR-12.
 **Paket A — yöntem belirsizliği (Monte Carlo).** Aynı veri, oran ve metin sinyalleriyle
 `scoring.compute_score(components_spec=…)` 1000 kez çağrılır (sabit tohum → aynı girdi her zaman
 aynı sonucu verir). Her örnekte bağımsız olarak:
-- her bileşenin ağırlığı `U(max(1, w − 5), w + 5)` (bench_score'daki ±5 puan sınırı);
+- her bileşenin ağırlığı `U(w − d, w + d)`, `d = min(5, w − 1)` (bench_score'daki ±5 puan
+  sınırı; simetrik. `mc-v1` kayıtlarında alt sınır `max(1, w − 5)` idi);
 - her göstergenin eşikleri `a' = a + U(−0,2; 0,2)·(b − a)`, `b' = b + U(−0,2; 0,2)·(b − a)`
   (bench_score'daki aralığın %20'si; ters yönlü göstergede de geçerli).
 
@@ -527,6 +533,26 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   aynıdır. Daha önce `"v2-2026-11-ttm"` ile kaydedilmiş skorlar olduğu gibi döner;
   `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
   `python -m finsight.reliability`.
+
+## v1.10 — Dış inceleme düzeltmeleri (davranış; yanıt şekli aynı)
+
+- **Karışık dayanak (FR-06, FR-11, NFR-06).** TTM sütununda pay ve payda girdilerinin bir kısmı
+  TTM (`E_Q`), bir kısmı yıllık (`E_A`) ise oran `value: null`, `status: "missing"`,
+  `reason: "TTM ve yıllık dönem aynı oranda kullanılmaz; TTM'si olmayan kalem: <kalem>"` olur
+  ve skora girmez. Tüm girdiler yıllıksa oran ve `note` döner. Net kâr ≤ 0 kuralındaki nakit
+  akışı da net kârla aynı dönemden (±7 gün) olmalıdır. `basis_notes` / `ttm_reason` metni:
+  "TTM hesaplanamadı (…); yalnızca yıllık değer var, TTM değerleriyle aynı oranda kullanılmaz".
+  `method_version` `"v2.2-2026-12-ttm"`; ağırlık ve eşikler değişmedi. Kayıtlı skorlar
+  olduğu gibi döner; yeniden hesaplama `python -m finsight.reliability`.
+- **Güvenilirlik `mc-v2`.** Ağırlık örneklemesi simetriktir (w = 5 → `U(1, 9)`).
+- **Çeyrek türetme.** İki parça da yeniden düzenlenmişse göreli düzeltmeler 5 puandan fazla
+  ayrışıyorsa çeyrek türetilmez (sezgisel sınır: altındaki fark küçük çeyrekte yine büyük göreli
+  hata olabilir). Türetilmiş toplam yükümlülüğün parçalarında da `restated` /
+  `original_value` doludur.
+- **`/ask`.** Yüzde ve adet birbiriyle eşleşmez; tarih ve yıllar tablo ölçeğiyle çarpılmaz;
+  bitişik ekli sayılar ("999x", "500USD") doğrulanır; küçük harfle başlayan cümle ayrı
+  değerlendirilir; yalnızca "bilgi bulunamadı" diyen atıflı cevap `mode: "not_found"` döner.
+- **`/freshness`.** Arayüz `xbrl_pending` durumunda "SEC ile güncel" yerine uyarı gösterir.
 
 ## v1.8 — Zorla yeniden analiz (yalnızca ekleme)
 

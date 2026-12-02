@@ -23,7 +23,7 @@ from datetime import date
 import pytest
 from conftest import load
 
-from finsight.ratios import NOTE_MIXED_BASIS, compute_ratios
+from finsight.ratios import REASON_MIXED_BASIS, compute_ratios
 from finsight.scoring import METHOD_VERSION, WEIGHTS_VERSION, compute_score
 from finsight.xbrl import (REASON_TTM_NO_BALANCE, REASON_TTM_NO_YTD_CUR,
                            REASON_TTM_NO_YTD_PRIOR, build_dynamic, dynamic_from_companyfacts,
@@ -151,7 +151,7 @@ def test_build_dynamic_ttm_basis_and_filing(cf, ttm):
     # TTM'si olmayan kalem yıllık değere düşer, nedeni yazılır
     ocf = dyn["latest"]["operating_cash_flow"]
     assert ocf["value"] == 150 and ocf.get("basis", "annual") == "annual"
-    assert "yıllık değer kullanıldı" in dyn["reasons"]["operating_cash_flow"]
+    assert "yalnızca yıllık değer var" in dyn["reasons"]["operating_cash_flow"]
     # Hiç verisi olmayan kalem için "yıllığa düşüldü" denmez
     assert "operating_income" not in dyn["reasons"]
 
@@ -234,11 +234,13 @@ def test_ttm_ratio_values_hand_calculated(ttm_ratios):
     assert value(res, "net_margin", E_A)["basis"] == "annual"
 
 
-def test_ttm_ratio_with_annual_fallback_input_is_flagged(ttm_ratios):
+def test_ttm_ratio_with_annual_fallback_input_is_not_computed(ttm_ratios):
+    """v2.2: OCF yıllık (E_A), net kâr TTM (E_Q) → farklı dönemler bölünmez (NFR-06)."""
     _, _, res = ttm_ratios
     q = value(res, "ocf_to_net_income", E_Q)
-    assert q["value"] == pytest.approx(150 / 131)  # OCF yıllık (TTM yok), net kâr TTM
-    assert q["note"] == NOTE_MIXED_BASIS + "operating_cash_flow"
+    assert q["value"] is None and q["status"] == "missing" and q["note"] is None
+    assert q["reason"] == REASON_MIXED_BASIS + "operating_cash_flow"
+    assert value(res, "ocf_to_net_income", E_A)["value"] == pytest.approx(150 / 120)
     # Eksik veri sıfır değildir: capex yok → oran yok
     fcf = value(res, "fcf_margin", E_Q)
     assert fcf["value"] is None and fcf["status"] == "missing"
@@ -257,7 +259,7 @@ def test_score_uses_ttm_basis(ttm_ratios):
     assert score["basis"] == "ttm"
     assert score["as_of_period"] == score["data_through"] == E_Q
     assert score["as_of_filing"]["accession_no"] == ACC_QA
-    assert score["method_version"] == METHOD_VERSION == "v2.1-2026-12-ttm"
+    assert score["method_version"] == METHOD_VERSION == "v2.2-2026-12-ttm"
     assert score["weights_version"] == WEIGHTS_VERSION  # ağırlıklar değişmedi
     assert any("operating_cash_flow" in n for n in score["basis_notes"])
     assert "son on iki ay (TTM)" in score["explanation"]

@@ -67,6 +67,17 @@ def test_diff_interpretation_text():
     assert "daha kötü" in backtest._diff_text("Z″", {"ci_low": -0.2, "ci_high": -0.01})
 
 
+def test_o3_needs_ten_event_companies_not_just_firm_years():
+    """Plan "Sapmalar": O3 için en az 10 olaylı ŞİRKET (12 olaylı firma-yılı, 4 şirket yetmez)."""
+    recs = _records()
+    for r in recs:
+        r["o3"] = int(int(r["cik"]) < 4)
+    o3 = next(o for o in backtest.analyze_backtest(recs, n_boot=20, seed=1)["outcomes"]
+              if o["key"] == "o3")
+    assert o3["events"] == 12 and o3["event_companies"] == 4
+    assert all(r["status"] == REASON_FEW_EVENTS for r in o3["auc"] + o3["delta_auc"])
+
+
 def test_analyze_backtest_empty():
     res = backtest.analyze_backtest([], n_boot=10)
     assert res["firm_years"] == 0
@@ -184,4 +195,5 @@ def test_cli_missing_company_reported_and_nonzero_exit(tmp_path, capsys, module,
     out = tmp_path / "s.json"
     assert module.main(["--records-in", str(path), "--json", str(out), "--n-boot", "20"]) == 3
     assert f"[{sample}] 0000000903: 503" in capsys.readouterr().err
-    assert json.loads(out.read_text(encoding="utf-8"))[f"{sample}_errors"][0]["error"] == "503"
+    saved = json.loads(out.read_text(encoding="utf-8"))
+    assert saved[f"{sample}_errors"][0]["error"] == "503" and saved["incomplete"] is True

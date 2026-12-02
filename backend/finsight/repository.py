@@ -931,6 +931,20 @@ def job_tickers(session: Session, ticker: str, aliases: Iterable[str] = ()) -> l
     return out
 
 
+def _close_if_stale(session: Session, row: IngestionJob, now: datetime) -> bool:
+    """Ölü işi (STALE_JOB_AFTER / STALE_QUEUED_AFTER aşılmış) hata olarak kapatır, kilidini siler."""
+    last = row.updated_at or row.started_at or row.created_at
+    limit = STALE_JOB_AFTER if row.status == "running" else STALE_QUEUED_AFTER
+    if last is None or now - last <= limit:
+        return False
+    row.status = "error"
+    row.error = STALE_JOB_ERROR
+    row.finished_at = now
+    _release_job_lock(session, row.id)
+    session.commit()
+    return True
+
+
 def find_running_job(session: Session, ticker: str, now: datetime | None = None, *,
                      aliases: Iterable[str] = ()) -> dict | None:
     """Aynı şirket için kuyrukta / çalışan iş. Eşleşme ticker'a göre değil şirkete göredir:
@@ -946,14 +960,7 @@ def find_running_job(session: Session, ticker: str, now: datetime | None = None,
         .order_by(IngestionJob.id.desc())).all()
     found = None
     for row in rows:
-        last = row.updated_at or row.started_at or row.created_at
-        limit = STALE_JOB_AFTER if row.status == "running" else STALE_QUEUED_AFTER
-        if last is not None and now - last > limit:
-            row.status = "error"
-            row.error = STALE_JOB_ERROR
-            row.finished_at = now
-            _release_job_lock(session, row.id)
-            session.commit()
+        if _close_if_stale(session, row, now):
             continue
         if found is None:
             found = job_dict(row)
@@ -1018,6 +1025,9 @@ def create_job_if_idle(session: Session, ticker: str, analyze: bool = True, *,
             job = session.get(IngestionJob, existing.job_id) \
                 if existing is not None and existing.job_id is not None else None
             if job is not None and job.status in ACTIVE_JOB_STATUSES:
+                if _close_if_stale(session, job, now or utcnow()):
+                    session.expunge(existing)  # başka ticker'la açılmış ölü iş (GOOG / GOOGL):
+                    continue                   # kilit satırı silindi, yeniden denenir
                 return job_dict(job), False
             fresh_lock = existing is not None and existing.job_id is None and \
                 (now or utcnow()) - (existing.created_at or stamp) < timedelta(minutes=1)

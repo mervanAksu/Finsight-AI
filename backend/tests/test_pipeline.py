@@ -40,3 +40,18 @@ def test_company_tickers_collects_all_tickers_of_same_cik():
     subs = {"tickers": ["exa", "EXC"]}
     assert company_tickers("0000000007", "EXB", subs, tmap) == ["EXB", "EXA", "EXC"]
     assert company_tickers("0000000007", None, {}, {}) == []
+
+
+def test_cli_csv_neutralizes_formula_cells(tmp_path):
+    """SEC-08: CLI CSV'si de formül önekli metni etkisizleştirir; sayılar değişmez."""
+    import csv
+
+    from finsight.ingest import write_csv
+
+    item = {"period_start": None, "period_end": "2025-12-31", "value": -5.0, "unit": "USD",
+            "tag": "=cmd()", "form": "10-K", "accession_no": "a", "filed": "2026-02-01"}
+    path = tmp_path / "o.csv"
+    write_csv(str(path), [{"company": {"ticker": "@X", "cik": "0000000001"},
+                           "facts": {"revenue": [item]}}])
+    row = list(csv.DictReader(path.open(encoding="utf-8")))[0]
+    assert row["ticker"] == "'@X" and row["xbrl_tag"] == "'=cmd()" and row["value"] == "-5.0"

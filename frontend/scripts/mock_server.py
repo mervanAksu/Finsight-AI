@@ -557,7 +557,10 @@ class Handler(SimpleHTTPRequestHandler):
             # LLM yok: en ilgili alıntılar sırayla verilir; model = gömme modeli
             sources = chosen["sources"]
             answer = "\n".join(f"[{s['n']}] {s['text']}" for s in sources)
-            reply(answer, True, sources, "extractive", emb_model)
+            # "alıntı hata": LLM açık ama cevap alınamadı (warning nedeni yazar)
+            reply(answer, True, sources, "extractive", emb_model,
+                  warning="LLM'den cevap alınamadı; bunun yerine en ilgili alıntılar "
+                          "gösteriliyor." if "hata" in low else None)
             return
         reply(chosen["answer"], True, chosen["sources"], "llm", llm_model, extra_ms=1400)
 

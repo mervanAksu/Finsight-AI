@@ -1,11 +1,11 @@
 {
  "tool": "pytest-cov (coverage.py 7.16.2)",
- "created": "2026-11-30T02:56:36.882776",
+ "created": "2026-12-02T13:48:51.808384",
  "totals": {
-  "num_statements": 6434,
-  "missing_lines": 330,
-  "covered_lines": 6104,
-  "percent_covered": 94.87099782405969
+  "num_statements": 8622,
+  "missing_lines": 418,
+  "covered_lines": 8204,
+  "percent_covered": 95.15193690559035
  },
  "files": {
   "finsight/__init__.py": {
@@ -13,35 +13,60 @@
    "missing": 0,
    "percent": 100.0
   },
+  "finsight/academic_scores.py": {
+   "statements": 108,
+   "missing": 4,
+   "percent": 96.3
+  },
   "finsight/analyze.py": {
    "statements": 182,
    "missing": 2,
    "percent": 98.9
   },
   "finsight/api.py": {
-   "statements": 492,
+   "statements": 498,
    "missing": 22,
-   "percent": 95.5
+   "percent": 95.6
+  },
+  "finsight/backtest.py": {
+   "statements": 154,
+   "missing": 4,
+   "percent": 97.4
   },
   "finsight/bench_api.py": {
-   "statements": 325,
+   "statements": 327,
    "missing": 15,
    "percent": 95.4
   },
   "finsight/bench_pipeline.py": {
-   "statements": 234,
+   "statements": 236,
    "missing": 4,
    "percent": 98.3
   },
+  "finsight/bench_score.py": {
+   "statements": 153,
+   "missing": 40,
+   "percent": 73.9
+  },
   "finsight/bench_sentiment.py": {
-   "statements": 233,
+   "statements": 235,
    "missing": 27,
-   "percent": 88.4
+   "percent": 88.5
+  },
+  "finsight/bench_validity.py": {
+   "statements": 100,
+   "missing": 6,
+   "percent": 94.0
   },
   "finsight/config.py": {
    "statements": 136,
    "missing": 3,
    "percent": 97.8
+  },
+  "finsight/console.py": {
+   "statements": 8,
+   "missing": 0,
+   "percent": 100.0
   },
   "finsight/db.py": {
    "statements": 74,
@@ -64,14 +89,14 @@
    "percent": 100.0
   },
   "finsight/ingest.py": {
-   "statements": 183,
-   "missing": 34,
-   "percent": 81.4
+   "statements": 187,
+   "missing": 26,
+   "percent": 86.1
   },
   "finsight/jobs.py": {
-   "statements": 395,
-   "missing": 35,
-   "percent": 91.1
+   "statements": 414,
+   "missing": 29,
+   "percent": 93.0
   },
   "finsight/llm.py": {
    "statements": 186,
@@ -79,7 +104,7 @@
    "percent": 95.7
   },
   "finsight/models.py": {
-   "statements": 163,
+   "statements": 165,
    "missing": 0,
    "percent": 100.0
   },
@@ -88,10 +113,15 @@
    "missing": 1,
    "percent": 96.3
   },
+  "finsight/pit.py": {
+   "statements": 115,
+   "missing": 6,
+   "percent": 94.8
+  },
   "finsight/rag.py": {
-   "statements": 396,
-   "missing": 10,
-   "percent": 97.5
+   "statements": 420,
+   "missing": 9,
+   "percent": 97.9
   },
   "finsight/rate_limiter.py": {
    "statements": 175,
@@ -99,18 +129,23 @@
    "percent": 90.9
   },
   "finsight/ratios.py": {
-   "statements": 115,
+   "statements": 120,
    "missing": 0,
    "percent": 100.0
   },
   "finsight/refresh.py": {
-   "statements": 397,
+   "statements": 399,
    "missing": 63,
-   "percent": 84.1
+   "percent": 84.2
+  },
+  "finsight/reliability.py": {
+   "statements": 328,
+   "missing": 12,
+   "percent": 96.3
   },
   "finsight/repository.py": {
-   "statements": 507,
-   "missing": 19,
+   "statements": 543,
+   "missing": 20,
    "percent": 96.3
   },
   "finsight/risk_diff.py": {
@@ -119,9 +154,9 @@
    "percent": 100.0
   },
   "finsight/scoring.py": {
-   "statements": 211,
+   "statements": 238,
    "missing": 2,
-   "percent": 99.1
+   "percent": 99.2
   },
   "finsight/sec_client.py": {
    "statements": 185,
@@ -134,19 +169,34 @@
    "percent": 96.5
   },
   "finsight/text_extract.py": {
-   "statements": 419,
-   "missing": 16,
-   "percent": 96.2
+   "statements": 600,
+   "missing": 24,
+   "percent": 96.0
+  },
+  "finsight/validation_data.py": {
+   "statements": 460,
+   "missing": 14,
+   "percent": 97.0
+  },
+  "finsight/validation_stats.py": {
+   "statements": 137,
+   "missing": 0,
+   "percent": 100.0
+  },
+  "finsight/view_cache.py": {
+   "statements": 58,
+   "missing": 0,
+   "percent": 100.0
   },
   "finsight/views.py": {
-   "statements": 283,
-   "missing": 9,
-   "percent": 96.8
+   "statements": 347,
+   "missing": 10,
+   "percent": 97.1
   },
   "finsight/xbrl.py": {
-   "statements": 358,
-   "missing": 12,
-   "percent": 96.6
+   "statements": 549,
+   "missing": 19,
+   "percent": 96.5
   }
  }
 }

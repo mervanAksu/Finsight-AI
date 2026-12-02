@@ -7,13 +7,20 @@ Kod sürümü: `fix/p0-dogruluk` dalı (`5eb2b8e`). Ham çıktılar bu klasörde
 
 ## 1. Fonksiyonel testler ve kapsam (`pytest --cov`)
 
-- 1024 test geçti, 1 beklenen hata (xfail: SEC-01/A03, bilinçli açık), atlanan test yok.
-- Satır kapsamı **%94,9** (6434 satırdan 6104'ü). Dosya başına değerler: `kapsam.json`.
-- En düşük kapsam: `ingest.py` %81 (komut satırı çıktısı), `refresh.py` %84 (yenileme CLI'si),
-  `bench_sentiment.py` %88. Finansal çekirdekte `ratios.py` ve `risk_diff.py` %100,
-  `scoring.py` %99, `xbrl.py` %97.
+2 Aralık 2026'da (dal `fix/dis-inceleme`) yenilendi; 30 Kasım değeri %94,9 idi (1024 test).
+
+- 1500 test geçti, 1 beklenen hata (xfail: SEC-01/A03, bilinçli açık), atlanan test yok
+  (kapsamsız koşu). Zamanlama sınırı dar bir test (`test_prefetch_overlaps_download_with_inference`,
+  sınır 1,10 sn) yük altında ara sıra kalıyor; değiştirilmemiş main'de de 4 koşunun 3'ünde kaldı.
+- Satır kapsamı **%95,2** (8622 satırdan 8204'ü; yeni doğrulama ve güvenilirlik
+  modülleri dahil; son inceleme düzeltmelerinden önce ölçüldü). Dosya başına değerler: `kapsam.json`. Kapsam koşusunda zamanlamaya duyarlı
+  bir test (`test_download_overlaps_inference_same_summary_and_score`) kapsam yükü altında kaldı;
+  kapsamsız koşuda geçiyor.
+- En düşük kapsam: `bench_score.py` %74, `refresh.py` %84 (yenileme CLI'si), `ingest.py` %86.
+  Finansal çekirdekte `ratios.py` ve `risk_diff.py` %100, `scoring.py` %99, `xbrl.py` %97.
 - Gerçek veri doğrulaması: `tests/test_golden_financials.py`; MSFT ve AAPL'nin XBRL değerleri
-  10-K / 10-Q tablolarıyla birebir aynı (12 kalem × 3 yıl, 10 oran, MSFT TTM).
+  10-K / 10-Q tablolarıyla birebir aynı (12 kalem × 3 yıl, 10 oran, MSFT TTM). NVDA ve AMD
+  sonradan aynı dosyaya eklendi.
 
 ## 2. Analiz hattı (`bench_pipeline`, gerçek MSFT belgeleri)
 
@@ -204,27 +211,28 @@ Bu aralık istatistiksel güven aralığı değildir. Yalnızca ağırlık ve e�
 
 | Şirket | Skor | Seviye | Aralık (%90) | Bant kararlılığı | En yakın sınır | Doygun / kullanılan gösterge | Uyarılar |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| AAPL | 66,8 Dengeli | Yüksek | 60,2–71,9 | 0,95 | 60 (6,8) | 7 / 13 | — |
-| AMD | 84,2 Güçlü | Yüksek | 78,4–87,8 | 1,00 | 75 (9,2) | 7 / 13 | — |
-| COHR | 61,6 Dengeli* | Düşük | 55,3–67,9 | 0,65 | 60 (1,6) | 6 / 12 | sınıra yakın |
-| INTC | 51,2 İzlenmeli | Orta | 45,9–56,4 | 0,97 | 45 (6,2) | 6 / 12 | faaliyet dışı gider |
-| MSFT | 82,7 Güçlü | Yüksek | 76,9–87,4 | 0,99 | 75 (7,7) | 9 / 13 | — |
-| NFLX | 78,7 Güçlü | Orta | 73,2–83,2 | 0,87 | 75 (3,7) | 6 / 13 | — |
-| NVDA | 89,8 Güçlü | Orta | 84,6–93,2 | 1,00 | 75 (14,8) | 11 / 13 | yüksek tahakkuk, büyük varlık değişimi |
-| PLTR | 93,7 Güçlü | Orta | 88,9–97,2 | 1,00 | 75 (18,7) | 11 / 13 | büyük varlık değişimi |
-| WVE | 44,0 Zayıf | Düşük | 36,8–49,6 | 0,65 | 45 (1,0) | 10 / 11 | küçük gelir tabanı, büyük varlık değişimi, sınıra yakın |
+| AAPL | 66,8 Dengeli | Yüksek | 60,6–72,1 | 0,96 | 60 (6,8) | 7 / 13 | — |
+| AMD | 84,2 Güçlü | Yüksek | 79,1–88,0 | 1,00 | 75 (9,2) | 7 / 13 | — |
+| COHR | 61,6 Dengeli* | Düşük | 55,8–68,1 | 0,68 | 60 (1,6) | 6 / 12 | sınıra yakın |
+| INTC | 51,2 İzlenmeli | Orta | 46,3–56,5 | 0,98 | 45 (6,2) | 6 / 12 | faaliyet dışı gider |
+| MSFT | 82,7 Güçlü | Yüksek | 77,4–87,5 | 0,99 | 75 (7,7) | 9 / 13 | — |
+| NFLX | 78,7 Güçlü | Orta | 73,6–83,4 | 0,89 | 75 (3,7) | 6 / 13 | — |
+| NVDA | 89,8 Güçlü | Orta | 85,2–93,3 | 1,00 | 75 (14,8) | 11 / 13 | yüksek tahakkuk, büyük varlık değişimi |
+| PLTR | 93,7 Güçlü | Orta | 89,7–97,4 | 1,00 | 75 (18,7) | 11 / 13 | büyük varlık değişimi |
+| WVE | 44,0 Zayıf | Düşük | 37,1–49,8 | 0,63 | 45 (1,0) | 10 / 11 | küçük gelir tabanı, büyük varlık değişimi, sınıra yakın |
 
 \* COHR: yöntem v2.1 düzeltmesinden sonra (aşağıda); önceki kayıtlı skor 58,9 İzlenmeli. Diğer 8
-şirketin toplamı kayıtlı skorlarla birebir aynı. Tablo yöntem `v2.1-2026-12-ttm` ile alındı. Bir `assess` çağrısı şirket başına 0,17–0,20 sn
-sürüyor.
+şirketin toplamı kayıtlı skorlarla birebir aynı. Tablo yöntem `v2.2-2026-12-ttm` ve `mc-v2` ile yenilendi (2 Aralık); v2.2'de 9 şirketin
+toplamı da değişmedi (hiçbirinde karışık dayanaklı oran yok). Aralıklar ağırlık örneklemesi
+simetrik olduğu için 0,1–0,8 puan kaydı. `reliability_seconds` şirket başına 0,21–0,50 sn.
 
 Yorum:
 - **Aralık genişliği 8–13 puan.** Ağırlık ve eşik seçimi tek başına skoru ±4–6 puan
   oynatabiliyor. Skorun ondalık hanesi anlamlı bir hassasiyet taşımıyor; skor bir aralık olarak
   okunmalı.
 - **Bant etiketinin güvenilirliği sınıra uzaklığa bağlı.**
-  - COHR ve WVE sınıra 1–1,6 puan yakın; örneklerin üçte birinden fazlasında bant değişiyor
-    (kararlılık 0,65 / 0,65).
+  - COHR ve WVE sınıra 1–1,6 puan yakın; örneklerin yaklaşık üçte birinde bant değişiyor
+    (kararlılık 0,68 / 0,63).
   - Sınırdan 6 puandan uzak altı şirkette bant örneklerin en az %95'inde korunuyor.
   - Bu bulgu §6'daki senaryo analiziyle tutarlı.
 - **Tavan etkisi önemli bir sınırlılık.** Kullanılan 113 göstergenin 73'ü (%65) eşik aralığının
@@ -263,6 +271,11 @@ Yorum:
     ölçülmez; bunlar Paket B (Altman Z″ / Piotroski / Ohlson ile yakınsak geçerlilik) ve
     Paket C (look-ahead bias olmadan geriye dönük test) işidir.
   - 9 şirket küçük bir örneklemdir ve hepsi finans dışıdır.
+  - Metin göstergeleri: MD&A tonu varsa risk bölümü tonu kullanılmaz (yedektir); dönemler arası
+    ton değişimi skora girmez (tasarım belgesi §skor satırı daha geniştir). `risk_added` ham
+    paragraf sayısıdır, bölüm uzunluğuna oranlanmaz; uzun risk bölümleri daha kolay 0 puan alır.
+    Ağırlık sürümü dondurulduğu için değiştirilmedi.
+  - `restated_data` uyarısı yalnızca TTM dayanağında çalışır; yıllık kayıtlar ilk değeri taşımaz.
 
 ## 8. Skor doğrulaması: yakınsak geçerlilik (B) ve geriye dönük test (C) (2 Aralık 2026, dal `feat/skor-dogrulama`)
 
@@ -332,6 +345,10 @@ yüksek korelasyon ROA ile (0,80); skor ağırlıklı olarak bir kârlılık bil
 | O1b kârdan zarara geçiş (69 / 54) | **0,645** [0,550; 0,728] | 0,599 [0,510; 0,687] | 0,622 | 0,510 | 0,558 |
 | O3 24 ayda iflas (27 / 16) | **0,775** [0,685; 0,850] | 0,702 [0,592; 0,793] | 0,752 | 0,718 | 0,663 |
 
+Parantezdeki olay sayısı sonucun bütünü içindir; her ölçüt yalnızca kendisinin
+hesaplanabildiği firma-yıllarında ölçüldü (ör. O1: skor 811 / 376 olay, ROA 809 / 375, Z″ 719 /
+342, F8 745 / 336, net marj 761 / 329; tümü `dogrulama-c.json`'da).
+
 Artımlı geçerlilik (ΔAUC, eşleşmiş bootstrap):
 
 | | O1 | O1b | O3 |
@@ -372,19 +389,20 @@ var.
 ### Sonuç: "Bu puanın güvenilirliğini nasıl test ettiniz?" sorusunun cevabı
 
 1. **Skor gerçek sonuçları rastgeleden belirgin biçimde iyi ayırt ediyor.**
-   - Sonraki yıl zarar için AUC 0,82, 24 ay içinde iflas için 0,78 (16 olaylı şirket).
+   - Sonraki yıl zarar için AUC 0,82, 24 ay içinde iflas için 0,77 (0,7745; 16 olaylı şirket).
    - Bantlar zarar oranına göre tekdüze sıralanıyor: %72 → %41 → %15 → %7.
-   - Skor, look-ahead ve survivorship bias'a karşı önlem alınmış, 2016'dan başlayan rastgele bir
-     evrende ve yalnızca o tarihte bilinen verilerle hesaplandı.
+   - Skor, 2016'dan başlayan rastgele bir evrende ve yalnızca o tarihte bilinen verilerle
+     hesaplandı. Evren girişinin kendisi tam PIT değildir (aşağıdaki sınırlılık).
 2. **Skor tek başına ROA'dan üstün değil.**
    - Sonraki yıl zararını ROA daha iyi ayırt ediyor (ΔAUC −0,06, aralık sıfırın altında).
      Zararın büyük kısmı geçen yılın zararının devamıdır ve bunu en doğrudan ROA ölçer; bileşke
      skor bu sinyali seyreltiyor.
    - Daha zor olan "kârdan zarara geçiş" ve "iflas" sonuçlarında FinSight'ın nokta tahmini ROA'dan
      yüksek, ama aralıklar sıfırı içeriyor. Fark kanıtlanmadı.
-3. **Literatürdeki ölçütlerle karşılaştırma.** "Kârdan zarara geçiş" sonucunda FinSight, Altman
-   Z″'dan anlamlı ölçüde iyi ayırt ediyor (+0,11, aralık sıfırın üstünde). Diğer sonuçlarda fark
-   ayırt edilemiyor.
+3. **Literatürdeki ölçütlerle karşılaştırma.** "Kârdan zarara geçiş" sonucunda FinSight'ın
+   AUC'u Altman Z″'dan 0,11 yüksek (aralık [0,009; 0,189]). Bu keşifsel bir bulgudur: altı fark
+   için çoklu karşılaştırma düzeltmesi yapılmadı ve alt sınır sıfıra çok yakın. Diğer sonuçlarda
+   fark ayırt edilemiyor.
 4. **Skorun katma değeri tahmin gücünde değil, açıklanabilirlikte.** Skor, tek bir orandan daha
    iyi tahmin etmiyor. Ama kaynağına izlenebilen çok boyutlu bir özet sunuyor: hangi bileşenin
    puanı düşürdüğü, eksik veri ve güvenilirlik uyarıları görünüyor. Skor bir kredi derecelendirme
@@ -401,10 +419,17 @@ var.
     taşır.
   - SIC güncel değerdir: iflas sonrası kabuk kalan şirketler SIC 6770'e dönüp finans
     süzgecinde elenebilir. Elenenlerden 7'sinin güncel SIC'i 6770.
-  - Evren süzgeci FY2016 verisini kullandığı için 2016 içinde batan şirketler kapsam dışıdır.
+  - **Evren seçimi noktası-zamanı (PIT) değildir.** `has_base_xbrl` FY2015 ve FY2016 verisini
+    tarih süzgeci olmadan arar ve güncel SIC'i kullanır. 2016'da 10-K verip FY2016 10-K'sını
+    vermeden batan veya listeden çıkan şirketler kapsam dışıdır; FY2016 verisini sonradan veren
+    şirketler evrene girebilir. Skor ve sonuç değerleri PIT'tir, evren girişi değildir. Evren
+    baştan çekilmedi (ön kayıtlı plan ve bütçe); sonuçlar bu sınırla okunmalıdır.
 - **İflas olayı ölçümü:**
   - 16 olaylı şirket küçük bir sayıdır; O3 aralıkları geniştir. "En az 10 olaylı şirket" kuralı
-    kodda değil, elle uygulandı.
+    çalıştırma sırasında elle uygulandı; sonradan `backtest.py`'ye eklendi (O3, sonuçlar
+    değişmez: yayımlanan tüm O3 değerlerinde en az 14 olaylı şirket var).
+  - İflas örneğinde F9'un O1 AUC'u yalnızca 6 olaylı şirkete dayanır; plan kuralı O3 için
+    yazıldığından raporlanmıştır, yorumlanmamalıdır.
   - Bağlı ortaklık iflasları da Item 1.03 olarak sayılabilir.
 - **Piotroski F (birincil ölçüt F8):**
   - EQ_OFFER, sistematik eksiklik nedeniyle F8'e girmedi.

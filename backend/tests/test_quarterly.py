@@ -293,3 +293,57 @@ def test_rounding_difference_is_not_a_restatement():
               if v["period_end"] == date(2025, 12, 31))
     assert q4["value"] == 480_200 - 345_000 and q4["method"] == METHOD_Q4
     assert q4["parts"][0]["restated"] is True  # izlenebilirlik korunur
+
+
+@pytest.mark.parametrize("restated_ytd,derived", [(348, False), (515, True), (480, False)])
+def test_both_parts_restated_only_consistent_restatements_are_derived(restated_ytd, derived):
+    """İkisi de düzenlenmiş: yıllık 480 → 720 (+%50). 9 aylık 345 → 348 (+%0,9) ise farklı
+    tanım, türetilmez; 345 → 515 (+%49) ise aynı kapsam, türetilir (FR-05, NFR-06)."""
+    facts = revenue_facts() + [
+        fact("2025-01-01", "2025-12-31", 720, "10-K", "2027-02-01", accn="acc-10k-next"),
+        fact("2025-01-01", "2025-09-30", restated_ytd, "10-Q", "2026-11-01", accn="acc-q-next")]
+    res = extract_quarterly(cf(**{REV: facts}), 12)
+    q4 = next(v for v in res["metrics"]["revenue"]["values"]
+              if v["period_end"] == date(2025, 12, 31))
+    assert [p["restated"] for p in q4["parts"]] == [True, True]
+    if derived:
+        assert q4["value"] == 720 - 515 and q4["reason"] is None
+    else:
+        assert q4["value"] is None and q4["reason"] == REASON_Q_RESTATED_MIX
+
+
+def test_derived_total_liabilities_parts_carry_restatement():
+    end = "2025-12-31"
+    tags = {REV: revenue_facts(),
+            "LiabilitiesAndStockholdersEquity": [
+                fact(None, end, 1000, "10-K", "2026-02-01"),
+                fact(None, end, 1050, "10-Q", "2026-05-01", accn="acc-restated")],
+            "StockholdersEquity": [fact(None, end, 400, "10-K", "2026-02-01")]}
+    res = extract_quarterly(cf(**tags), 12)
+    v = next(v for v in res["metrics"]["total_liabilities"]["values"]
+             if v["period_end"] == date(2025, 12, 31))
+    assert v["method"] == METHOD_DERIVED and v["value"] == 650
+    lse = next(p for p in v["parts"] if p["metric"] == "liabilities_and_equity")
+    assert lse["restated"] is True and lse["original_value"] == 1000
+
+
+def test_equal_absolute_restatements_keep_derived_quarter():
+    """Düzeltmenin tamamı ilk 9 aydaysa (+50 / +50) Ç4 değişmez ve türetilir."""
+    facts = revenue_facts() + [
+        fact("2025-01-01", "2025-12-31", 530, "10-K", "2027-02-01", accn="acc-10k-next"),
+        fact("2025-01-01", "2025-09-30", 395, "10-Q", "2026-11-01", accn="acc-q-next")]
+    res = extract_quarterly(cf(**{REV: facts}), 12)
+    q4 = next(v for v in res["metrics"]["revenue"]["values"]
+              if v["period_end"] == date(2025, 12, 31))
+    assert q4["value"] == 135
+
+
+def test_restatement_conflict_measures_the_quarter():
+    from finsight.xbrl import _restatement_conflict
+
+    def part(original, value):
+        return {"value": value, "original_value": original, "restated": True}
+
+    assert _restatement_conflict(part(480, 504), part(345, 345.5)) is True
+    assert _restatement_conflict(part(480, 48), part(345, 40.5)) is True
+    assert _restatement_conflict(part(480, 240), part(345, 175)) is False

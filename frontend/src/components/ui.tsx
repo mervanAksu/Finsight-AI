@@ -312,6 +312,8 @@ export function SourceDetails({ source, value }: { source: Source; value?: numbe
   const roles = new Set(parts.map((p) => p.role));
   const formula = parts.some((p) => p.metric === "liabilities_and_equity")
     ? t("fin.liabFormula")
+    : parts.some((p) => p.role === "component" && p.metric === "cost_of_revenue")
+    ? t("fin.grossFormula")
     : roles.has("ytd_previous")
     ? roles.has("annual")
       ? t("fin.qFormulaQ4")

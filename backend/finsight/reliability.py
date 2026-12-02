@@ -4,7 +4,7 @@ Soru: "Bu puanın güvenilirliği nasıl test edildi, hangi koşullarda yanılt�
 
 - **Paket A — yöntem belirsizliği (Monte Carlo).** Aynı veri, oran ve metin sinyalleriyle
   üretimdeki ``scoring.compute_score(components_spec=…)`` ``SAMPLES`` kez çağrılır. Her örnekte
-  bileşen ağırlığı ``U(max(1, w − 5), w + 5)``, gösterge eşikleri ``a' = a + U(−0,2; 0,2)·(b − a)``,
+  bileşen ağırlığı ``U(w − d, w + d)``, d = min(5, w − 1), gösterge eşikleri ``a' = a + U(−0,2; 0,2)·(b − a)``,
   ``b' = b + U(−0,2; 0,2)·(b − a)``. Sabit tohumlu ``random.Random`` → aynı girdi her zaman aynı
   sonucu verir. Aralık 5. ve 95. yüzdeliktir (doğrusal enterpolasyon, numpy varsayılanı).
   Bu aralık istatistiksel güven aralığı DEĞİLDİR; yalnızca ağırlık / eşik seçiminin etkisidir.
@@ -48,7 +48,7 @@ from .scoring import (
 from .ratios import MATCH_TOLERANCE_DAYS
 from .xbrl import _materially_restated, build_dynamic
 
-METHOD = "mc-v1"
+METHOD = "mc-v2"  # v2: ağırlık aralığı simetrik (w = 5 → U(1, 9))
 SAMPLES = 1000
 SEED = 20261201
 WEIGHT_POINTS = 5
@@ -111,7 +111,8 @@ def sample_specs(samples: int = SAMPLES, seed: int = SEED,
         spec = []
         for comp in base:
             w = comp["weight"]
-            weight = rng.uniform(max(1, w - WEIGHT_POINTS), w + WEIGHT_POINTS)
+            delta = min(WEIGHT_POINTS, w - 1)  # simetrik: ortalama ağırlık w kalır
+            weight = rng.uniform(w - delta, w + delta)
             indicators = []
             for key, label, kind, a, b in comp["indicators"]:
                 width = b - a

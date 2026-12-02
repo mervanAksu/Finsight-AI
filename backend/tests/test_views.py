@@ -485,7 +485,7 @@ def test_v14_score_view_basis_fields():
     body = score_view(score)
     strict_json(body)
     assert body["basis"] == "ttm" and body["data_through"] == "2026-12-31"
-    assert body["method_version"] == "v2.1-2026-12-ttm"
+    assert body["method_version"] == "v2.2-2026-12-ttm"
     assert body["as_of_filing"] == {"form": "10-Q/A", "accession_no": "0000000002-27-000007",
                                     "filing_date": "2027-02-10"}
     # Aşama 4 öncesi kayıtlı skor: yöntem v1, dayanak yıllık
@@ -528,7 +528,7 @@ def test_v14_overview_key_metrics_ttm_and_sources():
     assert all(p["url"].startswith("https://www.sec.gov/Archives/") for p in src["parts"])
     ocf = body["key_metrics"][2]
     assert ocf["metric"] == "operating_cash_flow" and ocf["ttm"] is None
-    assert ocf["basis"] == "annual" and "yıllık değer kullanıldı" in ocf["ttm_reason"]
+    assert ocf["basis"] == "annual" and "yalnızca yıllık değer var" in ocf["ttm_reason"]
     assert body["latest_filing"]["accession_no"] == "0000000002-27-000003"
     assert body["score"]["basis"] == "ttm" and body["score"]["data_through"] == "2026-12-31"
 
@@ -566,3 +566,17 @@ def test_csv_text_cells_neutralized_numbers_untouched():
     assert "'=HYPERLINK" in text and "'-" in text
     assert ",-1250," in text and "'-1250" not in text
     assert "0000000001-26-000010" in text and "'0000000001" not in text
+
+
+def test_source_parts_carry_restated_and_original_value():
+    """Sözleşme v1.4: Source.parts öğelerinde restated / original_value (NFR-06)."""
+    from finsight.views import source_view
+
+    part = {"role": "ytd_prior", "tag": "Revenues", "form": "10-Q", "accession_no": "a",
+            "period_start": None, "period_end": date(2025, 12, 31), "value": 510.0,
+            "restated": True, "original_value": 500.0}
+    src = source_view({"tag": "Revenues", "form": "10-Q", "accession_no": "a", "basis": "ttm",
+                       "derived_from": [part, {**part, "restated": False,
+                                               "original_value": None}]})
+    assert [(p["restated"], p["original_value"]) for p in src["parts"]] == [(True, 500.0),
+                                                                           (False, None)]

@@ -159,6 +159,9 @@ export interface Freshness {
   /** true: analizden sonra yeni 10-K/10-Q var; null: SEC'e ulaşılamadı (error dolu). */
   stale: boolean | null;
   error: string | null;
+  /** true: en son 10-Q'nun XBRL verisi henüz TTM'ye girmedi (refresh.xbrl_pending). */
+  xbrl_pending?: boolean;
+  xbrl_note?: string | null;
   disclaimer?: string;
 }
 
@@ -363,6 +366,8 @@ export interface ScoreComponent {
   available: boolean;
   indicators: ScoreIndicator[];
   explanation: string;
+  /** v1.9: bileşen puanı kural gereği sabitlendi mi (negatif özkaynakta kaldıraç = 0). */
+  override?: boolean;
 }
 export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField {
   total: number | null;
@@ -456,7 +461,7 @@ export interface AskResponse {
   disclaimer: string;
   /** Soru yatırım tavsiyesi niyeti taşıyorsa true; cevabın başında sabit ret cümlesi vardır (v1.1). */
   advice_refused: boolean;
-  /** Ör. parçalar farklı bir gömme modeliyle oluşturulmuşsa yeniden analiz uyarısı. */
+  /** Ör. farklı gömme modeli (yeniden analiz), LLM cevabı alınamadı / kesildi, günlük sınır. */
   warning?: string | null;
 }
 
