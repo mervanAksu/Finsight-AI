@@ -15,8 +15,10 @@ from finsight import embeddings
 from finsight.embeddings import (
     HashingEmbedder,
     SentenceTransformerEmbedder,
-    from_bytes,
+    embed_passages,
     get_embedder,
+    matrix_from_bytes,
+    text_windows,
     to_bytes,
     top_k,
 )
@@ -140,12 +142,12 @@ def test_to_from_bytes_roundtrip():
     vec = HashingEmbedder().embed(["Liquidity remains sufficient."])[0]
     raw = to_bytes(vec)
     assert len(raw) == 4096 * 4
-    back = from_bytes(raw, 4096)
+    back = matrix_from_bytes(raw, 4096)[0]
     assert back.dtype == np.float32 and np.array_equal(back, vec)
     back[0] = 5.0  # yazılabilir kopya
     assert to_bytes(np.array([1.0, 2.0])) == np.array([1.0, 2.0], dtype=np.float32).tobytes()
     with pytest.raises(ValueError):
-        from_bytes(raw, 512)
+        matrix_from_bytes(raw, 4095)
 
 
 def test_top_k_orders_by_cosine_and_handles_edges():
@@ -156,6 +158,8 @@ def test_top_k_orders_by_cosine_and_handles_edges():
     assert result[0][1] == pytest.approx(1.0)
     assert len(top_k(q, matrix, 10)) == 4
     assert top_k(q, matrix, 0) == []
+    grouped = top_k(q, matrix, 3, owner=np.array([0, 0, 1, 2]))  # parça = pencerelerinin en iyisi
+    assert [i for i, _ in grouped] == [0, 2, 1]
     assert top_k(q, np.zeros((0, 2), dtype=np.float32), 3) == []
 
 
@@ -227,3 +231,34 @@ def test_threshold_separates_noise_from_single_topic_sentence():
     q = emb.embed(["ransomware cyberattack risk"])[0]
     docs = emb.embed([topic + " " + " ".join(rnd.choices(vocab, k=120)) for _ in range(100)])
     assert float((docs @ q >= emb.default_min_similarity).mean()) > 0.8
+
+
+def test_text_windows_cover_every_word():
+    """FR-10 (M-03): 128 jeton sınırı yüzünden parçanın sonu gömülmeden kalmamalı."""
+    words = [f"w{i}" for i in range(350)]
+    windows = text_windows(" ".join(words))
+    assert all(len(w.split()) <= 90 for w in windows)
+    assert {t for w in windows for t in w.split()} == set(words)
+    assert windows[1].split()[:20] == windows[0].split()[-20:]  # örtüşme
+    assert text_windows("kısa metin") == ["kısa metin"]
+    assert text_windows("") == [""]
+
+
+def test_embed_passages_windows_and_single():
+    emb = HashingEmbedder(dim=64)
+    texts = ["supply " * 200, "cash flow"]
+    assert [v.shape for v in embed_passages(emb, texts)] == [(64,), (64,)]
+    emb.window_words = 90
+    vecs = embed_passages(emb, texts)
+    assert [v.shape for v in vecs] == [(3, 64), (1, 64)]
+    assert np.array_equal(vecs[1][0], emb.embed(["cash flow"])[0])
+    assert embed_passages(emb, []) == []
+
+
+def test_matrix_from_bytes_reads_windows_and_old_rows():
+    mat = np.arange(12, dtype=np.float32).reshape(3, 4)
+    assert np.array_equal(matrix_from_bytes(to_bytes(mat), 4), mat)
+    assert matrix_from_bytes(to_bytes(mat[0]), 4).shape == (1, 4)  # pencere öncesi kayıt
+    for bad in (b"", to_bytes(mat[0, :3])):
+        with pytest.raises(ValueError):
+            matrix_from_bytes(bad, 4)

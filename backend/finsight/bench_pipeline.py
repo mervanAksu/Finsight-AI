@@ -274,6 +274,7 @@ def run_pipeline(documents: Sequence[tuple[str, str, bytes | str]], sentiment_mo
     ``predict_with_cache`` ile bir kez tahmin edilir (analiz hattıyla aynı).
     """
     from .analyze import CHUNK_OVERLAP_WORDS, default_chunk_words, predict_with_cache
+    from .embeddings import embed_passages
     from .risk_diff import compare_risk_sections
     from .text_extract import chunk_text, content_sentences, extract_sections, html_to_text
 
@@ -306,7 +307,7 @@ def run_pipeline(documents: Sequence[tuple[str, str, bytes | str]], sentiment_mo
         t = _tick(timings, "chunking", t)
         for pieces in pieces_per_section:
             if pieces:
-                embedder.embed(pieces)
+                embed_passages(embedder, pieces)
             counts["chunks"] += len(pieces)
         _tick(timings, "embedding", t)
         if form.upper().startswith("10-K"):
