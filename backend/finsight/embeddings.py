@@ -54,6 +54,12 @@ HASHING_DIM = 4096
 BIGRAM_WEIGHT = 0.25
 # Hashing özellik önbelleğinin üst sınırı (~200 bin özellik ≈ birkaç on MB).
 BUCKET_CACHE_MAX = 200_000
+# MiniLM girdinin yalnızca ilk 128 jetonunu okur; ~350 kelimelik parçanın (medyan 428 jeton)
+# kalanı gömülmüyordu (FR-10, M-03). Parça, örtüşen pencerelere bölünüp pencere başına bir vektör
+# saklanır; parçanın benzerliği en iyi penceresininkidir. 90 / 20 ölçümü: docs/olcumler/README.md
+# §10. Sayı yoğun pencereler 128 jetonu aşabilir (sonu kesilir); örtüşme çoğunu telafi eder.
+WINDOW_WORDS = 90
+WINDOW_OVERLAP_WORDS = 20
 
 
 class Embedder(Protocol):
@@ -102,6 +108,7 @@ class SentenceTransformerEmbedder:
     """
 
     default_min_similarity = ST_MIN_SIMILARITY
+    window_words = WINDOW_WORDS
 
     def __init__(self, model_name: str | None = None, batch_size: int = 32,
                  device: str | None = None) -> None:
@@ -228,27 +235,57 @@ def get_embedder() -> Embedder:
         return HashingEmbedder()
 
 
+def text_windows(text: str, words: int = WINDOW_WORDS,
+                 overlap: int = WINDOW_OVERLAP_WORDS) -> list[str]:
+    """Metni en fazla ``words`` kelimelik, ``overlap`` kelime örtüşen pencerelere böler."""
+    toks = text.split()
+    return [" ".join(toks[i:i + words])
+            for i in range(0, max(1, len(toks) - overlap), words - overlap)]
+
+
+def embed_passages(embedder: Embedder, texts: Sequence[str]) -> list[np.ndarray]:
+    """Parça başına vektör: gömücünün ``window_words`` değeri varsa ``(pencere, dim)``, yoksa
+    (hashing: metnin tamamını okur) ``(dim,)``."""
+    size = getattr(embedder, "window_words", None)
+    if not size:
+        return list(embedder.embed(texts))
+    windows = [text_windows(t, size) for t in texts]
+    vecs = embedder.embed([w for ws in windows for w in ws])
+    out, start = [], 0
+    for ws in windows:
+        out.append(vecs[start:start + len(ws)])
+        start += len(ws)
+    return out
+
+
 def to_bytes(vec: np.ndarray) -> bytes:
     """Vektörü float32 ham baytlara çevirir (veritabanında saklamak için)."""
     return np.asarray(vec, dtype=np.float32).tobytes()
 
 
-def from_bytes(b: bytes, dim: int) -> np.ndarray:
+def matrix_from_bytes(b: bytes, dim: int) -> np.ndarray:
+    """Parçanın ``(pencere, dim)`` vektörleri; pencere öncesi kayıtlar tek satırdır."""
     vec = np.frombuffer(b, dtype=np.float32)
-    if vec.size != dim:
-        raise ValueError(f"Beklenen boyut {dim}, okunan {vec.size}")
-    return vec.copy()
+    if vec.size == 0 or vec.size % dim:
+        raise ValueError(f"Boyut {dim} değerinin katı olmalı, okunan {vec.size}")
+    return vec.reshape(-1, dim).copy()
 
 
-def top_k(query: np.ndarray, matrix: np.ndarray, k: int) -> list[tuple[int, float]]:
+def top_k(query: np.ndarray, matrix: np.ndarray, k: int,
+          owner: np.ndarray | None = None) -> list[tuple[int, float]]:
     """Kosinüs benzerliğine göre en iyi `k` satır: `[(indeks, benzerlik)]`, azalan sırada.
 
-    Girdilerin L2 normalize olduğu varsayılır (kosinüs = iç çarpım).
+    Girdilerin L2 normalize olduğu varsayılır (kosinüs = iç çarpım). ``owner``: satırın (pencere)
+    ait olduğu parça; verilirse parça indeksleri, en iyi penceresinin benzerliğiyle döner.
     """
     matrix = np.asarray(matrix, dtype=np.float32)
     if k <= 0 or matrix.size == 0:
         return []
     scores = matrix @ np.asarray(query, dtype=np.float32).reshape(-1)
+    if owner is not None:
+        best = np.full(int(owner.max()) + 1, -np.inf, dtype=np.float32)
+        np.maximum.at(best, owner, scores)
+        scores = best
     k = min(k, scores.shape[0])
     # Kararlı sıralama: eşit benzerlikte küçük indeks önce.
     order = np.lexsort((np.arange(scores.shape[0]), -scores))[:k]

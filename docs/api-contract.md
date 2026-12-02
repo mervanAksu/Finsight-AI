@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.10)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.11)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -533,6 +533,19 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   aynıdır. Daha önce `"v2-2026-11-ttm"` ile kaydedilmiş skorlar olduğu gibi döner;
   `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
   `python -m finsight.reliability`.
+
+## v1.11 — Getirme ve "bulunamadı" (M-03 bulguları; davranış, yanıt şekli aynı)
+
+- **Pencereli gömme (FR-10).** MiniLM girdinin yalnızca ilk 128 jetonunu okuduğundan parçanın
+  büyük kısmı aramada görünmüyordu. Sentence-transformers gömücüsünde parça 90 kelimelik (20
+  örtüşmeli) pencerelere bölünür; `similarity` en iyi pencerenin benzerliğidir. Şema değişmez:
+  `chunk_embedding.vector` satırı bir veya daha çok `dim` uzunluklu vektör taşır. Önceki kayıtlar
+  çalışmaya devam eder; iyileşme için şirket yeniden analiz edilir (`--force`). **Yeni biçimli
+  veritabanı v1.10 koduyla okunamaz.** Hashing yedeği değişmedi.
+- **`mode: "not_found"`.** Modelin kendi sözleriyle "kaynaklarda … ilişkin bilgi bulunmamaktadır"
+  demesi de (tek yargı buysa) `not_found` sayılır.
+- **LLM istemi.** Soru dönem belirtmiyorsa en yeni tarihli kaynak esas alınır; yalnızca eski
+  raporda geçen bilgi tarihiyle verilir.
 
 ## v1.10 — Dış inceleme düzeltmeleri (davranış; yanıt şekli aynı)
 

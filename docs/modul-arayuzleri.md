@@ -65,7 +65,9 @@ Ortak kayıt biçimi — **FactItem** (`xbrl.extract_annual` çıktısıyla ayn�
 `finsight/embeddings.py`
 - `class Embedder(Protocol)`: `name`, `dim`, `embed(texts) -> np.ndarray` (float32, L2 normalize).
 - `SentenceTransformerEmbedder`, `HashingEmbedder`, `get_embedder() -> Embedder`
-- `to_bytes(vec) -> bytes`, `from_bytes(b, dim) -> np.ndarray`, `top_k(query, matrix, k) -> list[tuple[int, float]]`
+- `to_bytes(vec) -> bytes`, `matrix_from_bytes(b, dim) -> np.ndarray` (pencere × dim),
+  `top_k(query, matrix, k, owner=None) -> list[tuple[int, float]]`
+- `text_windows`, `embed_passages`: parçayı pencerelere böler; parça başına (pencere × dim) matris
 
 `finsight/llm.py`
 - `class LLMClient(Protocol)`: `provider`, `model`, `complete(system: str, user: str, max_tokens: int = 4000) -> str`

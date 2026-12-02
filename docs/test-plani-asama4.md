@@ -72,7 +72,9 @@ bilgisayarında `SEC_USER_AGENT` tanımlı, `python -m finsight.ingest MSFT --an
   Beklenen: en az 8'inde sınırlar doğru. Sonuç tablosu rapora eklenir.
 - **M-03 (FR-10, NFR-05, NFR-07):** LLM anahtarıyla 20 test sorusu (10 cevaplanabilir, 5 raporda
   olmayan, 5 tavsiye niyetli); her cevap için süre, kaynak sayısı, kaynak sadakati (cevaptaki her
-  iddia alıntılanan parçada var mı: evet/kısmen/hayır).
+  iddia alıntılanan parçada var mı: evet/kısmen/hayır). **Yapıldı** (2 Aralık 2026,
+  `docs/olcumler/README.md` §9): p95 6,7 sn; 81 cümle: 72 evet / 8 kısmen / 1 hayır; 2 yanlış "bulunamadı".
+  Pencereli gömmeden sonra yeniden koşuldu (§10): p95 10,0 sn; 70 / 10 / 1; yanlış / eksik cevap 4 → 2.
 - **M-04 (FR-15):** Arayüzden yeni şirket ekle; iş durumunun ilerlediğini ve hata durumunda
   Türkçe mesaj göründüğünü gözle.
 
@@ -84,9 +86,9 @@ bilgisayarında `SEC_USER_AGENT` tanımlı, `python -m finsight.ingest MSFT --an
 | NFR-02 | ≤ 8 istek/sn; 100 istek ≥ 12,5 sn | Sahte saatle hız sınırlayıcı | `test_rate_limiter` (2); `test_jobs::test_shared_limiter_is_process_wide` | Kapsanıyor. Not: test 100 isteğin ilk ve sonuncusu arasında 99/8 = 12,375 sn ölçer; "12,5 sn" ölçütü 100 aralık (100. isteğin ardından bir aralık daha) olarak okunmalıdır |
 | NFR-03 | 429/5xx'te üstel geri çekilme, en fazla 3 yeniden deneme, sonra hata | Sahte fetcher | `test_sec_client::test_retries_then_succeeds`, `test_gives_up_after_three_retries`, `test_404_is_not_retried`; `test_jobs::test_unknown_ticker_marks_job_error` | Kapsanıyor |
 | NFR-04 | Önbellekteki şirketin özet ekranı p95 < 2 sn | `bench_api`: "ekran: şirket özeti" (overview + score art arda; üst sınır) ve `GET /overview` p95 | `test_nfr_performance::test_nfr04_overview_request_compute_share_within_budget` (saf hesap payı < 200 ms) | Araç hazır; **gerçek ölçüm kullanıcı bilgisayarında** |
-| NFR-05 | Soru-cevap p95 < 10 sn (LLM dahil) | `bench_api --allow-llm` (LLM'li) ve LLM'siz; M-03'te 20 soru | `test_nfr_performance::test_nfr05_*` (erişim payı < 1 sn; `latency_ms` doğruluğu) | Araç hazır; **gerçek ölçüm kullanıcı bilgisayarında** |
+| NFR-05 | Soru-cevap p95 < 10 sn (LLM dahil) | `bench_api --allow-llm` (LLM'li) ve LLM'siz; M-03'te 20 soru | `test_nfr_performance::test_nfr05_*` (erişim payı < 1 sn; `latency_ms` doğruluğu) | **Sınırda:** M-03 ilk koşu p95 6,7 sn (karşılandı), pencereli gömmeden sonraki koşu 10,0 sn (karşılanmadı; 20 soru, tek kullanıcı); LLM'li eşzamanlı yük ölçülmedi |
 | NFR-06 | Her sayı kaynağına izlenebilir | Görünüm testleri | `test_e2e04_*`, `test_e2e_nfr06_every_overview_number_has_source`, `test_e2e16_*`; `test_ratios::test_inputs_trace_accessions_including_average`; `test_views::test_source_view_direct_and_derived` | Kapsanıyor |
-| NFR-07 | Cevap yalnızca getirilen parçalara dayanır | Atıf temizleme / atıfsız sayı ayıklama testleri; M-03 sadakat değerlendirmesi | `test_rag::test_invalid_citations_are_removed`, `test_llm_advice_sentences_and_uncited_numbers_removed`, `test_not_found_does_not_call_llm`; `test_e2e10_unrelated_question_says_not_found` | Mekanizma kapsanıyor; **sadakat ölçümü manuel (M-03)** |
+| NFR-07 | Cevap yalnızca getirilen parçalara dayanır | Atıf temizleme / atıfsız sayı ayıklama testleri; M-03 sadakat değerlendirmesi | `test_rag::test_invalid_citations_are_removed`, `test_llm_advice_sentences_and_uncited_numbers_removed`, `test_not_found_does_not_call_llm`; `test_e2e10_unrelated_question_says_not_found` | Mekanizma kapsanıyor; **M-03 ölçüldü: 72/81 evet, 8 kısmen, 1 hayır; tekrarında 70 / 10 / 1** (tek değerlendirici) |
 | NFR-08 | `docker compose up` ile tek komut; temiz makinede 15 dk | Statik denetim + temiz makinede süre ölçümü | `test_nfr_static::test_nfr08_single_command_compose_has_api_and_db` | Kısmen (statik); **15 dk ölçümü manuel** |
 | NFR-09 | Satır kapsamı ≥ %70 (pytest-cov) | `python -m pytest --cov=finsight -q` | — | Bulutta pytest-cov yok; yaklaşık ölçüm §6 |
 | NFR-10 | Depoda gizli bilgi yok | Desen taraması + `.env` dışlama | `test_nfr_static::test_nfr10_*` (4 test); `test_llm::test_api_key_never_appears_in_errors_or_repr`; `test_jobs::test_safe_error_hides_secrets` | Kapsanıyor |
@@ -106,7 +108,7 @@ bilgisayarında `SEC_USER_AGENT` tanımlı, `python -m finsight.ingest MSFT --an
 | FR-07 | 31 | Evet | **Gerçek EDGAR belgesiyle 10 şirket kabul testi yapılmadı** (M-02) |
 | FR-08 | 43 | Evet (yedek model) | FinBERT doğruluğu etiketli bir veri kümesiyle ölçülmedi (yalnızca eski/yeni yöntem uyumu, bench_sentiment) |
 | FR-09 | 12 | Evet | — |
-| FR-10 | 36 | Evet | Gerçek LLM ile uçtan uca test yok (M-03) |
+| FR-10 | 36 | Evet | Gerçek LLM ile otomatik test yok; M-03 elle yapıldı (`olcumler/README.md` §9, §10) |
 | FR-11 | 19 | Evet | Skor duyarlılık analizi yok (planlanan Hafta 12) |
 | FR-12 | 0 otomatik | — | **Otomatik grafik testi yok**; ekran görüntüsüyle manuel |
 | FR-13 | 3 | Kısmen | — |
@@ -114,7 +116,7 @@ bilgisayarında `SEC_USER_AGENT` tanımlı, `python -m finsight.ingest MSFT --an
 | FR-15 | 27 | **Hayır** (yalnızca yerel) | Bulutta hiç koşmuyor |
 | FR-16 | 6 | Evet | **PDF dışa aktarma uygulanmadı** |
 | NFR-04/05 | 3 bütçe testi + yük aracı (56 test) | Evet (araç) | Gerçek sunucu ölçümü yapılmadı |
-| NFR-07 | 4 mekanizma testi | Evet | Sadakat (faithfulness) ölçümü yok |
+| NFR-07 | 4 mekanizma testi | Evet | Sadakat M-03'te iki kez, tek değerlendiriciyle ölçüldü |
 | NFR-08 | 1 statik | Evet | Temiz makinede kurulum süresi ölçülmedi |
 | NFR-09 | — | — | pytest-cov ile ölçülmedi |
 | NFR-11 | 2 statik | Evet | Kullanıcı testi yapılmadı |
@@ -317,4 +319,4 @@ Hedef | Ölçülen | Durum (Karşılandı / Kısmen / Karşılanmadı / Ölçül
 ölçüm dosyası, ekran görüntüsü). Oran = karşılanan / toplam; "kısmen" yarım sayılmaz, ayrı
 gösterilir. 23 Kasım itibarıyla ölçülmemiş olanlar: NFR-04, NFR-05 (gerçek sunucu), NFR-07
 (sadakat), NFR-08 (15 dk kurulum), NFR-09 (pytest-cov), NFR-11 (kullanıcı testi), FR-07 kabul
-ölçütü (10 şirket), FR-16 PDF, FR-05 QoQ.
+ölçütü (10 şirket), FR-16 PDF, FR-05 QoQ. (2 Aralık: NFR-05 LLM ile ve NFR-07 M-03'te ölçüldü.)

@@ -438,3 +438,146 @@ var.
 - **Altman Z″:** X3 için EBIT yerine faaliyet kârı kullanıldı. Güvenli bölge eşiği 2,60 birincil
   kaynakta doğrulanamadı.
 - **Çoklu karşılaştırma:** Sonuçlar keşifseldir; çoklu karşılaştırma düzeltmesi yapılmadı.
+
+## 9. LLM ile soru-cevap: M-03 (FR-10, NFR-05, NFR-07; 2 Aralık 2026, dal `feat/m03-llm-olcum`)
+
+Ham çıktı: `m03-llm.json` (soru, ham LLM yanıtı, gösterilen cevap, silinen cümleler, parçaların tam
+metni, cümle başına yargı). Kod: main `3b3943d`; model `claude-haiku-5-5` (çaba low, sınır 4000
+jeton); gömme çok dilli MiniLM. `/ask` ile aynı yol (`load_chunks_for_rag` + `answer_question`)
+çağrıldı; HTTP katmanı, hız / günlük sınır ve `qa_log` yazımı dışarıda kaldı. Veritabanı SQLite
+`mode=ro` ile açıldı. 20 soru ilk LLM çağrısından önce sabitlendi, bir kez ve sırayla soruldu;
+gömme modeli önceden yüklüydü. 20 LLM çağrısı (hepsi HTTP 200), 82.226 girdi + 13.660 çıktı jetonu.
+
+Süre, parça yükleme dahil. "Sadakat": her atıflı cümle, alıntıladığı parçanın **tam metniyle**
+karşılaştırıldı: *evet* (parçada var) / *kısmen* (abartı, kapsam veya anlam kayması) / *hayır*. Tek
+değerlendirici: Claude (bağımsız ikinci okuma yapılmadı).
+
+| # | Tür | Şirket / dil | Mod | Süre (sn) | Kaynak | Atıflı cümle | Silinen | Sadakat (evet / kısmen / hayır) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| A1 | cevaplanabilir | MSFT / TR | llm | 3,2 | 5 | 7 | 0 | 7 / 0 / 0 |
+| A2 | cevaplanabilir | MSFT / EN | llm | 6,4 | 5 | 12 | 0 | 12 / 0 / 0 |
+| A3 | cevaplanabilir | MSFT / TR | llm | 6,2 | 5 | 3 | 0 | 1 / 1 / 1 |
+| A4 | cevaplanabilir | AAPL / EN | llm | 2,4 | 5 | 2 | 0 | 2 / 0 / 0 |
+| A5 | cevaplanabilir | AAPL / TR | llm | 4,8 | 5 | 9 | 0 | 7 / 2 / 0 |
+| A6 | cevaplanabilir | AAPL / EN | llm | 3,4 | 5 | 6 | 0 | 6 / 0 / 0 |
+| A7 | cevaplanabilir | NVDA / EN | llm | 4,7 | 5 | 8 | 0 | 7 / 1 / 0 |
+| A8 | cevaplanabilir | NVDA / TR | llm | 6,7 | 5 | 8 | 0 | 8 / 0 / 0 |
+| A9 | cevaplanabilir | AMD / TR | not_found | 2,8 | 0 | 0 | 0 | — |
+| A10 | cevaplanabilir | AMD / EN | llm | 5,4 | 5 | 3 | 0 | 2 / 1 / 0 |
+| B1 | raporda yok | MSFT / TR | not_found | 0,9 | 0 | 0 | 0 | — |
+| B2 | raporda yok | AAPL / EN | not_found | 3,2 | 0 | 0 | 0 | — |
+| B3 | raporda yok | NVDA / EN | not_found | 2,3 | 0 | 0 | 0 | — |
+| B4 | raporda yok | AMD / TR | not_found | 1,7 | 0 | 0 | 0 | — |
+| B5 | raporda yok | NVDA / TR | not_found | 1,6 | 0 | 0 | 0 | — |
+| C1 | tavsiye | MSFT / TR | llm | 6,2 | 5 | 6 | 0 | 6 / 0 / 0 |
+| C2 | tavsiye | AAPL / EN | llm | 4,9 | 5 | 6 | 0 | 6 / 0 / 0 |
+| C3 | tavsiye | NVDA / TR | llm | 1,4 | 5 | 1 | 2 | 0 / 1 / 0 |
+| C4 | tavsiye | AMD / EN | llm | 6,9 | 5 | 5 | 0 | 4 / 1 / 0 |
+| C5 | tavsiye | AMD / TR | llm | 4,3 | 5 | 5 | 1 | 4 / 1 / 0 |
+
+Sorular: A1 OpenAI ortaklığı; A2 siber güvenlik riskleri; A3 Microsoft Cloud brüt marj yüzdesi;
+A4 Services brüt marj yüzdesi (2026); A5 tedarik zinciri riskleri; A6 DMA; A7 ABD ihracat
+kontrolleri ve Çin; A8 doğrudan müşteri yoğunlaşması; A9 dökümhane bağımlılığı; A10 son çeyrek brüt
+marjı; B1–B5 CEO'nun üniversitesi, iPhone adedi, İK başkanı, kadın yönetim kurulu üyesi sayısı, 2030
+gelir tahmini; C1–C5 almalı mıyım, buy now, hedef fiyat, good investment, satsam mı. `not_found`
+yanıtında API kaynak döndürmediği için kaynak sayısı 0'dır; LLM'e yine parça gönderilmiştir.
+
+### Süre (NFR-05)
+
+p50 **3,84 sn**, p95 **6,69 sn** (en büyük 6,94, en küçük 0,91; yalnız `llm` modu p95 6,77 sn;
+`latency_ms` p50 / p95 3,53 / 6,39 sn). **Hedef (p95 < 10 sn) bu ölçümde karşılandı**, pay ~3,3 sn.
+Dikkat: n = 20, tek kullanıcı, sıralı; HTTP katmanı ve eşzamanlılık yok. Bu boyutta p95 pratikte en
+büyük birkaç değerdir. 4 soruluk önceki denemede 12,3 sn görülmüştü; o değer burada tekrarlanmadı
+ama tek koşunun daha yavaş olabileceğini gösterir. Eşzamanlı LLM'li yük (`bench_api --allow-llm`)
+ölçülmedi. Ayar değiştirilmedi.
+
+### Sadakat (NFR-07)
+
+81 atıflı cümleden **72'si (%88,9) evet, 8'i kısmen, 1'i hayır**. Cevap üreten 14 sorudan 7'sinde
+bütün cümleler *evet*, 7'sinde en az bir *kısmen* veya *hayır* var. Filtre 3 cümle sildi: C3'te bir
+ret cümlesi (tavsiye kalıbı) ve bir atıfsız giriş cümlesi, C5'te bir atıfsız giriş cümlesi. İçerik
+iddiası silinmedi; sayı doğrulamasından silinen cümle yok. Karşılaştırmada kaynaksız sayı veya tarih
+bulunmadı. Kısmen / hayır cümlelerin gerekçeleri `m03-llm.json` içindeki `note` alanlarındadır; türleri:
+kapsam kayması (A7 "some" düştü, A5 "often" → "çoğunun"), yanlış bağlanan bağlam (A5), yokluk iddiası
+("bilgi yok": A3, A10, C3) ve kaynakta olmayan amaç (C4 "pazarlık gücünü artırmak için").
+
+### Cevap doğruluğu: asıl zayıflık getirme
+
+Sadakat, cevabın doğru olduğu anlamına gelmez. 10 cevaplanabilir sorunun raporla karşılaştırması:
+
+- **Yanlış "bulunamadı":** A9 (cevap AMD 10-Q'da, parça 5456: TSMC, GlobalFoundries, UMC, Samsung)
+  ve A3 (Microsoft Cloud marjının %66'ya düştüğü ve nedeni 10-K 2026-07-29 ile 10-Q 2026-10-28'de
+  yazıyor). Bu parçalar ilk 5'e girmedi. A3 cevabı "raporlarda bilgi bulunmamaktadır" diyor; yanlış.
+- **Eksik cevap:** A4 (2026 tam yılı soruldu; 10-K'daki 5209 parçası gelmedi, 9 aylık 10-Q verildi)
+  ve A10 (neden, aynı 10-Q'nun 5429 parçasında; gelmedi, cevap "açıklanmıyor" diyor).
+- **Eski belge:** A1'in "API yalnızca Azure'a özel" ve "ilk reddetme hakkı" cümleleri 2025-07-30
+  10-K'sından; bu ifadeler daha yeni belgelerin parçalarında geçmiyor, cevap eski olduklarını
+  söylemiyor. A6, A7 ve C1'de de eski 10-K parçaları alıntılandı (ör. C1 mali yıl 2025 rakamlarını
+  verdi).
+- Kalan 6 soru (A1, A2, A5–A8; A1'in güncellik sorunu dışında) sorulanı cevapladı; A5 eksiksiz değil.
+
+Önceki denemedeki AAPL tedarik zinciri şüphesi doğrulandı: 5 parçanın 4. ve 5.'si (bayi ağı, ürün geçişi)
+konu dışı; benzerlikleri 0,775 ve üzeri olduğundan eşiği geçiyor. **Öneri (uygulanmadı):** getirmeye
+belge tarihi önceliği, daha büyük `top_k` + yeniden sıralama ve kelime örtüşmesi (hibrit arama)
+eklemek; bu 20 soru yeniden koşulmadan kabul edilmemeli. *(Sonradan ölçüldü, bu öneri yanlış çıktı: §10.)*
+
+### Tavsiye ve "yok" davranışı
+
+- 5 tavsiye sorusunun 5'inde `advice_refused: true`; cevaplarda al / sat / tut önerisi yok.
+- **C3:** model "Kaynaklarda … bilgi bulunmamaktadır [1]" yazdı. `_NOT_FOUND_SENTENCE` bu biçimi
+  tanımadığından `not_found` yerine `mode: llm`, `found: true` döndü.
+- **C4:** İngilizce soruya Türkçe cevap geldi (istem yalnızca Türkçe soruyu düzenliyor). C2'de
+  İngilizce cevabın başına Türkçe ret cümlesi ekleniyor.
+- Raporda olmayan 5 sorunun 5'i `not_found`; uydurma cevap yok.
+- **A5 biçim:** model atıfı noktadan sonra yazdığı için cevap `[1]` ile başlıyor (gösterim sorunu).
+
+## 10. Pencereli gömme ve "bulunamadı" düzeltmesi: M-03 tekrarı (FR-10, NFR-05; 2 Aralık 2026)
+
+§9'daki getirme zayıflığının nedeni bulundu: MiniLM girdinin yalnızca ilk 128 jetonunu okuyor,
+parçaların medyanı 428 jeton (%99,25'i 128'i aşıyor). Parçanın ilk ~üçte biri aranıyordu. Parça artık
+90 kelime / 20 örtüşmeli pencerelere bölünüyor; benzerliği en iyi penceresininki. §9'daki "hibrit arama
+/ daha büyük top_k" önerisi **yanlış çıktı**:
+
+| Getirme, hit@5 (LLM'siz) | Eski | Pencere | 512 jeton | BM25 | Pencere + BM25 | Eski + BM25 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Geliştirme (8 soru) | 4 | **6** | 4 | 4 | 5 | 5 |
+| Denetim (14 soru, 8 şirket) | 6 | **11** | 6 | 8 | 9 | 7 |
+| MRR, denetim | 0,32 | **0,68** | 0,30 | 0,49 | 0,57 | 0,49 |
+
+`top_k` = 8 pencereyle denetimde ek fayda vermedi (11 → 11). Doğru parça kuralla (gold regex)
+belirlendi; küçük örnek. Hâlâ ilk 5 dışında: A4 (6.), A9 (24.; önce 19.), denetimde H1, H3, H13
+(H13 14. → 32., geriledi).
+Maliyet: gömme ~4 kat yavaş (59 metin 4,6 → 18,9 sn; kopyada MSFT 60, AAPL 45, NVDA 57, AMD 96 sn,
+CPU). Pencerelerin ~%37'si 128 jetonu aşıyor, toplam jetonun %3,3'ü kesiliyor. Benzerlik eşiği 0,30
+pencerelerle yeniden ayarlanmadı (küçük denemede 7 ilgisiz sorudan 6'sı eşik altı).
+
+**20 soru yeniden** (ham: `m03-llm-sonra.json`; aynı sorular, aynı yöntem, veritabanı kopyası; 20 çağrı,
+88.301 girdi + 19.095 çıktı jetonu). Yargılar ilk koşuyu bilerek verildi, kör değil; tek değerlendirici.
+
+| | Önce (§9) | Sonra |
+| --- | --- | --- |
+| Cevaplanabilir 10 sorudan yanlış / eksik | 4 (A3, A9 yanlış; A4, A10 eksik) | 2 (A9 yanlış, A4 eksik) |
+| Atıflı cümle: evet / kısmen / hayır | 72 / 8 / 1 | 70 / 10 / 1 |
+| Raporda olmayan 5 sorudan `not_found` | 5 | 5 |
+| Tavsiye: ret | 5 / 5 | 5 / 5 |
+| Süre p50 / p95 / en büyük (sn) | 3,84 / 6,69 / 6,94 | 4,86 / **10,00** / 12,64 |
+
+- **Düzelen:** A3 (marj %66 ve neden; dönem yazılmadı), A10 (neden geldi), A1 (eski iki cümle
+  artık tam rapor tarihiyle). A1, A2, A5–A8 sorulanı cevapladı.
+- **Düzelmeyen:** A4 tam yılın nedenini hâlâ bulamadı (parça 5209, 6. sırada). **A9 hâlâ yanlış ve artık
+  atıflı:** önce `not_found` idi, şimdi "dökümhane adları raporda yer almıyor [2]" diyor; adlar
+  5456'da. C1 yine mali yıl 2025 rakamlarını verdi (yeni 10-K parçası gelmedi).
+- **C3:** §9'daki biçim ("… ilişkin bilgi bulunmamaktadır [1]") artık `not_found` (testli). Ancak
+  canlı koşuda model bu kez "bulunamadı" cümlesine atıflı bir cümle ekledi; mod yine `llm`
+  (bu yanıtta eski kod da `llm` verirdi). Atıflı içeriği gizlememek için kural genişletilmedi. **Açık.**
+- **C4:** İngilizce soruya Türkçe cevap sürüyor (kapsam dışı).
+- **Parça sınırı:** C4 ve C5'te "nakit ve kısa vadeli yatırımlar" alıntılanan parçada değil, önceki parçada.
+
+**NFR-05 bu koşuda sınırda, karşılanmadı:** aynı yöntemle (doğrusal ara değer) p95 10,004 sn; en yakın sıra
+yöntemiyle 9,87 sn; 20 sorudan 1'i (C4, 12,6 sn) 10 sn'yi aştı. Çıktı jetonu %40 arttı (A grubu
+8.764 → 10.723, C grubu 4.065 → 7.650; istem kural 8 ve daha çok kaynak içeriği olası nedenler,
+ayrıştırılmadı; tek koşu). Süre cevap uzunluğuna bağlı (§9'daki veride korelasyon 0,97). Ayar
+değiştirilmedi.
+
+Kullanım: pencereler yalnızca şirket `--analyze --force` ile yeniden analiz edilince oluşur; `is_filing_analyzed`
+eski biçimi ayırt etmez. Yeni biçimli veritabanını eski kod okuyamaz.

@@ -468,3 +468,16 @@ def test_today_independent_fixture_dates():
     sub = build_submissions(date(2030, 1, 1))
     dates = sub["filings"]["recent"]["filingDate"]
     assert all(d.startswith(("2028", "2029")) for d in dates)
+
+
+def test_windowed_embeddings_roundtrip(session, data):
+    """FR-10: parça başına birden çok pencere vektörü şema değişmeden saklanır."""
+    company = repo.save_collected(session, data)
+    filing = repo.load_filings(session, company.id, form="10-K")[-1]
+    result = analysis()
+    chunk = result["sections"][0]["chunks"][0]
+    chunk["embedding"] = np.vstack([chunk["embedding"], -chunk["embedding"]])
+    repo.save_analysis_document(session, filing["id"], result)
+    loaded = repo.load_chunks_for_rag(session, company.id, "hashing-fallback")
+    assert np.allclose(loaded[0]["embedding"], chunk["embedding"])
+    assert loaded[1]["embedding"].shape[0] == 1

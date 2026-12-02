@@ -13,7 +13,7 @@ from datetime import date, datetime
 
 import numpy as np
 
-from .embeddings import HASHING_NAME, Embedder
+from .embeddings import HASHING_NAME, Embedder, embed_passages
 from .ratios import compute_ratios
 from .risk_diff import compare_risk_sections
 from .scoring import compute_score
@@ -259,7 +259,7 @@ def embed_sections(sections: list[dict], *, embedder: Embedder,
     overlap = CHUNK_OVERLAP_WORDS if CHUNK_OVERLAP_WORDS < words else max(0, words // 4)
     for sec in sections:
         pieces = chunk_text(sec["text"], target_words=words, overlap_words=overlap)
-        vectors = embedder.embed(pieces) if pieces else np.zeros((0, embedder.dim), np.float32)
+        vectors = embed_passages(embedder, pieces) if pieces else []
         sec["chunks"] = [
             {"index": i, "text": t, "word_count": len(t.split()),
              "embedding": np.asarray(vectors[i], dtype=np.float32)}

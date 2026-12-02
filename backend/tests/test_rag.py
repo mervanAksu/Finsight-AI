@@ -514,7 +514,13 @@ def test_lowercase_sentence_is_split_but_abbreviations_are_not(text, expected):
 
 
 @pytest.mark.parametrize("reply", ["Bu bilgi işlenen raporlarda bulunamadı [1].",
-                                   "Bu bilgi bulunamadı [1]. Bilgi bulunamadı [2]."])
+                                   "Bu bilgi bulunamadı [1]. Bilgi bulunamadı [2].",
+                                   # M-03 C3: modelin kendi sözleriyle yokluk bildirmesi
+                                   "Yalnızca olguları aktarabilirim. Kaynaklarda hisse fiyatı, "
+                                   "değerleme veya hedefe ilişkin bir bilgi bulunmamaktadır. [1]",
+                                   "Raporlarda marja dair herhangi bir bilgi yer almıyor [1].",
+                                   "Kaynaklarda bu konuda bilgi bulunmamaktadır [2].",
+                                   "Kaynaklarda bu konuya ilişkin bilgi bulunmamaktadır."])
 def test_cited_not_found_is_not_found(kw_chunks, reply):
     out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
     assert out["mode"] == "not_found" and out["found"] is False and out["sources"] == []
@@ -589,6 +595,30 @@ def test_uncited_claim_not_protected_by_neighbour(text):
     "Şirket, müşteri bilgilerine erişildiğine dair kanıt bulunamadığını açıkladı [1].",
     "Bilgi güvenliği ihlaline dair kanıt bulunamadı [1].",
     "Bilgi sistemlerinde önemli bir zayıflık bulunamadı [1].",
+    "Raporlarda tedarik riski belirtilmekte, kâra ilişkin bilgi bulunmamaktadır [1].",
+    # 1. inceleme turu (B1): konu bölümünde ikinci bir yargı varsa cevap gizlenmez
+    "Raporlarda satışların arttığı ve marja ilişkin bilgi bulunmamaktadır [1].",
+    "Raporlarda satışlar arttı, marja ilişkin bilgi bulunmamaktadır [1].",
+    # 2. inceleme turu: ünlüyle biten geçmiş zaman, var / mevcut, virgüllü veya yüklemsiz yargı
+    "Raporlarda satışlar büyüdü, marja ilişkin bilgi bulunmamaktadır [1].",
+    "Raporlarda satışlar geriledi, kâr veya marja ilişkin bilgi yoktur [1].",
+    "Raporlarda tedarik riski var, paya ilişkin bilgi bulunmamaktadır [1].",
+    "Raporlarda tedarik riski mevcut ve paya ilişkin bilgi bulunmamaktadır [1].",
+    "Raporlarda Samsung hakkında bilgi var, TSMC hakkında bilgi yoktur [1].",
+    "Raporlarda tek tedarikçi TSMC, paya ilişkin bilgi yoktur [1].",
+    "Raporlarda marjlar yüksektir, kâra ilişkin bilgi yoktur [1].",
+    "Raporlarda satışların arttığı bildirilirken marja ilişkin bilgi bulunmamaktadır [1].",
+    "Raporlarda gelir bir numaralı kalem olup kâra ilişkin bilgi yoktur [1].",
+    "Raporlarda riskler sayılsa da diğerlerine ilişkin bilgi yoktur [1].",
+    "Raporlarda yazılım verilmesine rağmen donanıma ilişkin bilgi yoktur [1].",
+    "Raporlarda Avrupa dışında kalan bölgelere ilişkin bilgi yoktur [1].",
+    "Raporlarda adı geçer: TSMC, Samsung; paylarına ilişkin bilgi yoktur [1].",
+    "Raporlarda " + "tedarikçi " * 40 + "hakkında bilgi yoktur [1].",
+    "Raporlarda gelirin arttığı, kâra ilişkin bilgi bulunmamaktadır [1].",
+    "Raporlarda tedarik riski var ama kâr hakkında bilgi bulunmamaktadır [1].",
+    "Şirketin müşterilere ilişkin bilgi bulunmamaktadır dediği aktarılıyor [1].",
+    "Raporlarda ihlale ilişkin kanıt bulunmamaktadır [1].",
+    "Şirketin kişisel verilere ilişkin bilgi paylaşımı bulunmamaktadır [1].",
 ])
 def test_sentence_with_content_is_not_treated_as_not_found(kw_chunks, reply):
     out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
@@ -715,3 +745,50 @@ def test_drop_unfinished_abbreviation_or_decimal(tail):
     from finsight.rag import _drop_unfinished
 
     assert _drop_unfinished("Kâr arttı [1].\n" + tail) == "Kâr arttı [1]."
+
+
+def test_chunk_similarity_is_best_window(kw_chunks):
+    """FR-10 (M-03): konu parçanın yalnızca son penceresinde olsa da parça ilk sırada gelir."""
+    emb = KeywordEmbedder()
+    q = emb.embed(["supplier semiconductor"])[0]
+    away = np.zeros_like(q)
+    away[int(np.argmin(q))] = 1.0
+    chunks = [{**c, "embedding": away} for c in kw_chunks]  # tek vektörlü (eski) kayıtlar
+    chunks[-1] = {**chunks[-1], "embedding": np.vstack([away, away, q])}
+    out = answer_question("supplier semiconductor", chunks, emb, None)
+    assert out["sources"][0]["chunk_id"] == chunks[-1]["chunk_id"]
+    assert out["sources"][0]["similarity"] == pytest.approx(1.0, abs=1e-3)
+    assert len({s["chunk_id"] for s in out["sources"]}) == len(out["sources"])
+
+
+def test_not_found_paraphrase_is_linear_on_unusual_spaces():
+    import time
+
+    from finsight.rag import _is_not_found_sentence
+
+    t0 = time.perf_counter()
+    for space in ("\u00a0", " ", "\u2003"):
+        assert not _is_not_found_sentence("Kaynaklarda " + space * 20000 + "x [1].")
+    assert time.perf_counter() - t0 < 2
+
+
+def test_prose_next_to_uncited_not_found_is_not_not_found(kw_chunks):
+    """B3: atıfsız yokluk cümlesi yanındaki içerik cümlesini gizlemez (alıntı moduna düşülür)."""
+    reply = "Kaynaklarda marja ilişkin bilgi bulunmamaktadır. Satışlar önemli ölçüde arttı."
+    out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
+    assert out["mode"] == "extractive" and out["warning"]
+
+
+def test_full_filing_date_passes_number_check_but_bare_year_does_not():
+    """B4: istem kural 8'in istediği tam tarih SEC-05 denetiminden geçer, yalnız yıl geçmez."""
+    dates = [("2025-07-30",)]
+    ok = "2025-07-30 tarihli rapora göre API özeldir [1]."
+    assert filter_answer(ok, ["The API is exclusive."], dates)[0] == ok
+    assert filter_answer("2025 tarihli rapora göre API özeldir [1].",
+                         ["The API is exclusive."], dates)[0] == ""
+
+
+def test_system_prompt_prefers_latest_filing():
+    from finsight.rag import SYSTEM_PROMPT
+
+    assert "en yeni tarihli (date) kaynağı esas al" in SYSTEM_PROMPT

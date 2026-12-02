@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .edgar import document_url, pad_cik
-from .embeddings import from_bytes, to_bytes
+from .embeddings import matrix_from_bytes, to_bytes
 from .models import (ChunkEmbedding, Company, CompanyScore, Filing, FilingDocument,
                      FilingSection, FinancialFact, IngestionJob, JobLock, QALog, RiskChange,
                      RiskComparison, SentimentResult, TextChunk, utcnow)
@@ -691,7 +691,7 @@ def load_chunks_for_rag(session: Session, company_id: int, embedding_model: str)
         out.append({
             "chunk_id": chunk.id,
             "text": chunk.text,
-            "embedding": from_bytes(emb.vector, emb.dim),
+            "embedding": matrix_from_bytes(emb.vector, emb.dim),
             "section": section.item_code,
             "section_title": section.title or SECTION_TITLES.get(section.item_code),
             "form": filing.form,
