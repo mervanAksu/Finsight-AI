@@ -24,7 +24,8 @@ Tanımlar (tüm tarih eşleşmeleri mevcut kural gibi ±7 gün toleranslı):
 **Süreli kalemler** (hasılat, satış maliyeti, brüt kâr, faaliyet kârı, net kâr, faaliyet nakit
 akışı, yatırım harcaması vb.):
 `TTM = A + YTD_cur − YTD_prior`. `YTD_cur` veya `YTD_prior` yoksa o kalem için TTM üretilmez
-(`None` + neden) ve yıllık değer kullanılır; uydurma/oranlama yapılmaz.
+(`None` + neden) ve yıllık değer gösterilir; uydurma/oranlama yapılmaz. Yıllık değer TTM
+değeriyle aynı oranda kullanılmaz (v1.10): oran `None` + neden olur.
 
 **Geri düşüş dönem uyumu (v1.9.1, yöntem `v2.1-2026-12-ttm`; NFR-06):** TTM'si olmayan
 kalemde (süreli veya anlık) yıllık değere yalnızca o değer son mali yılın dönem sonu `E_A` ile
@@ -65,7 +66,8 @@ Yıllık noktalar `basis: "annual"` taşır (alan yoksa annual sayılır). Grafi
   varsa yıllık). Yanıtta: `basis` (`"ttm"`/`"annual"`), `as_of_period` (= `E_Q` veya `E_A`),
   `as_of_filing` (`{"form", "accession_no", "filing_date"}`), `data_through` (= `as_of_period`).
   Ağırlıklar ve eşikler değişmez; yöntem sürümü `v1-2026-11` → `v2-2026-11-ttm` →
-  `v2.1-2026-12-ttm` (v1.9.1: geri düşüş dönem uyumu, §2). Eski sürümle kaydedilmiş skorlar
+  `v2.1-2026-12-ttm` (v1.9.1: geri düşüş dönem uyumu, §2) → `v2.2-2026-12-ttm` (v1.10:
+  karışık dayanaklı oran hesaplanmaz). Eski sürümle kaydedilmiş skorlar
   olduğu gibi gösterilir.
 - Metin tonu bileşeni: **en son** analiz edilmiş başvurunun MD&A'sı (10-K Item 7 veya daha yeni
   10-Q Part I Item 2) + en son 10-K'nın risk bölümü. Risk farkı iki son 10-K arasında kalır.

@@ -1,4 +1,4 @@
-# FinSight AI — SEC Raporlarından Açıklanabilir Finansal Analiz (Aşama 3)
+# FinSight AI — SEC Raporlarından Açıklanabilir Finansal Analiz (Aşama 4)
 
 FinSight AI, seçilen bir ABD şirketinin SEC 10-K / 10-Q / 8-K raporlarından finansal verileri
 çıkarır, dönemsel karşılaştırma yapar, risk ve ton (duygu) analizi yürütür, rapor hakkındaki
@@ -200,7 +200,9 @@ değiştirilebilir. Anahtar koda yazılmaz, hata mesajlarında gizlenir.
 | GET | `/api/jobs/{job_id}` | İş durumu ve ilerleme |
 | GET | `/api/companies/{ticker}/overview` | Özet: skor, ana kalemler, ton, risk değişimi |
 | GET | `/api/companies/{ticker}/facts?metric=revenue` | Finansal kalemler ve kaynakları |
-| GET | `/api/companies/{ticker}/ratios` | 10 finansal oran (son 3 mali yıl) |
+| GET | `/api/companies/{ticker}/freshness` | SEC'te yeni başvuru var mı (tazelik) |
+| GET | `/api/companies/{ticker}/quarters` | Çeyreklik değerler, QoQ / YoY |
+| GET | `/api/companies/{ticker}/ratios` | 10 finansal oran (son 3 mali yıl + TTM) |
 | GET | `/api/companies/{ticker}/score` | Açıklanabilir 100 puanlık skor |
 | GET | `/api/companies/{ticker}/filings?form=10-K` | Başvuru listesi (8-K madde etiketleriyle) |
 | GET | `/api/companies/{ticker}/sentiment` | Risk ve MD&A bölümlerinin tonu |
@@ -229,7 +231,7 @@ kurulu ortamda çalıştırın.
 ## Nasıl çalışır (kısaca)
 
 - **Veri:** SEC `submissions` ve `companyfacts` JSON'ları + başvuruların ana HTML belgesi.
-  Yanıtlar 24 saat dosya önbelleğinde tutulur.
+  JSON yanıtları 1 saat, belgeler süresiz dosya önbelleğinde tutulur.
 - **Metin analizi:** bölümler ayıklanır, cümlelere ve ~150–350 kelimelik parçalara bölünür.
   Bölüm alt başlıkları ("Risks Related to Our Business") duygu analizinde ve alıntılarda
   kullanılmaz.
@@ -324,9 +326,10 @@ performans güç modunda ölçün; termal kısma nedeniyle iki kez çalıştır�
   bulunamayabilir (iş uyarısında belirtilir).
 - Bankalar ve sigorta şirketlerinde bazı kalemler farklı etiketlerle raporlanır, boş gelebilir.
 - Mali yılı Aralık dışında biten şirketlerde "yıl" dönem bitiş tarihine göre gösterilir.
-- Şema yükseltme basit `ALTER TABLE ... ADD COLUMN` ile yapılır; Alembic göçleri Aşama 4'te.
+- Şema yükseltme yalnızca `ALTER TABLE ... ADD COLUMN` ile yapılır; sütun tipi, kısıt ve indeks
+  göçü (Alembic) kapsam dışıdır.
 - Arka plan işleri tek süreç içindir (uvicorn tek worker önerilir).
-- PDF dışa aktarma yok; yalnızca CSV.
+- PDF, tarayıcının yazdırma akışıyla alınır; sunucu tarafında PDF üretilmez. CSV vardır.
 
 ## Kaynaklar
 

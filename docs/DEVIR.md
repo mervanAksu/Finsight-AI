@@ -61,8 +61,8 @@ Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
 - Python 3.12, sanal ortam yok; paketler ortak Python'a kurulu.
 - Sürümler: numpy 2.5, scipy 1.18, scikit-learn 1.9, pandas 3.1, torch 2.15+cpu.
   - Streamlit, 3'ten eski bir pandas istiyor; bu uyarı FinSight'ı etkilemez.
-- `.env` depo kökünde; `SEC_USER_AGENT` tanımlı. LLM anahtarı yok, kullanıcı en sona bıraktı.
-- Veritabanı: `backend/finsight.db` (SQLite, 13 tablo). Önbellek: `backend/.sec_cache`.
+- `.env` depo kökünde; `SEC_USER_AGENT` tanımlı. LLM anahtarı (Anthropic) 2 Aralık 2026'da eklendi.
+- Veritabanı: `backend/finsight.db` (SQLite, 14 tablo). Önbellek: `backend/.sec_cache`.
 - Çalıştırma:
   1. `frontend` klasöründe `npm run build`.
   2. `backend` klasöründe `uvicorn finsight.api:app`.
@@ -85,10 +85,10 @@ Henüz alınmadı: kullanıcı testi (SUS), kurulum süresi (NFR-08).
   - `basis` alanı yalnızca gelir veya net kâr gerçekten TTM ise `"ttm"` olur.
 - int8 kuantizasyon reddedildi: olumsuz cümlelerin %74'ü nötr çıktı.
 - COT verisinin skora eklenmesi önerilmedi; tavsiye niteliği taşıyor ve kapsam dışı.
-- `financial_ratio` tablosu kaldırıldı; oranlar her istekte hesaplanıyor. Raporlarda doğru sayı
-  "13 tablo"dur.
-- LLM ileride bağlanacak. Seçenekler: Anthropic (claude-haiku) ya da `OPENAI_BASE_URL` üzerinden
-  Gemini veya Groq.
+- `financial_ratio` tablosu kaldırıldı; oranlar her istekte hesaplanıyor. `models.py`'de 14 tablo
+  var; raporlarda bu sayı kullanılmalı.
+- LLM bağlandı: Anthropic (`claude-haiku-5-5`, çaba `low`, sınır 4000 jeton). Diğer seçenek:
+  `OPENAI_BASE_URL` üzerinden Gemini veya Groq.
 - Kalan güvenlik maddeleri bilinçli olarak açık:
   - SEC-01/A03: Origin başlığı olmayan gövdesiz POST, curl ile aynı isteğe denk.
   - SEC-15 30 Kasım 2026'da kapandı (`frontend/package-lock.json` + Dockerfile `npm ci`).
@@ -133,7 +133,7 @@ P0 inceleme bulguları (30 Kasım, ChatGPT ↔ Claude karşılaştırması; dal 
   analizi (`bench_score`); risk değişimi göstergesinin paragraf sayısına oranlanması kararı.
 5. Kullanıcı testi (5–8 kişi, SUS).
 6. 4. raporun yazımı (Claude Docs). Rapor 3'teki yer tutucular da doldurulmalı.
-7. LLM entegrasyonu: en son.
+7. LLM: bağlantı çalışıyor (Haiku 5.5, 2 Aralık 2026); cevap doğruluğu ve atıf ölçümü açık.
 
 Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v1.9):
 - ChatGPT incelemesinden çıkan plan: A (Monte Carlo yöntem belirsizliği) ve D (yanıltıcı
@@ -141,7 +141,7 @@ Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v
   arayüzde "Skor güvenilirliği" kartı. Puan, ağırlık ve eşikler değişmedi.
 - Ölçüm: `docs/olcumler/README.md` §7. Ana bulgu: aralık 8–13 puan; göstergelerin %65'i eşik
   dışında (tavan etkisi).
-- Kullanıcının kendi veritabanında bir kez çalıştırılmalı: `python -m finsight.reliability`
+- Kullanıcının veritabanında çalıştırıldı (2 Aralık, v2.1): `python -m finsight.reliability`
   (SEC'e gitmez; her şirkete aynı toplamlı yeni skor kaydı yazar). Çalıştırılmazsa kart
   "yeniden analiz edin" der.
 - COHR dönem uyumsuzluğu düzeltildi (yöntem `v2.1-2026-12-ttm`, sözleşme v1.9.1): TTM'si
@@ -150,8 +150,8 @@ Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v
   sürümle yazılır.
 - Paket B + C yapıldı (2 Aralık, dal `feat/skor-dogrulama`; ön kayıt `docs/dogrulama-plani.md`,
   sonuç `docs/olcumler/README.md` §8). 2016 evreninden 150 şirket + 35 iflas. AUC: sonraki yıl
-  zarar 0,82, iflas 0,78; bantlar tekdüze. ROA'dan üstün değil (sonraki yıl zararda ROA daha iyi);
-  kârdan zarara geçişte Z″'dan iyi. Ağırlık / eşik değiştirilmedi. Araçlar: `finsight.backtest`,
+  zarar 0,82, iflas 0,77; bantlar tekdüze. ROA'dan üstün değil (sonraki yıl zararda ROA daha iyi);
+  kârdan zarara geçişte Z″'dan yüksek (keşifsel, düzeltmesiz). Ağırlık / eşik değiştirilmedi. Araçlar: `finsight.backtest`,
   `finsight.bench_validity` (+ `pit`, `academic_scores`, `validation_*`).
 
 ## Çalışma tuzakları
@@ -166,3 +166,12 @@ Skor güvenilirliği (2 Aralık 2026, dal `feat/skor-guvenilirlik`, sözleşme v
   - lxml Windows'ta farklı davranıyor; ayrıştırma hatasında bs4 yoluna düşülüyor.
 - Kullanıcı Türkçe yazar, sonuçları ekran görüntüsüyle gönderir. Raporlar "insan eliyle
   hazırlanmış" akademik Türkçe olmalı.
+
+Dış inceleme (2 Aralık 2026, başka model; dal `fix/dis-inceleme`, sözleşme v1.10):
+- Düzeltildi: karışık dayanaklı TTM oranı (yöntem `v2.2-2026-12-ttm`), `/ask` sayı / cümle /
+  "bulunamadı" doğrulaması, `Source.parts` alanları, `force` silme sırası, ölü alias kilidi,
+  `collect_all` yeniden deneme ölçütü, Ç4 türetme, `mc-v2`, `xbrl_pending` gösterimi, küçükler.
+- Kod değişmedi, sınırlılık yazıldı: evren seçimi PIT değil, `risk_added` ham sayı,
+  `risk_net_tone` yalnızca yedek, yıllık modda `restated_data` uyarısı yok, EN arayüzde sunucu
+  metinleri Türkçe, Alembic yok.
+- `python -m finsight.reliability` kullanıcının veritabanında çalıştırıldı (mc-v2; 9 şirketin toplamı aynı).
