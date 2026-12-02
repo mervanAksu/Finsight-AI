@@ -152,6 +152,9 @@ kullanılmaz.
   - Ana evrende veri toplama hatası (`errors`) varsa sonuç raporunun başında belirtilir.
   - Sınırlılık: iflastan sonra kabuk kalan şirketlerin güncel SIC'i 6770'e (blank check)
     dönebilir ve finans süzgecinde dışlanır; bu sayı evren dosyasından raporlanır.
+- 2 Aralık 2026, **sonuçlar görüldükten sonra (yalnızca veri toplama sağlamlığı):** `collect_all`
+  geçici hatada şirketi yeniden dener (404 kalıcıdır); yine alınamayan şirket sonuçların başında
+  listelenir ve CLI 3 koduyla çıkar. Ölçüt, örnek ve kayıtlar değişmedi.
 
 ## Kaynaklar
 

@@ -272,9 +272,10 @@ git geçmişi ön kaydı bağımsız olarak kanıtlamaz. Sonuçlar açılmadan �
 çalıştırması (örnek başına 3 şirket) görülmüştü. Ağırlıklar ve eşikler bu sonuçlara göre değiştirilmedi.
 Kod iki bağımsız inceleme turundan geçti. Birinci tur bir kritik hata buldu: 2016 öncesi iflas
 kaydı firma-yıllarını siliyordu. Hata gerçek sonuçlar alınmadan düzeltildi; ilk (hatalı)
-çalıştırmanın çıktısı açılmadı. İkinci turun şu bulguları düzeltilmedi: `collect_all` geçici SEC
-hatasında şirketi yeniden denemeden atlayıp 0 koduyla çıkıyor (bu çalıştırmada hata olmadı) ve
-küçük bulgular (K1–K6).
+çalıştırmanın çıktısı açılmadı. İkinci turun `collect_all` bulgusu sonuçlardan sonra düzeltildi:
+geçici SEC hatasında şirket yeniden denenir; yine alınamazsa listelenir ve çıkış kodu 3 olur. Bu
+çalıştırmada hata olmadığı için sonuçlar etkilenmedi. Küçük bulgular (K1–K6) düzeltilmedi; bu son
+düzeltme ayrıca bağımsız incelenmedi.
 
 Komutlar (`backend` içinde, veri tarihi sabit):
 

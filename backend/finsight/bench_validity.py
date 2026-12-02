@@ -31,11 +31,13 @@ from .academic_scores import Z2_SAFE_THRESHOLD_NOTE, ZONE_ORDER
 from .console import safe_stdio
 from .scoring import METHOD_VERSION, WEIGHTS_VERSION
 from .validation_data import (
+    EXIT_INCOMPLETE,
     UniverseIncompleteError,
     add_common_args,
     cross_check_table,
     gather,
     print_cross_check,
+    report_errors,
     write_json,
 )
 from .validation_stats import (
@@ -192,17 +194,18 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Evren oluşturma tamamlanmadı: {exc}", file=sys.stderr)
         for f in exc.failed:
             print(f"  {f['cik']}: {f['error']}", file=sys.stderr)
-        return 3
+        return EXIT_INCOMPLETE
     except Exception as exc:  # noqa: BLE001 - yapılandırma / evren hatası
         print(f"Veri toplanamadı: {exc}", file=sys.stderr)
         return 2
+    exit_code = report_errors(dataset)
     result = analyze_dataset(dataset, n_boot=args.n_boot, seed=args.seed)
     result["sec_requests"] = dataset.get("sec_requests")
     print_summary(result)
     if args.json:
         write_json(args.json, result)
         print(f"JSON yazıldı: {args.json}")
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

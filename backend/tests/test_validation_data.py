@@ -377,12 +377,15 @@ def _collect_client():
 
 def test_collect_all_isolates_errors_and_cross_checks():
     client = _collect_client()
+    waits: list[float] = []
     out = vd.collect_all(client, [{"cik": "901"}, {"cik": "903", "name": "Example Broken"},
                                   {"cik": "907", "name": "Example Omega",
                                    "researcher_8k_date": "2020-06-15",
                                    "researcher_8k_accession": "x"}],
-                         vd.SAMPLE_BANKRUPT, data_date=date(2026, 12, 1), progress=None)
+                         vd.SAMPLE_BANKRUPT, data_date=date(2026, 12, 1), progress=None,
+                         sleep=_no_sleep(waits))
     assert [e["cik"] for e in out["errors"]] == ["903"]
+    assert client.calls.count("subs:0000000903") == 4 and waits == [5.0, 10.0, 20.0]
     infos = {i["cik"]: i for i in out["companies"]}
     assert infos["0000000907"]["first_bankruptcy_event"] == "2017-09-01"
     assert infos["0000000907"]["prior_bankruptcies"] == []
@@ -394,6 +397,27 @@ def test_collect_all_isolates_errors_and_cross_checks():
     r907 = [r for r in out["records"] if r["cik"] == "0000000907"]
     assert [(r["fiscal_year"], r["o3"]) for r in r907] == [(2016, 1)]
     assert all(r["sample"] == vd.SAMPLE_BANKRUPT for r in out["records"])
+
+
+def test_collect_all_retries_transient_error_without_losing_company():
+    client = _collect_client()
+    client.fail_times = {"0000000901": 2}
+    waits: list[float] = []
+    out = vd.collect_all(client, [{"cik": "901"}], vd.SAMPLE_MAIN,
+                         data_date=date(2026, 12, 1), progress=None, sleep=_no_sleep(waits))
+    clean = vd.collect_all(_collect_client(), [{"cik": "901"}], vd.SAMPLE_MAIN,
+                           data_date=date(2026, 12, 1), progress=None)
+    assert out["errors"] == [] and waits == [5.0, 10.0]
+    assert out["records"] and out["records"] == clean["records"]  # yinelenen kayıt yok
+
+
+def test_collect_all_404_is_not_retried():
+    client = _collect_client()
+    waits: list[float] = []
+    out = vd.collect_all(client, [{"cik": "999"}], vd.SAMPLE_MAIN,
+                         data_date=date(2026, 12, 1), progress=None, sleep=_no_sleep(waits))
+    assert [e["cik"] for e in out["errors"]] == ["999"] and waits == []
+    assert client.calls == ["subs:0000000999"]
 
 
 def test_collect_all_excludes_financial_when_asked():
@@ -434,7 +458,8 @@ def _args(tmp_path, **kw):
     return Namespace(**base)
 
 
-def test_gather_with_universe_file_and_bankrupt_list(tmp_path):
+def test_gather_with_universe_file_and_bankrupt_list(tmp_path, monkeypatch):
+    monkeypatch.setattr("time.sleep", _no_sleep())  # 903 kalıcı 503: yeniden denenir
     uni = tmp_path / "evren.json"
     uni.write_text(json.dumps({"year": 2016, "companies": [{"cik": "0000000901"},
                                                            {"cik": "0000000903"}],

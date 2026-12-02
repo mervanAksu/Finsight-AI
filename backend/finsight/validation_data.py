@@ -66,6 +66,7 @@ INDEX_URL = "https://www.sec.gov/Archives/edgar/full-index/{year}/QTR{q}/company
 UNIVERSE_FORM = "10-K"
 SAMPLE_MAIN = "main"
 SAMPLE_BANKRUPT = "bankrupt"
+EXIT_INCOMPLETE = 3  # CLI: evren veya şirket verisi eksik
 BASE_ITEMS = ("revenue", "net_income", "total_assets")
 
 CENSOR_NO_NEXT = "FY+1 10-K yok (şirket raporlamayı bırakmış olabilir)"
@@ -582,17 +583,37 @@ def collect_company(client, cik: str, name: str | None, sample: str, *, data_dat
 
 
 def collect_all(client, companies: list[dict], sample: str, *, data_date: date,
-                progress=sys.stderr, exclude_financial: bool = False) -> dict:
-    """Şirket listesini toplar; hata şirket başına yakalanır ve kayda geçer."""
+                progress=sys.stderr, exclude_financial: bool = False,
+                retries: int = UNIVERSE_RETRIES, retry_wait: float = UNIVERSE_RETRY_WAIT,
+                sleep: Callable[[float], None] | None = None) -> dict:
+    """Şirket listesini toplar; hata şirket başına yakalanır ve kayda geçer.
+
+    404 kalıcıdır; diğer hatalarda şirket ``retries`` kez (artan bekleme) yeniden denenir.
+    Yine alınamazsa ``errors``'a yazılır; CLI bunu ``report_errors`` ile bildirir (kod 3)."""
+    import time
+
+    sleep = sleep or time.sleep
     records, infos, errors = [], [], []
     for i, c in enumerate(companies, 1):
         cik = c.get("cik")
-        try:
-            got = collect_company(client, cik, c.get("name"), sample, data_date=data_date,
-                                  listed=c if "researcher_8k_date" in c else None)
-        except Exception as exc:  # noqa: BLE001 - tek şirket tüm çalışmayı düşürmez
-            errors.append({"cik": str(cik), "name": c.get("name"), "error": str(exc)[:300]})
-            _progress(progress, f"  [{sample}] {i}/{len(companies)} {cik}: HATA {exc}")
+        got, last_exc = None, None
+        for attempt in range(retries + 1):
+            try:
+                got = collect_company(client, cik, c.get("name"), sample, data_date=data_date,
+                                      listed=c if "researcher_8k_date" in c else None)
+                break
+            except Exception as exc:  # noqa: BLE001 - tek şirket tüm çalışmayı düşürmez
+                last_exc = exc
+                if _status(exc) == 404:
+                    break
+                if attempt < retries:
+                    _progress(progress, f"  [{sample}] {cik} alınamadı ({exc}); yeniden "
+                                        f"deneniyor ({attempt + 1}/{retries})")
+                    sleep(retry_wait * (2 ** attempt))
+        if got is None:
+            errors.append({"cik": str(cik), "name": c.get("name"),
+                           "error": str(last_exc)[:300]})
+            _progress(progress, f"  [{sample}] {i}/{len(companies)} {cik}: HATA {last_exc}")
             continue
         recs = got.pop("records")
         cc = got.get("cross_check")
@@ -607,6 +628,21 @@ def collect_all(client, companies: list[dict], sample: str, *, data_date: date,
         _progress(progress, f"  [{sample}] {i}/{len(companies)} {cik} "
                             f"{(got['name'] or '')[:40]}: {len(recs)} firma-yılı")
     return {"records": records, "companies": infos, "errors": errors}
+
+
+def report_errors(dataset: dict, stream=None) -> int:
+    """Alınamayan şirketleri yazar (plan "Sapmalar": hata sonuçların başında belirtilir).
+
+    Dönüş: CLI çıkış kodu; hata yoksa 0, veri eksikse ``EXIT_INCOMPLETE``."""
+    stream = stream or sys.stderr
+    failed = [(sample, e) for sample in (SAMPLE_MAIN, SAMPLE_BANKRUPT)
+              for e in (dataset.get(sample) or {}).get("errors") or []]
+    if not failed:
+        return 0
+    print(f"UYARI: veri eksik; SEC'ten alınamayan şirket: {len(failed)}", file=stream)
+    for sample, e in failed:
+        print(f"  [{sample}] {e['cik']}: {e['error']}", file=stream)
+    return EXIT_INCOMPLETE
 
 
 # --------------------------------------------------------------------------- ortak CLI

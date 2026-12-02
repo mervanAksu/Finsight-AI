@@ -171,3 +171,17 @@ def test_cli_incomplete_universe_exit_code(monkeypatch, capsys, module):
     assert module.main(["--limit", "1"]) == 3
     err = capsys.readouterr().err
     assert "tamamlanmadı" in err and "0000000909" in err
+
+
+@pytest.mark.parametrize("sample", ["main", "bankrupt"])
+@pytest.mark.parametrize("module", [backtest, bench_validity])
+def test_cli_missing_company_reported_and_nonzero_exit(tmp_path, capsys, module, sample):
+    """Alınamayan şirket varsa sonuç yazılır ama çıkış kodu 3'tür ve şirket listelenir."""
+    path = _dataset(tmp_path)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data[sample]["errors"] = [{"cik": "0000000903", "name": "Example Broken", "error": "503"}]
+    path.write_text(json.dumps(data), encoding="utf-8")
+    out = tmp_path / "s.json"
+    assert module.main(["--records-in", str(path), "--json", str(out), "--n-boot", "20"]) == 3
+    assert f"[{sample}] 0000000903: 503" in capsys.readouterr().err
+    assert json.loads(out.read_text(encoding="utf-8"))[f"{sample}_errors"][0]["error"] == "503"
