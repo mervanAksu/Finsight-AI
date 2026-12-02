@@ -854,3 +854,28 @@ def test_force_removes_stale_risk_comparison_when_1a_missing(factory, monkeypatc
     assert any("Item 1A yok" in w for w in job["warnings"])
     with factory() as s:
         assert repo.load_risk(s, company_id) is None
+
+
+def test_force_keeps_old_analyses_when_every_filing_fails(factory):
+    """Dış inceleme B5 (FR-15): force=True'da tüm belgeler alınamazsa seçim dışı eski analizler
+    silinmez."""
+    run(factory, FakeSec())
+    with factory() as s:
+        company_id = repo.load_company(s, TICKER)["id"]
+        old = Filing(company_id=company_id, accession_no="0000000000-20-000001", form="10-K",
+                     filing_date=date(2020, 5, 1), report_date=date(2020, 3, 31),
+                     primary_document="old.htm", analyzed=True)
+        s.add(old)
+        s.flush()
+        s.add(FilingSection(filing_id=old.id, item_code="7", title="MD&A", text="x",
+                            word_count=1))
+        s.commit()
+        old_id = old.id
+    broken = FakeSec(build_routes(missing_docs=(ACC_K_NEW, ACC_K_OLD, ACC_Q)))
+    with factory() as s:
+        summary = jobs.run_analysis_for_company(s, broken(), company_id, force=True)
+    assert [f["status"] for f in summary["filings"]] == ["error"] * 3
+    with factory() as s:
+        assert s.get(Filing, old_id).analyzed is True
+        assert s.scalar(select(func.count()).select_from(FilingSection)
+                        .where(FilingSection.filing_id == old_id)) == 1

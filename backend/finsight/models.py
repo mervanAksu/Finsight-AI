@@ -39,8 +39,8 @@ class Company(Base):
     name: Mapped[str | None] = mapped_column(String(255))
     sic: Mapped[str | None] = mapped_column(String(8))
     fiscal_year_end: Mapped[str | None] = mapped_column(String(4))
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(),
-                                                 onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow,
+                                                 server_default=func.now())
     # Aşama 3
     sic_description: Mapped[str | None] = mapped_column(String(255), nullable=True)
     exchanges: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON liste

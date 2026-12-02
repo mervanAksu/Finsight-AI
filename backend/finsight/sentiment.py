@@ -130,7 +130,7 @@ def configured_finbert_name(base: str = FINBERT_NAME) -> str:
     """
     return finbert_variant_name(base, finbert_max_length_from_env(),
                                 _env_flag("FINSIGHT_FINBERT_QUANTIZE"),
-                                fp16=os.getenv("FINSIGHT_FP16", "").strip() == "1",
+                                fp16=fp16_from_env() == "1",
                                 backend=finbert_backend_from_env())
 
 

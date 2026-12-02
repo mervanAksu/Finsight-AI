@@ -465,6 +465,11 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                 warning(f"{label}: {entry['error']}")
                 log.debug("Başvuru analizi hatası", exc_info=True)
 
+        if not any(f["status"] in ("analyzed", "skipped") for f in summary["filings"]):
+            # K2: analiz edilen başvuru yoksa eski/eksik verilerle skor yazılmaz.
+            warning("Hiçbir başvuru analiz edilemedi; risk karşılaştırması ve skor güncellenmedi.")
+            return finish()
+
         if force:
             # v1.8: seçim dışında kalan eski analizler (ör. eski ayıklayıcıyla üretilmiş önceki
             # 10-Q) temizlenir; ton sekmesi ve Soru-Cevap yalnızca yenilenen sonuçlara dayanır.
@@ -474,11 +479,6 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                     repo.clear_filing_analysis(session, old_filing["id"])
                     summary["notes"].append(
                         f"{_filing_label(old_filing)}: eski analiz kaldırıldı (seçim dışında).")
-
-        if not any(f["status"] in ("analyzed", "skipped") for f in summary["filings"]):
-            # K2: analiz edilen başvuru yoksa eski/eksik verilerle skor yazılmaz.
-            warning("Hiçbir başvuru analiz edilemedi; risk karşılaştırması ve skor güncellenmedi.")
-            return finish()
 
         report("Risk karşılaştırması", 0.85)
         t = time.perf_counter()

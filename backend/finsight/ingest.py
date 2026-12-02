@@ -29,6 +29,7 @@ from .models import Company
 from .pipeline import collect
 from .repository import save_collected
 from .sec_client import FileCache, SecClient
+from .views import neutralize_csv_text
 from .xbrl import yoy_changes
 
 log = logging.getLogger("finsight.ingest")
@@ -89,9 +90,11 @@ def write_csv(path: str, rows: list[dict]) -> None:
             c = data["company"]
             for metric, series in data["facts"].items():
                 for i in series:
-                    writer.writerow([c["ticker"], c["cik"], metric, i["period_start"],
-                                     i["period_end"], i["value"], i["unit"], i["tag"],
-                                     i["form"], i["accession_no"], i["filed"]])
+                    row = [c["ticker"], c["cik"], metric, i["period_start"],
+                           i["period_end"], i["value"], i["unit"], i["tag"],
+                           i["form"], i["accession_no"], i["filed"]]
+                    writer.writerow([neutralize_csv_text(x) if isinstance(x, str) else x
+                                     for x in row])  # SEC-08: formül enjeksiyonu
 
 
 def _model_kind(name: str, fallback: str) -> str:

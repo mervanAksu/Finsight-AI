@@ -144,7 +144,7 @@ def test_nfr11_english_dictionary_is_actually_translated():
 @pytest.mark.parametrize("screen", [
     "pages/company/OverviewTab.tsx", "pages/company/FinancialsTab.tsx",
     "pages/company/FilingsTab.tsx", "pages/company/RiskTab.tsx", "pages/company/AskTab.tsx",
-    "pages/ComparePage.tsx",
+    "pages/company/RatiosTab.tsx", "pages/company/ToneTab.tsx", "pages/ComparePage.tsx",
 ])
 def test_nfr12_every_analysis_screen_renders_disclaimer(screen):
     """NFR-12: her analiz ekranı uyarı bileşenini (<Disclaimer) gösterir."""

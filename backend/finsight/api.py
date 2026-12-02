@@ -71,9 +71,6 @@ DB_BUSY_MESSAGE = ("Veritabanı şu anda meşgul (başka bir işlem yazıyor). B
 LLM_BUDGET_WARNING = ("Günlük LLM soru sınırına ulaşıldı (FINSIGHT_LLM_DAILY_LIMIT); cevap LLM "
                       "kullanılmadan, rapor alıntılarıyla üretildi.")
 
-# O1: "çalışan iş var mı?" kontrolü ile iş oluşturma arasında başka istek araya girmesin
-# (aynı şirket için iki iş açılmasın). Tek süreç içindir; çok süreçli dağıtımda Aşama 4.
-_ingest_lock = threading.Lock()
 # POST /ingest için şirket bazında şeritli kilitler (sınırlı bellek: 64 kilit).
 _ingest_stripes = [threading.Lock() for _ in range(64)]
 
@@ -459,7 +456,8 @@ def ask(ticker: str, body: AskRequest, request: Request,
             repo.count_chunks_other_models(session, company["id"], embedder.name) > 0:
         # K4: parçalar başka bir gömme modeliyle oluşturulmuş → yeniden analiz uyarısı.
         result["warning"] = EMBEDDING_MISMATCH_WARNING
-    if budget_warning and "warning" not in result:
+    if budget_warning and result["mode"] == "extractive":
+        # asıl neden bütçe: rag'ın genel "cevap alınamadı" uyarısının yerine geçer
         result["warning"] = budget_warning
     if qa_log_enabled():
         repo.log_qa(session, company["id"], question, result)
@@ -668,13 +666,13 @@ class BudgetedLLM:
         self.charged = False
         self.exhausted = False
 
-    def complete(self, system: str, user: str, max_tokens: int = 800) -> str:
+    def complete(self, system: str, user: str, *args: int, **kwargs: int) -> str:
         if not self.charged:
             if self.exhausted or not self._budget.take():
                 self.exhausted = True
                 raise LLMError("Günlük LLM soru sınırı doldu.")
             self.charged = True
-        return self._llm.complete(system, user, max_tokens=max_tokens)
+        return self._llm.complete(system, user, *args, **kwargs)
 
 
 class DailyBudget:
@@ -799,8 +797,7 @@ def create_app(*, database_url: str | None = None,
             list_fn=lambda: db_company_entries(factory),
             check_fn=lambda c: check_company(app.state.refresh_freshness, factory, c),
             start_fn=lambda c: start_refresh_job(c, session_factory=factory,
-                                                 client_factory=app.state.client_factory,
-                                                 lock=_ingest_lock),
+                                                 client_factory=app.state.client_factory),
             lock=ProcessLock(os.path.join(get_cache_dir(), LOCK_FILE_NAME)))
     if client_factory is None and not sec_user_agent_configured():
         log.warning("SEC_USER_AGENT tanımlı değil: arama yalnızca analiz edilmiş şirketlerde "
@@ -822,7 +819,6 @@ def create_app(*, database_url: str | None = None,
     app.add_exception_handler(Exception, _unhandled_error)
     app.include_router(router)
 
-    dist = frontend_dist or (get_frontend_dist() if serve_frontend else None)
     if dist and serve_frontend:
         # API yönlendiricisinden SONRA: /api/* ve /docs önce eşleşir.
         app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")

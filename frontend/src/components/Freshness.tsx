@@ -1,6 +1,6 @@
 // Tazelik (Aşama 4 §4, FR-02/FR-15): SEC'te analizden sonra yeni 10-K/10-Q yayımlandı mı?
 // - stale true  → şirket sayfasında "Yeni rapor yayımlandı" bandı + Güncelle (POST /ingest, artımlı)
-// - stale false → başlıkta "SEC ile güncel"
+// - stale false → başlıkta "SEC ile güncel"; xbrl_pending ise "Son 10-Q verisi bekleniyor"
 // - stale null  → başlıkta "SEC kontrol edilemedi" + nedeni (error) + yeniden kontrol
 // Eski sunucuda uç nokta yoksa (404) hiçbir şey gösterilmez.
 import { useState } from "react";
@@ -47,6 +47,11 @@ export function FreshnessStatus({ state, onRetry }: { state: FreshnessState; onR
       tone = "warning";
       icon = <LuFileClock aria-hidden="true" />;
       text = t("fresh.stale");
+    } else if (f.xbrl_pending) {
+      tone = "warning";
+      icon = <LuFileClock aria-hidden="true" />;
+      text = t("fresh.xbrlPending");
+      detail = f.xbrl_note ?? null;
     } else {
       tone = "positive";
       icon = <LuCircleCheck aria-hidden="true" />;
