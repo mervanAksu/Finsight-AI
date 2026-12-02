@@ -6,7 +6,7 @@ gövdesi maskeli anahtar parçası yansıtabilir); yalnızca durum kodu ve varsa
 Testlerde `transport=httpx.MockTransport(...)` verilerek ağa çıkılmaz.
 
 Zaman aşımı varsayılan 20 sn (`FINSIGHT_LLM_TIMEOUT`); okuma zaman aşımı yeniden denenmez
-(kullanıcı en kötü durumda ~20 sn bekler). 429/5xx'te `Retry-After` (saniye, en fazla 10)
+(çağrı başına ~20 sn; hashing gömücüde soru başına iki çağrı olabilir). 429/5xx'te `Retry-After` (saniye, en fazla 10)
 varsa ona uyulur, yoksa 1, 2 sn üstel bekleme.
 """
 
@@ -29,6 +29,10 @@ DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_TIMEOUT = 20.0
 TIMEOUT_ENV = "FINSIGHT_LLM_TIMEOUT"
+# Düşünen modellerde (ör. Haiku 5.5) sınır düşünme + cevap toplamına uygulanır; 800 jetonun
+# tamamı düşünmeye gidip cevap boş kalıyordu.
+DEFAULT_MAX_TOKENS = 4000
+LOW_EFFORT_MODELS = ("claude-haiku-5-5",)  # alıntıya dayalı kısa cevap: düşünme çabası "low"
 MAX_RETRIES = 2
 MAX_RETRY_AFTER = 10.0
 RETRY_STATUSES = {429, 500, 502, 503, 504, 529}
@@ -38,11 +42,28 @@ class LLMError(RuntimeError):
     """LLM'den kullanılabilir yanıt alınamadı. Mesaj asla API anahtarı içermez."""
 
 
+class LLMText(str):
+    """LLM metni; ``truncated``: yanıt uzunluk sınırında (max_tokens) kesildi."""
+
+    truncated: bool = False
+
+
+def _text(value: str, stop: object, provider: str) -> LLMText:
+    if stop in ("refusal", "content_filter"):
+        raise LLMError(f"{provider} yanıtı reddetti ({stop})")
+    truncated = stop in ("max_tokens", "model_context_window_exceeded", "length")
+    out = LLMText(value.strip())
+    out.truncated = truncated
+    if truncated and not out:
+        raise LLMError(f"{provider} uzunluk sınırına cevap metni üretmeden ulaştı")
+    return out
+
+
 class LLMClient(Protocol):
     provider: str
     model: str
 
-    def complete(self, system: str, user: str, max_tokens: int = 800) -> str: ...
+    def complete(self, system: str, user: str, max_tokens: int = DEFAULT_MAX_TOKENS) -> str: ...
 
 
 def _redact(text: str, secret: str | None) -> str:
@@ -150,7 +171,7 @@ class AnthropicClient(_HttpLLMClient):
         super().__init__(api_key, model, **kwargs)
         self.url = url
 
-    def complete(self, system: str, user: str, max_tokens: int = 800) -> str:
+    def complete(self, system: str, user: str, max_tokens: int = DEFAULT_MAX_TOKENS) -> str:
         headers = {
             "x-api-key": self._api_key,
             "anthropic-version": ANTHROPIC_VERSION,
@@ -162,6 +183,8 @@ class AnthropicClient(_HttpLLMClient):
             "system": system,
             "messages": [{"role": "user", "content": user}],
         }
+        if self.model.startswith(LOW_EFFORT_MODELS):
+            body["output_config"] = {"effort": "low"}
         data = self._post(self.url, headers, body)
         try:
             content = data.get("content") or []
@@ -174,7 +197,7 @@ class AnthropicClient(_HttpLLMClient):
                     if not isinstance(text, str):
                         raise TypeError("text metin değil")
                     parts.append(text)
-            return "".join(parts).strip()
+            return _text("".join(parts), data.get("stop_reason"), self.provider)
         except (AttributeError, TypeError, ValueError):
             raise LLMError("anthropic yanıtı beklenmeyen biçimde (content)") from None
 
@@ -189,7 +212,7 @@ class OpenAICompatibleClient(_HttpLLMClient):
         super().__init__(api_key, model, **kwargs)
         self.base_url = base_url.rstrip("/")
 
-    def complete(self, system: str, user: str, max_tokens: int = 800) -> str:
+    def complete(self, system: str, user: str, max_tokens: int = DEFAULT_MAX_TOKENS) -> str:
         headers = {"content-type": "application/json"}
         if self._api_key:
             headers["authorization"] = f"Bearer {self._api_key}"
@@ -203,18 +226,21 @@ class OpenAICompatibleClient(_HttpLLMClient):
         }
         data = self._post(f"{self.base_url}/chat/completions", headers, body)
         try:
-            content = data["choices"][0]["message"]["content"]
+            choice = data["choices"][0]
+            content = choice["message"]["content"]
+            stop = choice.get("finish_reason")
         except (KeyError, IndexError, TypeError, AttributeError):
             raise LLMError("openai yanıtında choices[0].message.content yok") from None
         if content is None:
-            return ""
+            return _text("", stop, self.provider)
         if isinstance(content, str):
-            return content.strip()
+            return _text(content, stop, self.provider)
         if isinstance(content, list):  # bazı uyumlu sunucular parça listesi döndürür
             texts = [p.get("text") for p in content if isinstance(p, dict)
                      and p.get("type") in ("text", "output_text")]
             if all(isinstance(t, str) for t in texts):
-                return "".join(t for t in texts if isinstance(t, str)).strip()
+                return _text("".join(t for t in texts if isinstance(t, str)), stop,
+                             self.provider)
         raise LLMError("openai yanıtı beklenmeyen biçimde (content)")
 
 

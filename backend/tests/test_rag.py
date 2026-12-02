@@ -471,3 +471,247 @@ def test_hashing_recall_depends_on_chunk_size():
 
     assert best_sim(small) >= emb.default_min_similarity
     assert best_sim(large) < best_sim(small)  # 350 kelimede sinyal seyrelir
+
+
+# --------------------------------------------------------------------------- dış inceleme (SEC-05, FR-10)
+
+_SRC = "As of September 15, 2025 (in millions), revenue grew 15% to $500 and cash was 2,310."
+
+
+@pytest.mark.parametrize("sentence", [
+    "Zarar 2025 milyon dolardır [1].",       # tarih yılı × milyon
+    "Şirketin 15 milyon çalışanı var [1].",  # tarih günü × milyon
+    "Gelir 999x arttı [1].",
+    "Hedef 700USD oldu [1].",
+    "Hedef 700TL oldu [1].",
+    "Şirketin 46 fabrikası var [1].",
+])
+def test_fabricated_numbers_are_rejected(sentence):
+    assert filter_answer(sentence, [_SRC + " Margin was 46%."]) == ("", set())
+
+
+@pytest.mark.parametrize("sentence", [
+    "Gelir 500 milyon dolardır [1].", "Gelir 500USD oldu [1].", "Gelir %15 arttı [1].",
+    "Nakit 2.310 milyon dolardır [1].", "Bilanço tarihi 15 Eylül 2025 [1].",
+    "Yıl 2025 [1].", "3rd tarafların payı %15 [1].",
+])
+def test_supported_numbers_still_pass(sentence):
+    assert filter_answer(sentence, [_SRC])[1] == {1}
+
+
+def test_percent_range_first_bound_is_percent():
+    assert filter_answer("Artış 15–20% [1].", ["Growth between 15% and 20%."])[1] == {1}
+    assert filter_answer("Artış 15–20% [1].", ["Growth of 15 to 20%."])[1] == {1}
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Şirket yakında iflas edecek. ancak gelirler arttı [1].", "ancak gelirler arttı [1]."),
+    ("Apple Inc. ve U.S. gelirleri arttı [1].", "Apple Inc. ve U.S. gelirleri arttı [1]."),
+    ("Gelir 3. çeyrekte arttı [1].", "Gelir 3. çeyrekte arttı [1]."),
+])
+def test_lowercase_sentence_is_split_but_abbreviations_are_not(text, expected):
+    assert filter_answer(text)[0] == expected
+
+
+@pytest.mark.parametrize("reply", ["Bu bilgi işlenen raporlarda bulunamadı [1].",
+                                   "Bu bilgi bulunamadı [1]. Bilgi bulunamadı [2]."])
+def test_cited_not_found_is_not_found(kw_chunks, reply):
+    out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
+    assert out["mode"] == "not_found" and out["found"] is False and out["sources"] == []
+
+
+def test_partial_answer_with_not_found_part_is_kept(kw_chunks):
+    reply = "Tedarik riski bildiriliyor [1]. Kur hakkında bilgi bulunamadı [1]."
+    out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
+    assert out["mode"] == "llm" and out["found"] is True
+
+
+@pytest.mark.parametrize("answer,source", [
+    ("Artış %15-20 arasında [1].", "Growth was 15% to 20%."),
+    ("Artış yüzde 15 ila 20 oldu [1].", "Growth was 15% to 20%."),
+    ("Faiz %5,25–5,50 [1].", "Rates 5.25% to 5.50%."),
+    ("Margin between 15 and 20% [1].", "Margin of 15% and 20%."),
+    ("Büyüme sırasıyla %15, 20 ve 25 [1].", "Growth 15%, 20% and 25%."),
+    ("Marj %46,2'den 47,1'e çıktı [1].", "Margin rose from 46.2% to 47.1%."),
+    ("Marj 1,5 yüzde puan arttı [1].", "Margin rose 1.5 percentage points."),
+    ("Gelir 5,2 mlr. dolar oldu [1].", "Revenue was $5.2 billion."),
+    ("Gelirin kısmı non-U.S. satışlardan gelir [1].", "x"),
+    ("Şirketin 125. yılı kutlandı [1].", "125 years"),
+    ("Yahoo! markası satıldı, Yahoo! gelirleri azaldı [1].", "x"),
+    ("Gelir USD700 oldu [1].", "Revenue $700"),
+    ("Şirketin 2025 mali yılı II. çeyrekte geliri arttı [1].", "fiscal 2025"),
+    ("Raporu hazırlayan ana şirket (Apple Inc.) 2025 yılında gelirini artırdı [1].", "2025"),
+    ("Ana faaliyet gösterilen pazar (U.S.) 2025 yılında büyüdü [1].", "2025"),
+    ("Bir önceki döneme göre adj. net gelir arttı [1].", "x"),
+    ("Brüt marj sırasıyla 15, 20 ve 25% oldu [1].", "15%, 20% and 25%"),
+    ("Brüt marj 2025'te %46,9, 2024'te 46,2 oldu [1].", "2025 2024 46.9% 46.2%"),
+    ("Brüt marj (%): 46,9 [1].", "46.9%"),
+    ("Faiz 5,25 ila 5,50 yüzde [1].", "5.25% to 5.50%"),
+    ("Faiz 1 ila 2 puan arttı [1].", "1% to 2%"),
+    ("Alımlar 12,345 milyon oldu [1].", "(in millions) repurchases July 12,345 August 13,210"),
+])
+def test_legitimate_answers_are_kept(answer, source):
+    assert filter_answer(answer, [source])[0] == answer
+
+
+_TABLE = "(in millions) Products $ 310 $ 298 4 % Other 250 — 12 % fiscal 2024 — 12 %"
+
+
+@pytest.mark.parametrize("answer,source", [
+    ("Gelir %250 arttı [1].", _TABLE), ("Gelir 2024% arttı [1].", _TABLE),
+    ("Gelir %46 arttı [1].", "Facilities 46 - 15% owned"),
+    ("Gelir USD999 milyar [1].", "cash 5"), ("Hedef USD700 oldu [1].", "cash 5"),
+    ("Gelir 999th oldu [1].", "cash 5"), ("Not 999 milyar dolar kâr [1].", "cash 5"),
+    ("Gelir 27 milyon dolar [1].",
+     "(in millions) Years ended September 27, September 28, 2025 2024 Net sales 416,161"),
+    ("Zarar 30 milyon dolar [1].", "(in millions) As of June 30 cash was 2,310"),
+    ("Şirketin 5 milyon abonesi var [1].", "(in millions) 5G phones net sales 416,161"),
+    ("Şirketin 13 fabrikası var [1].", "Rule 13a-14(a)"),
+    ("Şirketin 5 milyon borcu var [1].", "(in millions) debt Note 5 $ 300"),
+])
+def test_unsupported_numbers_second_review(answer, source):
+    assert filter_answer(answer, [source]) == ("", set())
+
+
+@pytest.mark.parametrize("text", [
+    "Şirket yakında iflas edecek. **ancak** gelirler arttı [1].",
+    "Şirket yakında “iflas edecek.” ancak gelirler arttı [1].",
+    "Şirket yakında iflas edecek… ancak gelirler arttı [1].",
+    "Gelirler arttı.[1] Şirket yakında iflas edecek.",
+    "Gelirler arttı. [1] Şirket yakında iflas edecek.",
+])
+def test_uncited_claim_not_protected_by_neighbour(text):
+    assert "iflas" not in filter_answer(text)[0]
+
+
+@pytest.mark.parametrize("reply", [
+    "Tedarik riski var, ancak kâr hakkında bilgi bulunamadı [1].",
+    "Şirket, müşteri bilgilerine erişildiğine dair kanıt bulunamadığını açıkladı [1].",
+    "Bilgi güvenliği ihlaline dair kanıt bulunamadı [1].",
+    "Bilgi sistemlerinde önemli bir zayıflık bulunamadı [1].",
+])
+def test_sentence_with_content_is_not_treated_as_not_found(kw_chunks, reply):
+    out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
+    assert out["mode"] == "llm" and out["found"] is True
+
+
+def test_split_is_linear_on_long_input():
+    import time
+
+    from finsight.rag import _split_answer
+
+    t0 = time.perf_counter()
+    _split_answer(". a" * 8000)
+    assert time.perf_counter() - t0 < 5
+
+
+def test_llm_fallback_reason_is_reported(kw_chunks):
+    """FR-10: LLM açıkken alıntı moduna düşülürse neden yazılır; LLM kapalıysa uyarı yoktur."""
+    from finsight import rag
+    from finsight.llm import LLMError, LLMText
+
+    def ask(llm):
+        return answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), llm)
+
+    def fail(*_args):
+        raise LLMError("x")
+
+    assert "warning" not in ask(None)
+    assert "warning" not in ask(FakeLLM())
+    for reply, expected in ((fail, rag.LLM_FAILED_WARNING), ("", rag.LLM_FAILED_WARNING),
+                            ("Şirket çok büyük kâr açıkladı bu yıl.", rag.LLM_UNUSABLE_WARNING)):
+        out = ask(FakeLLM(reply))
+        assert out["mode"] == "extractive" and out["warning"] == expected
+
+    cut = LLMText("Şirket yarı iletken tedarikinde kesinti riski bildiriyor [1].\n- **AI-en [1] risk")
+    cut.truncated = True
+    out = ask(FakeLLM(cut))
+    assert out["mode"] == "llm" and out["warning"] == rag.LLM_TRUNCATED_WARNING
+    assert out["answer"].endswith("bildiriyor [1].")
+    for text in ("Tedarik riski yüksek [1] iddiası kaynakta yalanlanmış ve",
+                 "Bilgi bulunamadı [1]. Ancak tedarik riski yük",
+                 "Gelir 999 milyar dolardır [1]. Kur etkisi hakkında bilgi bulunamad"):
+        cut = LLMText(text)
+        cut.truncated = True
+        out = ask(FakeLLM(cut))
+        assert out["mode"] == "extractive" and out["warning"] == rag.LLM_UNUSABLE_WARNING
+    out = ask(FakeLLM("Gelir 999 milyar dolardır [1]. Kur etkisi hakkında bilgi bulunamadı."))
+    assert out["mode"] == "extractive" and out["warning"] == rag.LLM_UNUSABLE_WARNING
+    assert ask(FakeLLM("Bu bilgi işlenen raporlarda bulunamadı."))["mode"] == "not_found"
+
+
+@pytest.mark.parametrize("answer,source", [
+    ("5G iPhone satışları arttı [1].", "5G iPhone sales increased"),
+    ("64GB modeli sunuldu [1].", "64GB model"),
+    ("Tesis kapasitesi 500MW oldu [1].", "capacity of 500MW"),
+    ("Rule 13a-14 uyarınca hazırlandı [1].", "Rule 13a-14(a)"),
+    ("Alım 45 milyon dolar [1].", "(in millions) repurchases July 45 August 50"),
+    ("Borç 15 milyon dolar [1].", "(in millions) Of this balance 15 may be repaid"),
+    ("Rapora göre şirketin “revenue … increased” ifadesi yer alıyor [1].", "x"),
+    ("Nakit akışı bir önceki yılın Sept. ayına göre arttı [1].", "x"),
+    ("Gelir EKİM 2025 döneminde arttı [1].", "October 2025"),
+    ("Gelir 5 MİLYON dolar [1].", "$5 million"),
+    ("Gelir %3 azaldı [1].", "Sales decreased (3)%"),
+    ("Gelir 310 milyon dolar [1].", "(in millions) Other 310 298 4 %"),
+])
+def test_legitimate_answers_third_review(answer, source):
+    assert filter_answer(answer, [source])[0] == answer
+
+
+@pytest.mark.parametrize("answer", [
+    "Not 999,5 milyar dolar kâr [1].", "Not 999 milyarlık kâr [1].",
+    "Not 999 dolara çıktı [1].", "Şirketin 7G modeli var [1].",
+])
+def test_unsupported_numbers_third_review(answer):
+    assert filter_answer(answer, ["cash 5 and 5G"]) == ("", set())
+
+
+def test_percent_context_does_not_match_unrelated_word():
+    answer = "Şirketin Orange tesisinde 46 çalışanı var [1]."
+    assert filter_answer(answer, ["Margin 46%"]) == ("", set())
+
+
+@pytest.mark.parametrize("text", [
+    "Gelirler arttı. [1][2] Şirket yakında iflas edecek.",
+    "**Şirket yakında iflas edecek.** Gelirler arttı [1].",
+    "Gelirler arttı.[1] **Şirket** yakında iflas edecek.",
+    "Gelirler arttı.[1] “Şirket yakında iflas edecek.”",
+    "Gelirler arttı. [1] şirket yakında iflas edecek.",
+])
+def test_uncited_claim_not_protected_by_neighbour_third_review(text):
+    out = filter_answer(text)[0]
+    assert "iflas" not in out and "Gelirler arttı" in out
+
+
+@pytest.mark.parametrize("answer,source", [
+    ("Gelir geçen yıla göre (2024) %15 arttı [1].", "2024 growth 15%"),
+    ("Fabrika sayısı (46) %15 arttı [1].", "46 plants 15%"),
+    ("8-K Item 2.02 kapsamında sonuçlar açıklandı [1].", "Item 2.02 Results of Operations"),
+    ("Bölüm 1.2 riskleri açıklar [1].", "Section 1.2 Risks"),
+    ("Rapora göre şirketin “revenue... increased” ifadesi yer alıyor [1].", "x"),
+])
+def test_legitimate_answers_fourth_review(answer, source):
+    assert filter_answer(answer, [source])[0] == answer
+
+
+def test_leading_citation_belongs_to_next_sentence():
+    text = "Risk artıyor [1]. [2] ise tedarik riskini ayrıca belirtiyor."
+    assert filter_answer(text, ["x", "y"])[0] == text
+
+
+@pytest.mark.parametrize("answer", ["Gelir 915 milyon dolar [1].",
+                                    "Şirketin 915 fabrikası var [1]."])
+def test_parts_of_scaled_spaced_number_are_not_values(answer):
+    assert filter_answer(answer, ["(in millions) revenue 211 915 million"]) == ("", set())
+
+
+def test_uncited_claim_before_spaced_ellipsis_is_removed():
+    assert "iflas" not in filter_answer("Şirket yakında iflas edecek … ancak gelirler arttı [1].")[0]
+
+
+@pytest.mark.parametrize("tail", ["Risk yüksek [1] iddiası yalanlanmış ve U.S.", "Gelir [1] %46.",
+                                  "2."])
+def test_drop_unfinished_abbreviation_or_decimal(tail):
+    from finsight.rag import _drop_unfinished
+
+    assert _drop_unfinished("Kâr arttı [1].\n" + tail) == "Kâr arttı [1]."

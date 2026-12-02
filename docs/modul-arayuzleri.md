@@ -68,7 +68,7 @@ Ortak kayıt biçimi — **FactItem** (`xbrl.extract_annual` çıktısıyla ayn�
 - `to_bytes(vec) -> bytes`, `from_bytes(b, dim) -> np.ndarray`, `top_k(query, matrix, k) -> list[tuple[int, float]]`
 
 `finsight/llm.py`
-- `class LLMClient(Protocol)`: `provider`, `model`, `complete(system: str, user: str, max_tokens: int = 800) -> str`
+- `class LLMClient(Protocol)`: `provider`, `model`, `complete(system: str, user: str, max_tokens: int = 4000) -> str`
 - `AnthropicClient`, `OpenAICompatibleClient`, `get_llm_client() -> LLMClient | None`
 
 `finsight/rag.py`
