@@ -543,7 +543,9 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   çalışmaya devam eder; iyileşme için şirket yeniden analiz edilir (`--force`). **Yeni biçimli
   veritabanı v1.10 koduyla okunamaz.** Hashing yedeği değişmedi.
 - **`mode: "not_found"`.** Modelin kendi sözleriyle "kaynaklarda … ilişkin bilgi bulunmamaktadır"
-  demesi de (tek yargı buysa) `not_found` sayılır.
+  demesi de (tek yargı buysa) `not_found` sayılır. Yanıt sabit "Bu bilgi işlenen raporlarda
+  bulunamadı." cümlesiyle başlıyorsa, ardından atıflı cümle gelse de sonuç `not_found`'dur
+  (ek cümle ve kaynaklar dönmez; kesik yanıtta uygulanmaz).
 - **LLM istemi.** Soru dönem belirtmiyorsa en yeni tarihli kaynak esas alınır; yalnızca eski
   raporda geçen bilgi tarihiyle verilir.
 

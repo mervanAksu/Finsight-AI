@@ -786,6 +786,13 @@ def _only_not_found(answer: str) -> bool:
     return bool(cited) and all(_is_not_found_sentence(s) for s in cited)
 
 
+def _starts_with_not_found(text: str) -> bool:
+    """İlk cümle, sistem istemi kural 4'ün sabit cümlesi mi (atıf eklenmiş olabilir)."""
+    first = next((s for line in text.split("\n") for s in _split_answer(line.strip())), "")
+    bare = " ".join(re.sub(r"\[\d+\]", " ", first).split()).strip(" -*•")
+    return bare.rstrip(" .") == NOT_FOUND_ANSWER.rstrip(".")
+
+
 def _is_not_found_sentence(sentence: str) -> bool:
     bare = " ".join(re.sub(r"\[\d+\]", " ", sentence).split()).strip(" -*•")
     if len(bare) > NOT_FOUND_MAX_CHARS:
@@ -988,6 +995,10 @@ def answer_question(question: str, chunks: Sequence[dict], embedder: Embedder,
             answer, used = filter_answer(
                 cleaned, [strip_injection(str(c.get("text", ""))) for c, _ in retrieved],
                 [(c.get("filing_date"),) for c, _ in retrieved])
+            # İstem kural 4'ün sabit cümlesiyle başlayan yanıt "bulunamadı"dır; model ardından konu
+            # dışı atıflı bir cümle ekleyebilir (M-03 C3). Kesik yanıtta uygulanmaz.
+            if not truncated and _starts_with_not_found(cleaned):
+                return _response(NOT_FOUND_ANSWER, False, [], "not_found", llm.model, t0, advice)
             if used and not _only_not_found(answer):
                 return _response(answer, True, sources, "llm", llm.model, t0, advice,
                                  LLM_TRUNCATED_WARNING if truncated else None)
