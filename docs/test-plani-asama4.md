@@ -89,7 +89,7 @@ bilgisayarında `SEC_USER_AGENT` tanımlı, `python -m finsight.ingest MSFT --an
 | NFR-05 | Soru-cevap p95 < 10 sn (LLM dahil) | `bench_api --allow-llm` (LLM'li) ve LLM'siz; M-03'te 20 soru | `test_nfr_performance::test_nfr05_*` (erişim payı < 1 sn; `latency_ms` doğruluğu) | **Sınırda:** M-03 ilk koşu p95 6,7 sn (karşılandı), pencereli gömmeden sonraki koşu 10,0 sn (karşılanmadı; 20 soru, tek kullanıcı); LLM'li eşzamanlı yük ölçülmedi |
 | NFR-06 | Her sayı kaynağına izlenebilir | Görünüm testleri | `test_e2e04_*`, `test_e2e_nfr06_every_overview_number_has_source`, `test_e2e16_*`; `test_ratios::test_inputs_trace_accessions_including_average`; `test_views::test_source_view_direct_and_derived` | Kapsanıyor |
 | NFR-07 | Cevap yalnızca getirilen parçalara dayanır | Atıf temizleme / atıfsız sayı ayıklama testleri; M-03 sadakat değerlendirmesi | `test_rag::test_invalid_citations_are_removed`, `test_llm_advice_sentences_and_uncited_numbers_removed`, `test_not_found_does_not_call_llm`; `test_e2e10_unrelated_question_says_not_found` | Mekanizma kapsanıyor; **M-03 ölçüldü: 72/81 evet, 8 kısmen, 1 hayır; tekrarında 70 / 10 / 1** (tek değerlendirici) |
-| NFR-08 | `docker compose up` ile tek komut; temiz makinede 15 dk | Statik denetim + temiz makinede süre ölçümü | `test_nfr_static::test_nfr08_single_command_compose_has_api_and_db` | Kısmen (statik); **15 dk ölçümü manuel** |
+| NFR-08 | `docker compose up` ile tek komut; temiz makinede 15 dk | Statik denetim + temiz makinede süre ölçümü | `test_nfr_static::test_nfr08_single_command_compose_has_api_and_db` | Ölçüldü: **10 dk 37 sn** (ML paketsiz, Docker Desktop kurulu makine, tek koşu; `olcumler/README.md` §11). Tam temiz makinede ölçülmedi |
 | NFR-09 | Satır kapsamı ≥ %70 (pytest-cov) | `python -m pytest --cov=finsight -q` | — | Bulutta pytest-cov yok; yaklaşık ölçüm §6 |
 | NFR-10 | Depoda gizli bilgi yok | Desen taraması + `.env` dışlama | `test_nfr_static::test_nfr10_*` (4 test); `test_llm::test_api_key_never_appears_in_errors_or_repr`; `test_jobs::test_safe_error_hides_secrets` | Kapsanıyor |
 | NFR-11 | TR + EN etiketler; masaüstü ve tablet; 3 kullanıcı yardımsız | i18n anahtar eşitliği; ekran görüntüsü; kullanıcı testi (§5) | `test_nfr_static::test_nfr11_*` (2 test) | Kısmen; **kullanıcı testi manuel** |
@@ -117,7 +117,7 @@ bilgisayarında `SEC_USER_AGENT` tanımlı, `python -m finsight.ingest MSFT --an
 | FR-16 | 6 | Evet | **PDF dışa aktarma uygulanmadı** |
 | NFR-04/05 | 3 bütçe testi + yük aracı (56 test) | Evet (araç) | Gerçek sunucu ölçümü yapılmadı |
 | NFR-07 | 4 mekanizma testi | Evet | Sadakat M-03'te iki kez, tek değerlendiriciyle ölçüldü |
-| NFR-08 | 1 statik | Evet | Temiz makinede kurulum süresi ölçülmedi |
+| NFR-08 | 1 statik | Evet | 10 dk 37 sn ölçüldü (ML paketsiz); tam temiz makinede ölçülmedi |
 | NFR-09 | — | — | pytest-cov ile ölçülmedi |
 | NFR-11 | 2 statik | Evet | Kullanıcı testi yapılmadı |
 

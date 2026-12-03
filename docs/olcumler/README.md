@@ -582,3 +582,31 @@ değiştirilmedi.
 
 Kullanım: pencereler yalnızca şirket `--analyze --force` ile yeniden analiz edilince oluşur; `is_filing_analyzed`
 eski biçimi ayırt etmez. Yeni biçimli veritabanını eski kod okuyamaz.
+
+## 11. Docker kurulumu (NFR-08) ve M-01 (2 Aralık 2026, main `fe92546`)
+
+Ortam: ASUS X515JF, Windows 11, Docker Desktop 4.56.0 (Engine 29.1.3, WSL 2, 8 işlemci, 3,7 GB bellek).
+`.env` hazırdı. İmaj ML paketleri olmadan (`INSTALL_ML=0`, varsayılan) kuruldu.
+
+| Adım | Süre |
+| --- | --- |
+| `docker compose up -d --build` (temel imajlar indirildi, `pgdata` boş) | 8 dk 15 sn |
+| API'nin ilk yanıtı | yaklaşık 1 dk (üst sınır) |
+| `docker compose run --rm api python -m finsight.ingest MSFT --analyze` | 1 dk 21 sn |
+| **Toplam: komuttan analiz edilmiş MSFT'ye** (18.29.00 → 18.39.37) | **10 dk 37 sn** |
+
+- **NFR-08 (15 dk) bu makinede sağlandı; "temiz makine" ölçümü değildir:** Docker Desktop kuruluydu
+  ve açılmıştı, `.env` doluydu, başka projeden 1,4 GB derleme önbelleği vardı. Tek koşu. Süre ağ hızına
+  bağlı. `INSTALL_ML=1` (torch, FinBERT, MiniLM) denenmedi; daha uzun sürer.
+- **PostgreSQL 16.16 ilk kez denendi:** tablolar oluştu; MSFT komut satırından, AAPL `POST /ingest`
+  işiyle analiz edildi (5 sn, hatasız). 10 GET uç noktası × 2 şirket, `/compare`, CSV ve arayüz HTTP 200.
+  Bir LLM'li soru 6,9 sn, 5 kaynak. `down` + `up` sonrası veriler korundu.
+- Docker'daki skorlar yerelden farklı (MSFT 81,8 / 82,7; AAPL 64,9 / 66,8). MSFT'de tek fark
+  `text_tone` bileşeni (67,3 / 77,0): imajda FinBERT yerine `lexicon-fallback` var. Parçalar da farklı
+  (hashing gömücüsü, ~140 kelime). Soru-cevap kalitesi bu imajda ölçülmedi. AAPL bileşenleri
+  karşılaştırılmadı.
+
+**M-01 (MSFT, EN, Docker):** Finansallar sekmesinde iki grafik dolu ve eksenler okunuyor; 1440×900 ve
+820×1180'de yatay kaydırma yok, Türkçe metin yok, konsol hatası yok. Test planındaki "üç grafik"
+bu sekmede iki panel olarak görünüyor. **Kısmen:** EN arayüzde Türkçe kalan sunucu metinleri: oran
+formülleri (Ratios), 8-K madde etiketleri (Filings), skor güvenilirliği uyarısı (Overview).
