@@ -39,6 +39,11 @@ RUN pip install --no-cache-dir -r requirements.txt \
       && pip install --no-cache-dir -r requirements-ml.txt; \
     fi
 
+# WORKDIR root olarak oluşturulur; UID 1000 kullanıcısı uygulama klasörüne yazamazsa start.sh
+# önbellek klasörünü açamaz, SQLite da veritabanının yanına günlük (WAL) dosyası yazamaz.
+RUN mkdir -p /home/user/app/data /home/user/app/.sec_cache \
+ && chown -R user:user /home/user/app
+
 USER user
 # Modeller derlemede indirilir: ilk soru / ilk analiz model indirmeyi beklemez.
 RUN if [ "$INSTALL_ML" = "1" ]; then python -c "\

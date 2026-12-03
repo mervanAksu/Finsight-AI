@@ -93,6 +93,11 @@ def test_space_files_agree_on_port_user_and_sdk():
     assert "sdk: docker" in front and "app_port: 7860" in front
     dockerfile = (DEPLOY / "Dockerfile").read_text(encoding="utf-8")
     assert "useradd -m -u 1000 user" in dockerfile and "USER user" in dockerfile
+    # Uygulama, veri ve önbellek klasörleri UID 1000'e ait olmalı; chown USER'dan önce gelir
+    # (Space'te "mkdir: cannot create directory .sec_cache: Permission denied" hatası).
+    chown = dockerfile.index("chown -R user:user /home/user/app")
+    assert "/home/user/app/data" in dockerfile and "/home/user/app/.sec_cache" in dockerfile
+    assert chown < dockerfile.index("\nUSER user")
     assert "FINSIGHT_QA_LOG=0" in dockerfile and "FINSIGHT_WARM_EMBEDDER=1" in dockerfile
     start = (DEPLOY / "start.sh").read_text(encoding="utf-8")
     assert "--port 7860" in start and "SPACE_HOST" in start
