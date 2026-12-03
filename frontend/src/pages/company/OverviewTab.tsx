@@ -26,7 +26,15 @@ import {
   fmtScore,
   scoreTone,
 } from "../../format";
-import { componentLabel, metricLabel, useI18n } from "../../i18n";
+import {
+  componentExplanation,
+  componentLabel,
+  indicatorDisplay,
+  indicatorLabel,
+  metricLabel,
+  serverReason,
+  useI18n,
+} from "../../i18n";
 import type { Lang } from "../../i18n";
 import { ReliabilityCard } from "../../components/ReliabilityCard";
 import { useAsync } from "../../lib/useAsync";
@@ -237,11 +245,11 @@ function MetricRow({ metric: m }: { metric: KeyMetric }) {
           <BasisTag basis={cur.basis} instant={instant && cur.basis === "ttm"} />
           {fmtDate(cur.period_end)}
         </span>
-        {m.ttm_reason && <span className="stmt-note">{m.ttm_reason}</span>}
+        {m.ttm_reason && <span className="stmt-note">{serverReason(lang, m.ttm_reason)}</span>}
       </th>
       <td className="num stmt-value">
         {cur.value === null ? (
-          <span className="muted" title={m.reason ?? undefined}>
+          <span className="muted" title={m.reason ? serverReason(lang, m.reason) : undefined}>
             —
           </span>
         ) : (
@@ -272,7 +280,7 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
       {data.total === null && <p className="muted-note">{t(!analyzed ? "overview.noScoreNotAnalyzed" : "overview.noScore")}</p>}
       {data.applicability?.status === "limited" && data.applicability.note && (
         <p className="score-caution" role="note">
-          <strong>{t("score.limitedTitle")}.</strong> {data.applicability.note}
+          <strong>{t("score.limitedTitle")}.</strong> {serverReason(lang, data.applicability.note)}
         </p>
       )}
       <Anatomy components={comps} wsum={wsum} lang={lang} />
@@ -334,21 +342,21 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
                         {c.indicators.map((ind) => (
                           <li key={ind.key}>
                             <span>
-                              {ind.label}
-                              {ind.note && <span className="ind-note">{ind.note}</span>}
+                              {indicatorLabel(lang, ind.key, ind.label)}
+                              {ind.note && <span className="ind-note">{serverReason(lang, ind.note)}</span>}
                               {ind.source && (
                                 <span className="ind-note">
                                   {ind.source.form}, {fmtDate(ind.source.filing_date)}
                                 </span>
                               )}
                             </span>
-                            <span className="tnum">{ind.display}</span>
+                            <span className="tnum">{indicatorDisplay(lang, ind)}</span>
                             <span className="tnum muted">{ind.points === null ? "—" : `${fmtScore(ind.points)}`}</span>
                           </li>
                         ))}
                       </ul>
                     )}
-                    <p className="comp-expl">{c.explanation}</p>
+                    <p className="comp-expl">{componentExplanation(lang, c)}</p>
                   </td>
                 </tr>
               </Fragment>
@@ -386,7 +394,9 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
         </p>
       )}
       {data.basis_notes && (Array.isArray(data.basis_notes) ? data.basis_notes.length > 0 : true) && (
-        <p className="panel-foot">{Array.isArray(data.basis_notes) ? data.basis_notes.join(" ") : data.basis_notes}</p>
+        <p className="panel-foot">
+          {(Array.isArray(data.basis_notes) ? data.basis_notes : [data.basis_notes]).map((n) => serverReason(lang, n)).join(" ")}
+        </p>
       )}
       <p className="panel-foot">
         {t("score.weights")} {data.weights_version}

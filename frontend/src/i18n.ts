@@ -1139,3 +1139,319 @@ const RELIABILITY_REASON_EN: Record<string, string> = {
 export function reliabilityReason(lang: Lang, reason: string): string {
   return lang === "en" ? (RELIABILITY_REASON_EN[reason] ?? reason) : reason;
 }
+
+// ---- Sunucu neden / not metinleri (NFR-11) ----
+// Sunucu (ratios.py, xbrl.py, views.py, scoring.py) reason / note alanlarını Türkçe yollar;
+// API sözleşmesi değişmez, çeviri arayüzde yapılır. Sabitlerin buradaki Türkçe metni sunucuyla
+// birebir aynı tutulur (backend/tests/test_i18n_server_texts.py denetler). TR'de ve
+// tanınmayan metinde sunucu metni aynen döner; EN metindeki sayılar yalnızca sunucu metninden
+// veya yanıt alanlarından okunur, hiçbir sayı uydurulmaz.
+const SERVER_TEXT_EN: Record<string, string> = {
+  // ratios.py
+  "payda sıfır": "denominator is zero",
+  "özkaynak negatif veya sıfır; oran anlamlı değil": "stockholders' equity is negative or zero; ratio not meaningful",
+  "net kâr sıfır veya negatif; oran anlamlı değil": "net income is zero or negative; ratio not meaningful",
+  "gelir negatif; marj oranı anlamlı değil": "revenue is negative; margin ratio not meaningful",
+  "ortalama yerine dönem sonu değeri": "period-end value used instead of the average",
+  "önceki dönem özkaynağı negatif; ortalama yerine dönem sonu değeri":
+    "prior-period stockholders' equity is negative; period-end value used instead of the average",
+  // xbrl.py (TTM)
+  "Gelir ve net kâr için TTM hesaplanamadı; yalnızca bilanço kalemleri son 10-Q'ya geçtiği için dayanak yıllık kaldı":
+    "TTM could not be computed for revenue and net income; only balance sheet items moved to the latest 10-Q, so the basis remained annual",
+  "yıllık değer (A) yok": "no annual value (A)",
+  "mali yıl başından bugüne (YTD) değeri yok": "no fiscal year-to-date (YTD) value",
+  "önceki yılın aynı YTD dönemi yok": "no matching YTD period in the prior year",
+  "10-Q bilanço değeri yok": "no 10-Q balance sheet value",
+  "yıllık veri yok": "no annual data",
+  "son 10-K'dan sonra yayımlanmış 10-Q verisi yok": "no 10-Q data published after the latest 10-K",
+  "TTM parçaları eksik": "TTM components are missing",
+  // xbrl.py (çeyreklik)
+  "bu kalem için XBRL verisi yok": "no XBRL data for this item",
+  "önceki çeyrek sonundaki mali yıl başından bugüne (YTD) değer yok; çeyrek değeri türetilemedi":
+    "no fiscal year-to-date (YTD) value at the end of the previous quarter; the quarterly value could not be derived",
+  "önceki çeyrek eksik (iki çeyreklik boşluk); çeyrek değeri türetilemedi":
+    "previous quarter is missing (two-quarter gap); the quarterly value could not be derived",
+  "bu çeyrek için değer yok": "no value for this quarter",
+  "bu çeyrek sonu için bilanço değeri yok": "no balance sheet value for this quarter end",
+  "Çeyreklik veri bulunamadı (10-Q / 10-K çeyrek değerleri yok).":
+    "No quarterly data found (no 10-Q / 10-K quarterly values).",
+  "parçalar farklı ölçüde yeniden düzenlenmiş (veya yalnızca biri düzenlenmiş); fark iki ayrı tanımı karıştıracağı için çeyrek değeri türetilmedi":
+    "the components were restated to different extents (or only one was restated); the difference would mix two definitions, so the quarterly value was not derived",
+  // views.py
+  "Çeyreklik veri henüz çekilmedi; şirketi güncelleyin (veri çekme çeyreklik seriyi de hesaplar).":
+    "Quarterly data has not been fetched yet; refresh the company (fetching also computes the quarterly series).",
+  "veri yok": "no data",
+  // scoring.py
+  "TTM büyümesi hesaplanamadı; yıllık YoY kullanıldı": "TTM growth could not be computed; annual YoY used",
+  "Bu şirket finans, sigorta veya gayrimenkul sektöründe (SIC 6000–6799). Skor genel sanayi şirketleri için tasarlandı: bu kuruluşlarda dönen varlık / kısa vadeli yükümlülük ayrımı ve kaldıraç ölçütleri aynı anlamı taşımaz. Skor bilgi amaçlı hesaplandı; yorumlanırken dikkat edilmeli.":
+    "This company is in the finance, insurance or real estate sector (SIC 6000–6799). The score was designed for general industrial companies: for these entities the current asset / current liability split and leverage measures do not carry the same meaning. The score is computed for information only and should be interpreted with care.",
+  "MD&A tonu yok": "no MD&A tone",
+  "risk bölümü tonu yok": "no Risk Factors tone",
+  "karşılaştırılacak iki 10-K yok": "no two 10-Ks to compare",
+  "önceki yıl net kârı sıfır veya negatif; büyüme anlamlı değil":
+    "prior-year net income is zero or negative; growth not meaningful",
+  "faaliyetlerden nakit akışı pozitif": "operating cash flow is positive",
+  "faaliyetlerden nakit akışı pozitif değil": "operating cash flow is not positive",
+};
+
+// Önek kalıpları (ratios.py NOTE_MIXED_BASIS / REASON_MIXED_BASIS: sabit + kalem anahtarları).
+const NOTE_MIXED_BASIS_TR = "TTM yok, yıllık değer kullanıldı: ";
+const REASON_MIXED_BASIS_TR = "TTM ve yıllık dönem aynı oranda kullanılmaz; TTM'si olmayan kalem: ";
+
+/** Virgülle ayrılmış kalem anahtarları ("revenue, net_income") → etiketler. */
+function metricList(lang: Lang, list: string): string {
+  return list
+    .split(", ")
+    .map((k) => metricLabel(lang, k.trim(), k.trim()))
+    .join(", ");
+}
+
+/**
+ * Türkçe biçimli sayıyı (sunucu formatting.py) İngilizce biçime çevirir; değer değişmez:
+ * "%12,3" → "12.3%", "-%5" → "-5%", "1.234,5" → "1,234.5", "1,25x" → "1.25x".
+ * Kısaltılmış USD ("281,7 mr $", "-3,4 mn $", "950 $") "$281.7B" biçimine çevrilir.
+ */
+export function trNumbersToEn(text: string): string {
+  const units: Record<string, string> = { trn: "T", mr: "B", mn: "M" };
+  // Tek geçiş: dönüştürülmüş sayı ikinci kez ele alınmaz.
+  return text.replace(
+    /(-?)(%?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?( (?:(trn|mr|mn) )?\$)?/g,
+    (m, sign: string, pct: string, int: string, dec?: string, usd?: string, unit?: string) => {
+      if (!pct && dec === undefined && !int.includes(".") && !usd) return m; // düz tam sayı: değişmez
+      const num = int.replace(/\./g, ",") + (dec !== undefined ? `.${dec}` : "");
+      if (usd) return `${sign}$${num}${unit ? units[unit] : ""}`;
+      return pct ? `${sign}${num}%` : `${sign}${num}`;
+    },
+  );
+}
+
+type Rule = [RegExp, (lang: Lang, m: RegExpMatchArray) => string];
+
+// Tam metin kalıpları (sunucudaki f-string'lerle birebir; xbrl.py, ratios.py, scoring.py).
+const SERVER_RULES: Rule[] = [
+  // xbrl.build_dynamic: yıllığa düşülen kalem
+  [
+    /^TTM hesaplanamadı \((.+)\); yalnızca yıllık değer var, TTM değerleriyle aynı oranda kullanılmaz$/,
+    (l, m) =>
+      `TTM could not be computed (${serverReason(l, m[1])}); only an annual value is available, and it is not combined with TTM values in the same ratio`,
+  ],
+  // xbrl.reason_stale_annual
+  [
+    /^TTM hesaplanamadı \((.+)\); son mali yıl \((\d{4}-\d{2}-\d{2})\) yıllık değeri yok, en son yıllık değer (\d{4}-\d{2}-\d{2}) \(kullanılmadı\)$/,
+    (l, m) =>
+      `TTM could not be computed (${serverReason(l, m[1])}); no annual value for the latest fiscal year (${m[2]}); the most recent annual value is from ${m[3]} (not used)`,
+  ],
+  // xbrl.reason_other_tag
+  [
+    /^TTM parçaları birincil etiket \((.+?)\) altında eksik; (.+) etiketine geçilmedi$/,
+    (_l, m) => `TTM components are missing under the primary tag (${m[1]}); did not switch to the ${m[2]} tag`,
+  ],
+  // xbrl.extract_ttm: "<neden> (etiket <TAG>)"
+  [/^(.+) \(etiket ([^()\s]+)\)$/, (l, m) => `${serverReason(l, m[1])} (tag ${m[2]})`],
+  // ratios._compute_one / scoring._growth_value
+  [/^eksik veri: önceki mali yıl (.+)$/, (l, m) => `missing data: prior fiscal year ${metricList(l, m[1])}`],
+  [/^eksik veri: (.+)$/, (l, m) => `missing data: ${metricList(l, m[1])}`],
+  // scoring._build_component (kaldıraç kuralı)
+  [
+    /^özkaynak negatif veya sıfır \((.+)\), kural gereği puan 0$/,
+    (_l, m) => `stockholders' equity is negative or zero (${trNumbersToEn(m[1])}); scored 0 points by rule`,
+  ],
+];
+
+/**
+ * Sunucunun Türkçe neden / not metni → İngilizce (NFR-11). TR'de ve tanınmayan metinde aynen
+ * döner. Sıra: tam eşleşme → önek / kalıp → "kalem: neden" (basis_notes) → "; " ile birleşik
+ * parçalar (her parça ayrı çevrilir; çevrilemeyen parça aynen kalır).
+ */
+export function serverReason(lang: Lang, text: string | null | undefined): string {
+  if (text === null || text === undefined) return "";
+  if (lang !== "en") return text;
+  const s = text.trim();
+  const exact = SERVER_TEXT_EN[s];
+  if (exact) return exact;
+  if (s.startsWith(REASON_MIXED_BASIS_TR)) {
+    return `TTM and annual periods are not combined in the same ratio; item without TTM: ${metricList(lang, s.slice(REASON_MIXED_BASIS_TR.length))}`;
+  }
+  if (s.startsWith(NOTE_MIXED_BASIS_TR)) {
+    return `no TTM value; annual value used: ${metricList(lang, s.slice(NOTE_MIXED_BASIS_TR.length))}`;
+  }
+  for (const [re, fn] of SERVER_RULES) {
+    const m = s.match(re);
+    if (m) return fn(lang, m);
+  }
+  // scoring.compute_score basis_notes: f"{metric}: {reason}"
+  const kv = s.match(/^([a-z_]+): (.+)$/);
+  if (kv && METRIC_EN[kv[1]]) return `${METRIC_EN[kv[1]]}: ${serverReason(lang, kv[2])}`;
+  // Birleşik neden: önce "; " içeren bilinen sabitlerle başlayan önek aranır (ör. REASON_NET_INCOME;
+  // nakit akışı eki), sonra basit bölme.
+  for (const key of Object.keys(SERVER_TEXT_EN)) {
+    if (key.includes("; ") && s.startsWith(`${key}; `)) {
+      return `${SERVER_TEXT_EN[key]}; ${serverReason(lang, s.slice(key.length + 2))}`;
+    }
+  }
+  if (s.includes("; ")) {
+    const parts = s.split("; ");
+    const out = parts.map((p) => serverReason(lang, p));
+    if (out.some((p, i) => p !== parts[i])) return out.join("; ");
+  }
+  return text;
+}
+
+// ---- Skor göstergeleri ve bileşen açıklaması (scoring.py _describe / _build_component) ----
+const INDICATOR_EN: Record<string, string> = {
+  revenue_yoy: "Revenue growth (YoY)",
+  net_income_yoy: "Net income growth (YoY)",
+  mdna_net_tone: "MD&A net tone",
+  risk_net_tone: "Risk Factors net tone",
+  risk_added: "Added risk paragraphs",
+};
+
+export function indicatorLabel(lang: Lang, key: string, fallback: string): string {
+  if (lang !== "en") return fallback;
+  return INDICATOR_EN[key] ?? RATIO_EN[key] ?? fallback;
+}
+
+/** Gösterge değerinin gösterimi: TR'de sunucu `display`; EN'de aynı metin EN sayı biçiminde. */
+export function indicatorDisplay(
+  lang: Lang,
+  ind: { key: string; value: number | null; display: string },
+): string {
+  if (lang !== "en") return ind.display;
+  if (ind.key === "risk_added" && ind.value !== null) {
+    return `${fmtNumber(ind.value, 0)} ${ind.value === 1 ? "paragraph" : "paragraphs"}`;
+  }
+  return trNumbersToEn(ind.display);
+}
+
+/** scoring._pts: 1 ondalık, ",0" / ".0" atılır. */
+function pts(p: number): string {
+  const s = fmtNumber(p, 1);
+  return s.endsWith(".0") || s.endsWith(",0") ? s.slice(0, -2) : s;
+}
+
+interface IndicatorLike {
+  key: string;
+  label: string;
+  value: number | null;
+  display: string;
+  points: number | null;
+  reason?: string | null;
+  threshold?: string;
+  note?: string | null;
+}
+
+/** scoring._describe karşılığı (EN). */
+function describeIndicator(lang: Lang, ind: IndicatorLike): string {
+  const label = indicatorLabel(lang, ind.key, ind.label);
+  if (ind.points === null) return `${label} could not be computed (${serverReason(lang, ind.reason ?? "")})`;
+  if (ind.value === null) return `${label}: ${serverReason(lang, ind.reason ?? "")} → ${pts(ind.points)} points`;
+  const display = indicatorDisplay(lang, ind);
+  if (!ind.threshold) return `${label} ${display} → ${pts(ind.points)} points`;
+  return `${label} ${display} (threshold ${trNumbersToEn(ind.threshold)} → ${pts(ind.points)} points)`;
+}
+
+/**
+ * Bileşen açıklaması (FR-11). TR'de sunucu metni aynen. EN'de scoring._build_component cümle
+ * yapısı yapılandırılmış alanlardan (göstergeler, not, bileşen puanı) yeniden kurulur; kaldıraç
+ * kuralının özkaynak tutarı yanıtta ayrı alan olmadığı için sunucu metnindeki nottan okunur.
+ */
+export function componentExplanation(
+  lang: Lang,
+  c: { key: string; score: number | null; indicators: IndicatorLike[]; explanation: string },
+): string {
+  if (lang !== "en") return c.explanation;
+  if (!c.indicators.length) return serverReason(lang, c.explanation);
+  const parts = c.indicators.map((i) => describeIndicator(lang, i));
+  if (c.key === "growth") {
+    const notes = Array.from(new Set(c.indicators.map((i) => i.note).filter((n): n is string => !!n))).sort();
+    if (notes.length) parts.push(notes.map((n) => serverReason(lang, n)).join("; "));
+  } else {
+    const lev = c.explanation.match(/özkaynak negatif veya sıfır \([^)]*\), kural gereği puan 0/);
+    if (lev) parts.push(serverReason(lang, lev[0]));
+  }
+  if (c.score === null) {
+    return `Could not be computed: ${parts.join("; ")}; the component was excluded from the score.`;
+  }
+  const text = `${parts.join("; ")} → component score ${pts(c.score)}.`;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// ---- Karşılaştırma notları (views.score_notes; kalıplar sunucuyla birebir) ----
+const SCORE_NOTE_RULES: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+  [
+    /^(.+): finans, sigorta veya gayrimenkul sektöründe \(SIC 6000–6799\); skor yöntemi bu kuruluşlar için tasarlanmadı\.$/,
+    (m) => `${m[1]}: in the finance, insurance or real estate sector (SIC 6000–6799); the scoring method was not designed for these entities.`,
+  ],
+  [
+    /^Skorlar farklı gösterge kapsamıyla hesaplandı \(kullanılan ağırlık: (.+)\); eksik bileşenlerin ağırlığı kalanlara dağıtıldığı için toplamlar doğrudan kıyaslanamaz\.$/,
+    (m) =>
+      `Scores were computed with different indicator coverage (weight used: ${trNumbersToEn(m[1])}); because the weight of missing components was redistributed to the remaining ones, the totals are not directly comparable.`,
+  ],
+  [
+    /^Skorların veri dayanağı farklı \((.+)\)\.$/,
+    (m) =>
+      `Scores use different data bases (${m[1]
+        .replace(/ son on iki ay \(TTM\)/g, " trailing twelve months (TTM)")
+        .replace(/ yıllık(?=,|$)/g, " annual")}).`,
+  ],
+  [/^Skorlar farklı dönemlere ait \(dönem sonu: (.+)\)\.$/, (m) => `Scores belong to different periods (period end: ${m[1]}).`],
+  [
+    /^Skorlar farklı yöntem sürümüyle hesaplandı \((.+)\); yeniden analiz edilen şirketler aynı sürümü kullanır\.$/,
+    (m) => `Scores were computed with different method versions (${m[1]}); re-analyzed companies use the same version.`,
+  ],
+];
+
+export function scoreNote(lang: Lang, note: string): string {
+  if (lang !== "en") return note;
+  for (const [re, fn] of SCORE_NOTE_RULES) {
+    const m = note.match(re);
+    if (m) return fn(m);
+  }
+  return serverReason(lang, note);
+}
+
+/**
+ * Güvenilirlik açıklaması (reliability._explanation). TR'de sunucu metni aynen. EN'de alanlardan
+ * kurulur: örnek sayısı, sarsıntı, aralık, bant kararlılığı, uyarı sayıları. Geçersiz örnek
+ * sayısı ayrı alan olmadığından sunucu metnindeki sayıdan okunur; bulunamazsa cümle atlanır.
+ */
+export function reliabilityExplanation(
+  lang: Lang,
+  r: {
+    explanation: string | null;
+    samples: number;
+    perturbation: { weight_points: number; threshold_share: number };
+    interval: { low: number; high: number; level: number } | null;
+    band_stability: number | null;
+    caveats: Array<{ severity: string }>;
+  },
+  baseBand: string | null,
+): string | null {
+  if (lang !== "en" || !r.explanation) return r.explanation;
+  const parts = [
+    `The score was recomputed ${fmtNumber(r.samples, 0)} times with weights randomly shifted by ±${fmtNumber(r.perturbation.weight_points, 0)} points and thresholds by ±${fmtNumber(r.perturbation.threshold_share * 100, 0)}% of the range width.`,
+  ];
+  if (r.interval && r.band_stability !== null) {
+    parts.push(
+      `${fmtNumber(r.interval.level * 100, 0)}% of the samples fell within ${fmtNumber(r.interval.low, 1)}–${fmtNumber(r.interval.high, 1)}; share staying in the base band (${bandLabel(lang, baseBand)}): ${fmtNumber(r.band_stability * 100, 0)}%.`,
+    );
+  } else {
+    parts.push("No sample produced a total score; the range could not be measured.");
+  }
+  const inv = r.explanation.match(/(\d+) örnekte kullanılan ağırlık 50'nin altına düştüğü için/);
+  if (inv) {
+    parts.push(
+      `In ${inv[1]} samples the used weight fell below 50, so no total was produced; these samples were excluded from the range.`,
+    );
+  }
+  const high = r.caveats.filter((c) => c.severity === "high").length;
+  const medium = r.caveats.filter((c) => c.severity === "medium").length;
+  const info = r.caveats.length - high - medium;
+  parts.push(
+    `Potentially misleading conditions: ${r.caveats.length} caveat${r.caveats.length === 1 ? "" : "s"} (high ${high}, medium ${medium}, info ${info}).`,
+  );
+  parts.push(
+    "This range is not a statistical confidence interval: it only measures the effect of the choice of weights and thresholds on the score; it does not cover data errors, sector differences or predictive power. Not investment advice.",
+  );
+  return parts.join(" ");
+}

@@ -7,7 +7,7 @@ import { HBars } from "../charts/small";
 import { CompanySearch } from "../components/CompanySearch";
 import { BasisTag, Disclaimer, EmptyState, ErrorCard, Panel, SkeletonBlock, cx } from "../components/ui";
 import { fmtDate, fmtPercent, fmtRatio } from "../format";
-import { ratioLabel, useI18n } from "../i18n";
+import { ratioLabel, scoreNote, useI18n } from "../i18n";
 import { useAsync } from "../lib/useAsync";
 import { hrefFor, navigate } from "../router";
 import type { CompareCompany, CompareResponse, RatioMeta } from "../types";
@@ -130,7 +130,7 @@ function CompareView({ data }: { data: CompareResponse }) {
         <Panel className="span-12" variant="margin" title={t("compare.scoreNotes")}>
           <ul className="score-notes" role="list">
             {data.score_notes.map((n) => (
-              <li key={n}>{n}</li>
+              <li key={n}>{scoreNote(lang, n)}</li>
             ))}
           </ul>
         </Panel>
