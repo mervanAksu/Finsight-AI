@@ -4,7 +4,7 @@ import { api } from "../../api";
 import { Sparkline } from "../../charts/small";
 import { BasisTag, DeltaBadge, Disclaimer, EmptyState, ErrorCard, Panel, SkeletonBlock, Tip, cx } from "../../components/ui";
 import { fmtDate, fmtMoneyShort, fmtPeriodHead, fmtRatio, fmtRatioDelta } from "../../format";
-import { metricLabel, ratioLabel, useI18n } from "../../i18n";
+import { metricLabel, ratioFormula, ratioLabel, serverReason, useI18n } from "../../i18n";
 import type { Lang } from "../../i18n";
 import { useAsync } from "../../lib/useAsync";
 import type { Ratio, RatiosResponse } from "../../types";
@@ -97,7 +97,7 @@ function RatioRow({ ratio: r, periods, bases, lang }: { ratio: Ratio; periods: s
             <span className="sr-only">{r.higher_is_better ? t("fin.higherBetter") : t("fin.lowerBetter")}</span>
           </span>
         </span>
-        <span className="ratio-formula">{r.formula}</span>
+        <span className="ratio-formula">{ratioFormula(lang, r.key, r.formula)}</span>
       </th>
       {ordered.map((v, i) => {
         const align = i >= ordered.length - 1 ? "end" : "center";
@@ -105,7 +105,7 @@ function RatioRow({ ratio: r, periods, bases, lang }: { ratio: Ratio; periods: s
         if (!v || v.status === "missing" || v.value === null) {
           return (
             <td key={periods[i]} className={cx("num is-missing", latest && "is-latest")}>
-              <Tip align={align} content={`${t("fin.missing")}: ${v?.reason ?? "—"}`}>
+              <Tip align={align} content={`${t("fin.missing")}: ${v?.reason ? serverReason(lang, v.reason) : "—"}`}>
                 —
               </Tip>
             </td>
@@ -141,7 +141,7 @@ function RatioRow({ ratio: r, periods, bases, lang }: { ratio: Ratio; periods: s
                   </span>
                   {v.note && (
                     <span className="src-tip-note">
-                      {t("fin.note")}: {v.note}
+                      {t("fin.note")}: {serverReason(lang, v.note)}
                     </span>
                   )}
                 </span>

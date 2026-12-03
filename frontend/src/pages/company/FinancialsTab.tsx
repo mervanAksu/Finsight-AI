@@ -6,7 +6,7 @@ import { BarChart } from "../../charts/BarChart";
 import type { BarSeries } from "../../charts/BarChart";
 import { DeltaBadge, Disclaimer, EmptyState, ErrorCard, Figure, Panel, Segmented, SkeletonBlock } from "../../components/ui";
 import { fmtMoneyShort, fmtMonthYear, fmtPercent, fmtPeriodHead } from "../../format";
-import { metricLabel, useI18n } from "../../i18n";
+import { metricLabel, serverReason, useI18n } from "../../i18n";
 import type { Lang, MsgKey, TFunc } from "../../i18n";
 import { useAsync } from "../../lib/useAsync";
 import type { FactMetric, FactValue, FactsResponse, QuarterMetric, QuarterValue, QuartersResponse } from "../../types";
@@ -262,7 +262,7 @@ const Q_GROUPS: Array<{ title: MsgKey; keys: string[] }> = [
 
 /** Son mali çeyrekler (sözleşme v1.7): değer ya da QoQ / YoY; kaynak ve türetme ipucunda. */
 function QuarterlyPanel({ ticker }: { ticker: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { state, reload } = useAsync((signal) => api.quarters(ticker, 8, signal), [ticker]);
   const [show, setShow] = useState<QuarterShow>("value");
   if (state.status === "loading") {
@@ -302,7 +302,7 @@ function QuarterlyPanel({ ticker }: { ticker: string }) {
         ) : undefined
       }
     >
-      {data.available ? <QuarterTable data={data} show={show} /> : <p className="muted-note">{data.reason ?? t("fin.qUnavailable")}</p>}
+      {data.available ? <QuarterTable data={data} show={show} /> : <p className="muted-note">{data.reason ? serverReason(lang, data.reason) : t("fin.qUnavailable")}</p>}
     </Panel>
   );
 }
@@ -374,15 +374,15 @@ function QuarterCell({
   latest: boolean;
   higherIsBetter: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const cls = latest ? "num is-latest" : "num";
   if (v.value === null) {
     return (
       <td className={cls}>
-        <span className="muted" title={v.reason ?? t("fin.missing")}>
+        <span className="muted" title={v.reason ? serverReason(lang, v.reason) : t("fin.missing")}>
           —
         </span>
-        <span className="sr-only">{v.reason ?? t("fin.missing")}</span>
+        <span className="sr-only">{v.reason ? serverReason(lang, v.reason) : t("fin.missing")}</span>
       </td>
     );
   }

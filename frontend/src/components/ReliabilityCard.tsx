@@ -6,7 +6,16 @@ import { LuChevronDown, LuExternalLink, LuInfo } from "react-icons/lu";
 import { edgarFilingUrl } from "../api";
 import { fmtDate, fmtMoneyShort, fmtNumber, fmtPercent, fmtScore } from "../format";
 import type { Tone } from "../format";
-import { bandLabel, metricLabel, ratioLabel, useI18n } from "../i18n";
+import {
+  bandLabel,
+  caveatMessage,
+  componentLabel,
+  indicatorLabel,
+  metricLabel,
+  reliabilityExplanation,
+  reliabilityReason,
+  useI18n,
+} from "../i18n";
 import type { Lang, MsgKey } from "../i18n";
 import type { ReliabilityCaveat, ScoreComponent, ScoreReliability } from "../types";
 import { FormBadge, Panel, cx } from "./ui";
@@ -54,7 +63,11 @@ const EVIDENCE: Record<string, { unit: Unit; tr: string; en: string }> = {
   tone_model: { unit: "text", tr: "Ton modeli", en: "Tone model" },
 };
 
-function evidenceItems(lang: Lang, evidence: ReliabilityCaveat["evidence"]): string[] {
+function evidenceItems(
+  lang: Lang,
+  evidence: ReliabilityCaveat["evidence"],
+  compLabels?: Map<string, string>,
+): string[] {
   if (!evidence) return [];
   const out: string[] = [];
   for (const [key, raw] of Object.entries(evidence)) {
@@ -62,7 +75,12 @@ function evidenceItems(lang: Lang, evidence: ReliabilityCaveat["evidence"]): str
     const def = EVIDENCE[key];
     const label = def ? (lang === "en" ? def.en : def.tr) : key;
     if (key === "missing_components" && Array.isArray(raw)) {
-      if (raw.length) out.push(`${lang === "en" ? "Missing" : "Eksik"}: ${raw.join(", ")}`);
+      // Bileşen anahtarları (ör. "growth") etiketle gösterilir; TR etiketi bileşenlerden gelir.
+      const names = raw.map((k) => {
+        const key = String(k);
+        return componentLabel(lang, key, compLabels?.get(key) ?? key);
+      });
+      if (names.length) out.push(`${lang === "en" ? "Missing" : "Eksik"}: ${names.join(", ")}`);
     } else if (key === "items" && Array.isArray(raw)) {
       // restated_data: ilk raporlanan → en son raporlanan değer.
       for (const it of raw as Array<Record<string, unknown>>) {
@@ -105,7 +123,7 @@ export function ReliabilityCard({
   components: ScoreComponent[];
   cik: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   // Eski sunucu (v1.9 öncesi): alan hiç yok → kart gösterilmez.
   if (!reliability) return null;
 
@@ -116,7 +134,7 @@ export function ReliabilityCard({
           <LuInfo aria-hidden="true" />
           <div>
             <p className="rel-unavailable-title">{t("rel.unavailableTitle")}</p>
-            <p>{reliability.reason || t("rel.unavailableDefault")}</p>
+            <p>{reliability.reason ? reliabilityReason(lang, reliability.reason) : t("rel.unavailableDefault")}</p>
           </div>
         </div>
       </Panel>
@@ -145,9 +163,10 @@ function ReliabilityBody({
 
   // Doygun gösterge anahtarı → etiket (skor bileşenlerindeki göstergelerden).
   const indLabel = new Map<string, string>();
+  const compLabels = new Map<string, string>(components.map((c) => [c.key, c.label]));
   for (const c of components) for (const ind of c.indicators) indLabel.set(ind.key, ind.label);
   const saturated = r.saturated_indicators.map((k) =>
-    lang === "en" ? ratioLabel(lang, k, indLabel.get(k) ?? k) : (indLabel.get(k) ?? k),
+    lang === "en" ? indicatorLabel(lang, k, indLabel.get(k) ?? k) : (indLabel.get(k) ?? k),
   );
 
   const edge = r.nearest_band_edge;
@@ -233,7 +252,7 @@ function ReliabilityBody({
         ) : (
           <ul className="rel-caveat-list">
             {caveats.map((c, i) => (
-              <CaveatItem key={`${c.code}-${i}`} caveat={c} cik={cik} />
+              <CaveatItem key={`${c.code}-${i}`} caveat={c} cik={cik} compLabels={compLabels} />
             ))}
           </ul>
         )}
@@ -254,7 +273,7 @@ function ReliabilityBody({
         </button>
         {/* Yazdırmada (FR-16) kapalı olsa da açık basılır: bkz. styles.css @media print .rel-how-body */}
         <div id={howId} className="rel-how-body" hidden={!howOpen}>
-          {r.explanation && <p>{r.explanation}</p>}
+          {r.explanation && <p>{reliabilityExplanation(lang, r, band)}</p>}
           <p>
             {t("rel.howFixed", {
               n: fmtNumber(r.samples, 0),
@@ -278,14 +297,22 @@ function ReliabilityBody({
   );
 }
 
-function CaveatItem({ caveat: c, cik }: { caveat: ReliabilityCaveat; cik: string }) {
+function CaveatItem({
+  caveat: c,
+  cik,
+  compLabels,
+}: {
+  caveat: ReliabilityCaveat;
+  cik: string;
+  compLabels: Map<string, string>;
+}) {
   const { t, lang } = useI18n();
   const sevTone: Tone = c.severity === "high" ? "negative" : c.severity === "medium" ? "warning" : "accent";
-  const ev = evidenceItems(lang, c.evidence);
+  const ev = evidenceItems(lang, c.evidence, compLabels);
   return (
     <li className={cx("rel-caveat", `sev-${c.severity}`)}>
       <span className={cx("rel-sev", `tone-text-${sevTone}`)}>{t(`rel.sev.${c.severity}` as MsgKey)}</span>
-      <p className="rel-caveat-msg">{c.message}</p>
+      <p className="rel-caveat-msg">{caveatMessage(lang, c, c.message)}</p>
       {ev.length > 0 && (
         <p className="rel-caveat-ev">
           {t("rel.evidence")}: <span className="tnum">{ev.join(" · ")}</span>

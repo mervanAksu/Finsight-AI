@@ -4,13 +4,13 @@ import { LuCheck, LuExternalLink } from "react-icons/lu";
 import { api } from "../../api";
 import { Disclaimer, ErrorCard, FormBadge, Panel, Segmented, SkeletonBlock } from "../../components/ui";
 import { fmtDate } from "../../format";
-import { useI18n } from "../../i18n";
+import { filingItemLabel, useI18n } from "../../i18n";
 import { useAsync } from "../../lib/useAsync";
 
 type FormFilter = "" | "10-K" | "10-Q" | "8-K";
 
 export function FilingsTab({ ticker }: { ticker: string }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [form, setForm] = useState<FormFilter>("");
   const { state, reload } = useAsync((signal) => api.filings(ticker, form || undefined, 50, signal), [ticker, form]);
 
@@ -66,11 +66,14 @@ export function FilingsTab({ ticker }: { ticker: string }) {
                     <td>
                       {f.items.length > 0 ? (
                         <span className="item-badges">
-                          {f.items.map((code, i) => (
-                            <span key={code} className="item-badge" title={f.item_labels[i] ?? code}>
-                              <b>{code}</b> {f.item_labels[i] ?? ""}
-                            </span>
-                          ))}
+                          {f.items.map((code, i) => {
+                            const label = filingItemLabel(lang, code, f.item_labels[i]);
+                            return (
+                              <span key={code} className="item-badge" title={label || code}>
+                                <b>{code}</b> {label}
+                              </span>
+                            );
+                          })}
                         </span>
                       ) : (
                         <span className="muted">—</span>
