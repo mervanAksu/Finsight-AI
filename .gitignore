@@ -19,3 +19,6 @@ htmlcov/
 *.csv
 # Test verisi CSV'leri depoda kalmalı
 !backend/tests/fixtures/**/*.csv
+
+# Hugging Face Space paketi (scripts/hf_space_hazirla.py çıktısı; veritabanı kopyası içerir)
+/build/
