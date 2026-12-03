@@ -723,6 +723,16 @@ async def _unhandled_error(_request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(status_code=500, content={"detail": "Beklenmeyen sunucu hatası."})
 
 
+def _warm_embedder() -> None:
+    """``FINSIGHT_WARM_EMBEDDER=1``: soru-cevabın kullandığı gömücüyü önceden yükler."""
+    try:
+        jobs.get_embedder_cached().embed(["warm-up"])
+        log.info("Gömme modeli önceden yüklendi.")
+    except Exception as exc:  # yükleme hatası sunucuyu durdurmaz; ilk soru yeniden dener
+        log.warning("Gömme modeli önceden yüklenemedi (%s: %s).", type(exc).__name__,
+                    str(exc)[:300])
+
+
 def create_app(*, database_url: str | None = None,
                session_factory: sessionmaker[Session] | None = None,
                client_factory: Callable[[], SecClient] | None = None,
@@ -754,12 +764,17 @@ def create_app(*, database_url: str | None = None,
         auto_refresh_minutes = get_auto_refresh_minutes()
     get_sec_json_ttl()
     refresher_box: dict = {}
+    warm_embedder = os.getenv("FINSIGHT_WARM_EMBEDDER", "").strip() == "1"
 
     @contextlib.asynccontextmanager
     async def lifespan(app_: FastAPI):
         refresher = refresher_box.get("refresher")
         if refresher is not None:
             refresher.start()
+        if warm_embedder:
+            # NFR-05: gömme modeli açılışta arka planda yüklenir; ilk soru model yüklemeyi
+            # (ML'li ortamda ~1 dk) beklemez. Sunucu hazır olmayı beklemeden istek alır.
+            threading.Thread(target=_warm_embedder, name="warm-embedder", daemon=True).start()
         try:
             yield
         finally:
