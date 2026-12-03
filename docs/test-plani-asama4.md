@@ -211,7 +211,8 @@ python -m pytest --cov=finsight --cov-report=term-missing -q
 - 5–8 katılımcı: en az 2 finans/işletme öğrencisi, en az 2 finans dışı (ör. mühendislik)
   öğrencisi, en az 1 bireysel yatırım deneyimi olan kişi. Projeyi geliştiren kişiler katılmaz.
 - Ortam: kullanıcı bilgisayarında çalışan sistem (MSFT ve AAPL önceden işlenmiş), Chrome,
-  1440 px ekran; 2 katılımcı tablet genişliğinde (820 px) yapar.
+  1440 px ekran; 2 katılımcı tablet genişliğinde (820 px) yapar. Katılımcılar uzaktan, Cloudflare
+  tüneli üzerinden kendi tarayıcılarıyla bağlanır: `kullanici-testi-yayin.md`.
 - Süre: katılımcı başına ~30 dk (5 dk tanıtım, 15–20 dk görevler, 5 dk SUS + görüşme).
 - Yöntem: sesli düşünme (think-aloud). Gözlemci yardım etmez; katılımcı 3 dk takılırsa
   "yardımla tamamlandı" olarak işaretlenir ve ipucu verilir.
