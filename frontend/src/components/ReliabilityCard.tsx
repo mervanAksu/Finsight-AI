@@ -6,7 +6,7 @@ import { LuChevronDown, LuExternalLink, LuInfo } from "react-icons/lu";
 import { edgarFilingUrl } from "../api";
 import { fmtDate, fmtMoneyShort, fmtNumber, fmtPercent, fmtScore } from "../format";
 import type { Tone } from "../format";
-import { bandLabel, metricLabel, ratioLabel, useI18n } from "../i18n";
+import { bandLabel, caveatMessage, metricLabel, ratioLabel, reliabilityReason, useI18n } from "../i18n";
 import type { Lang, MsgKey } from "../i18n";
 import type { ReliabilityCaveat, ScoreComponent, ScoreReliability } from "../types";
 import { FormBadge, Panel, cx } from "./ui";
@@ -105,7 +105,7 @@ export function ReliabilityCard({
   components: ScoreComponent[];
   cik: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   // Eski sunucu (v1.9 öncesi): alan hiç yok → kart gösterilmez.
   if (!reliability) return null;
 
@@ -116,7 +116,7 @@ export function ReliabilityCard({
           <LuInfo aria-hidden="true" />
           <div>
             <p className="rel-unavailable-title">{t("rel.unavailableTitle")}</p>
-            <p>{reliability.reason || t("rel.unavailableDefault")}</p>
+            <p>{reliability.reason ? reliabilityReason(lang, reliability.reason) : t("rel.unavailableDefault")}</p>
           </div>
         </div>
       </Panel>
@@ -285,7 +285,7 @@ function CaveatItem({ caveat: c, cik }: { caveat: ReliabilityCaveat; cik: string
   return (
     <li className={cx("rel-caveat", `sev-${c.severity}`)}>
       <span className={cx("rel-sev", `tone-text-${sevTone}`)}>{t(`rel.sev.${c.severity}` as MsgKey)}</span>
-      <p className="rel-caveat-msg">{c.message}</p>
+      <p className="rel-caveat-msg">{caveatMessage(lang, c, c.message)}</p>
       {ev.length > 0 && (
         <p className="rel-caveat-ev">
           {t("rel.evidence")}: <span className="tnum">{ev.join(" · ")}</span>

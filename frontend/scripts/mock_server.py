@@ -191,11 +191,40 @@ def freshness_of(ticker: str) -> dict:
     return {**base, **fr}
 
 
+# v1.9 güvenilirlik örneği (KURGUSAL): sunucudaki Türkçe uyarı metinleri ve evidence
+# anahtarları (api-contract v1.9) — arayüz çevirisini (NFR-11) gözle denetlemek için.
+_SRC = {"form": "10-K", "accession_no": "0000000000-24-000001", "filing_date": "2024-02-01"}
+MOCK_RELIABILITY = {
+    "status": "ok", "reason": None, "level": "medium", "method": "monte_carlo_v1",
+    "samples": 1000, "seed": 42, "perturbation": {"weight_points": 5, "threshold_share": 0.1},
+    "interval": {"low": 58.2, "high": 66.9, "level": 0.9}, "band_stability": 0.78,
+    "band_distribution": {"İzlenmeli": 0.22, "Dengeli": 0.78}, "nearest_band_edge": {"edge": 60, "distance": 1.8},
+    "saturated_indicators": ["current_ratio"], "used_indicators": 12,
+    "explanation": None, "computed_with": {"weights_version": "1.0", "method_version": "1.9"},
+    "caveats": [
+        {"code": "financial_sector", "severity": "high", "message": "Şirket finans, sigorta veya gayrimenkul sektöründe (SIC 6000–6799); skor yöntemi bu kuruluşlar için tasarlanmadı (cari oran ve kaldıraç ölçütleri aynı anlamı taşımaz).", "evidence": {"sic": "6021"}, "source": None},
+        {"code": "low_coverage", "severity": "medium", "message": "Skor eksik bileşenlerle hesaplandı (kullanılan ağırlık %85,0); eksik bileşenlerin ağırlığı kalanlara dağıtıldı.", "evidence": {"coverage": 0.85, "used_weight": 85, "total_weight": 100, "missing_components": ["text_tone"]}, "source": _SRC},
+        {"code": "negative_equity_profitable", "severity": "high", "message": "Özkaynak negatif veya sıfır, ama şirket kârlı ve faaliyet nakit akışı pozitif. Kaldıraç bileşeni kural gereği 0 puan aldı; bu durum zayıflıktan değil hisse geri alımı / temettü birikiminden kaynaklanıyor olabilir.", "evidence": {"stockholders_equity": -1.2e9, "net_income": 3.4e9, "operating_cash_flow": 4.1e9}, "source": _SRC},
+        {"code": "nonoperating_gain", "severity": "medium", "message": "Net kâr marjı (%24,0) faaliyet kâr marjını (%15,0) belirgin biçimde aşıyor; faaliyet dışı veya tek seferlik bir kazanç kârlılığı olduğundan yüksek gösteriyor olabilir.", "evidence": {"net_margin": 0.24, "operating_margin": 0.15, "difference": 0.09}, "source": _SRC},
+        {"code": "nonoperating_loss", "severity": "medium", "message": "Faaliyet kâr marjı (%20,0) net kâr marjının (%5,0) çok üzerinde; olağandışı gider, değer düşüklüğü veya vergi etkisi net kârı düşürmüş olabilir.", "evidence": {"net_margin": 0.05, "operating_margin": 0.2, "difference": 0.15}, "source": _SRC},
+        {"code": "high_accruals", "severity": "medium", "message": "Net kâr faaliyet nakit akışını toplam varlıkların %12,0'i kadar aşıyor (tahakkuk oranı yüksek); kârın nakde dönüşmeyen kısmı büyük (Sloan, 1996).", "evidence": {"net_income": 3.4e9, "operating_cash_flow": 1.0e9, "total_assets": 2.0e10, "accrual_ratio": 0.12}, "source": _SRC},
+        {"code": "small_revenue_base", "severity": "medium", "message": "Gelir 100 milyon USD'nin altında; küçük tabanda yüzde değişimler ve marjlar oynak olabilir.", "evidence": {"revenue": 8.2e7}, "source": _SRC},
+        {"code": "large_asset_change", "severity": "medium", "message": "Toplam varlıklar bir yılda %-32,5 değişti; hızlı büyüme, birleşme / satın alma veya elden çıkarma olabilir; oranlar ve büyüme önceki dönemle doğrudan karşılaştırılamayabilir.", "evidence": {"total_assets": 1.35e10, "prior_total_assets": 2.0e10, "change": -0.325, "period_end": "2023-12-31", "prior_period_end": "2022-12-31"}, "source": _SRC},
+        {"code": "fallback_tone_model", "severity": "medium", "message": "Metin tonu FinBERT yerine yedek sözlük modeliyle (lm-lexicon) ölçüldü; ton bileşeni daha kaba bir ölçümdür.", "evidence": {"tone_model": "lm-lexicon"}, "source": _SRC},
+        {"code": "near_band_edge", "severity": "medium", "message": "Toplam skor (61,8) 60 bant sınırına 1,8 puan uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı değiştirebilir.", "evidence": {"total": 61.8, "edge": 60, "distance": 1.8}, "source": _SRC},
+        {"code": "restated_data", "severity": "info", "message": "Skorun kullandığı kalemlerden bazıları sonradan yeniden düzenlenmiş (restated); en son raporlanan değer kullanıldı, ilk değer kanıtta gösterildi.", "evidence": {"items": [{"metric": "revenue", "value": 1.05e10, "original_value": 1.02e10, "period_end": "2023-12-31"}]}, "source": _SRC},
+        {"code": "near_band_edge", "severity": "medium", "message": "Toplam skor (61,8) 60 bant sınırına 1,8 puan uzaklıkta (evidence yok örneği).", "evidence": None, "source": None},
+    ],
+}
+
+
 def score_of(ticker: str) -> dict:
     """Şirketin durumuna göre skor yanıtı (disclaimer hariç)."""
     st = state_of(ticker)
     d = DATA.get(ticker)
     if d and st == "full":
+        if "reliability" not in d["score"]:
+            return {**d["score"], "reliability": MOCK_RELIABILITY}
         return d["score"]
     if d and st == "fin":
         return d["score_fin"]

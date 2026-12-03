@@ -2,6 +2,7 @@
 // Sunucudan gelen içerik (oran adları, açıklamalar) Türkçe kalır; bilinen anahtarlar
 // için İngilizce etiketler aşağıdaki eşlemelerden okunur.
 import { createContext, useContext } from "react";
+import { fmtNumber, fmtPercent, fmtSignedPercent } from "./format";
 
 export type Lang = "tr" | "en";
 
@@ -963,4 +964,178 @@ export function bandLabel(lang: Lang, band: string | null | undefined): string {
 }
 export function sectionLabel(lang: Lang, code: string, fallback: string): string {
   return lang === "en" ? (SECTION_EN[code] ?? fallback) : fallback;
+}
+
+// ---- Oran formülleri (sunucu RATIO_DEFS.formula Türkçe; anahtar bazında EN karşılık) ----
+const RATIO_FORMULA_EN: Record<string, string> = {
+  gross_margin: "Gross profit / Revenue",
+  operating_margin: "Operating income / Revenue",
+  net_margin: "Net income / Revenue",
+  roa: "Net income / Average total assets",
+  roe: "Net income / Average stockholders' equity",
+  current_ratio: "Current assets / Current liabilities",
+  debt_to_equity: "Total liabilities / Stockholders' equity",
+  liabilities_to_assets: "Total liabilities / Total assets",
+  ocf_to_net_income: "Operating cash flow / Net income",
+  fcf_margin: "(Operating cash flow \u2212 Capital expenditures) / Revenue",
+};
+
+export function ratioFormula(lang: Lang, key: string, fallback: string): string {
+  return lang === "en" ? (RATIO_FORMULA_EN[key] ?? fallback) : fallback;
+}
+
+// ---- Form 8-K madde başlıkları (SEC Form 8-K resmi başlıkları; uzunlar kısaltılmıştır) ----
+const ITEM_8K_EN: Record<string, string> = {
+  "1.01": "Entry into a Material Definitive Agreement",
+  "1.02": "Termination of a Material Definitive Agreement",
+  "1.03": "Bankruptcy or Receivership",
+  "1.04": "Mine Safety \u2013 Reporting of Shutdowns and Patterns of Violations",
+  "1.05": "Material Cybersecurity Incidents",
+  "2.01": "Completion of Acquisition or Disposition of Assets",
+  "2.02": "Results of Operations and Financial Condition",
+  "2.03": "Creation of a Direct Financial Obligation",
+  "2.04": "Triggering Events That Accelerate or Increase a Direct Financial Obligation",
+  "2.05": "Costs Associated with Exit or Disposal Activities",
+  "2.06": "Material Impairments",
+  "3.01": "Notice of Delisting or Failure to Satisfy a Continued Listing Rule",
+  "3.02": "Unregistered Sales of Equity Securities",
+  "3.03": "Material Modification to Rights of Security Holders",
+  "4.01": "Changes in Registrant's Certifying Accountant",
+  "4.02": "Non-Reliance on Previously Issued Financial Statements",
+  "5.01": "Changes in Control of Registrant",
+  "5.02": "Departure or Election of Directors or Certain Officers",
+  "5.03": "Amendments to Articles of Incorporation or Bylaws; Change in Fiscal Year",
+  "5.04": "Temporary Suspension of Trading Under Employee Benefit Plans",
+  "5.05": "Amendments to the Code of Ethics, or Waiver of a Provision",
+  "5.06": "Change in Shell Company Status",
+  "5.07": "Submission of Matters to a Vote of Security Holders",
+  "5.08": "Shareholder Director Nominations",
+  "6.01": "ABS Informational and Computational Material",
+  "6.02": "Change of Servicer or Trustee",
+  "6.03": "Change in Credit Enhancement or Other External Support",
+  "6.04": "Failure to Make a Required Distribution",
+  "6.05": "Securities Act Updating Disclosure",
+  "7.01": "Regulation FD Disclosure",
+  "8.01": "Other Events",
+  "9.01": "Financial Statements and Exhibits",
+};
+
+/** 8-K madde etiketi. Bilinmeyen kodda sunucu "Madde X" yollar; EN'de "Item X" yazılır. */
+export function filingItemLabel(lang: Lang, code: string, fallback: string | undefined): string {
+  const fb = fallback ?? "";
+  if (lang !== "en") return fb;
+  const known = ITEM_8K_EN[code.trim()];
+  if (known) return known;
+  if (!fb || /^Madde\s/.test(fb)) return `Item ${code.trim()}`;
+  return fb;
+}
+
+// ---- Skor güvenilirliği uyarıları (FR-11, NFR-06; api-contract v1.9 evidence anahtarları) ----
+function evNum(ev: Record<string, unknown> | null | undefined, key: string): number | null {
+  const v = ev?.[key];
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+function evStr(ev: Record<string, unknown> | null | undefined, key: string): string | null {
+  const v = ev?.[key];
+  return typeof v === "string" && v ? v : null;
+}
+
+/**
+ * Uyarı metni. TR'de ve bilinmeyen kodda sunucu metni aynen döner. EN metindeki sayılar
+ * yalnızca evidence'tan okunur; sayı yoksa anlamı koruyan sayısız cümle kullanılır.
+ */
+export function caveatMessage(
+  lang: Lang,
+  caveat: { code: string; evidence?: Record<string, unknown> | null },
+  fallback: string,
+): string {
+  if (lang !== "en") return fallback;
+  const ev = caveat.evidence;
+  switch (caveat.code) {
+    case "financial_sector":
+      return (
+        "The company is in the finance, insurance or real estate sector (SIC 6000\u20136799); the scoring " +
+        "method was not designed for such entities (the current ratio and leverage measures do not carry the same meaning)."
+      );
+    case "low_coverage": {
+      const cov = evNum(ev, "coverage");
+      return (
+        "The score was computed with missing components" +
+        (cov !== null ? ` (weight used: ${fmtPercent(cov)})` : "") +
+        "; the weight of the missing components was redistributed to the remaining ones."
+      );
+    }
+    case "negative_equity_profitable":
+      return (
+        "Stockholders' equity is negative or zero, yet the company is profitable and operating cash flow is positive. " +
+        "The leverage component scored 0 points by rule; this may reflect accumulated share buybacks or dividends rather than weakness."
+      );
+    case "nonoperating_gain": {
+      const nm = evNum(ev, "net_margin");
+      const om = evNum(ev, "operating_margin");
+      return nm !== null && om !== null
+        ? `Net margin (${fmtPercent(nm)}) clearly exceeds operating margin (${fmtPercent(om)}); a non-operating or one-time gain may be overstating profitability.`
+        : "Net margin clearly exceeds operating margin; a non-operating or one-time gain may be overstating profitability.";
+    }
+    case "nonoperating_loss": {
+      const nm = evNum(ev, "net_margin");
+      const om = evNum(ev, "operating_margin");
+      return nm !== null && om !== null
+        ? `Operating margin (${fmtPercent(om)}) is well above net margin (${fmtPercent(nm)}); unusual expenses, impairments or tax effects may have reduced net income.`
+        : "Operating margin is well above net margin; unusual expenses, impairments or tax effects may have reduced net income.";
+    }
+    case "high_accruals": {
+      const ar = evNum(ev, "accrual_ratio");
+      return (
+        "Net income exceeds operating cash flow" +
+        (ar !== null ? ` by ${fmtPercent(ar)} of total assets` : "") +
+        " (high accrual ratio); a large share of earnings is not converting into cash (Sloan, 1996)."
+      );
+    }
+    case "small_revenue_base":
+      return "Revenue is below USD 100 million; on a small base, percentage changes and margins can be volatile.";
+    case "large_asset_change": {
+      const ch = evNum(ev, "change");
+      return (
+        (ch !== null ? `Total assets changed by ${fmtSignedPercent(ch)} in one year` : "Total assets changed sharply in one year") +
+        "; this may reflect rapid growth, a merger / acquisition or a divestiture, so ratios and growth may not be directly comparable with the prior period."
+      );
+    }
+    case "fallback_tone_model": {
+      const model = evStr(ev, "tone_model");
+      return (
+        "Text tone was measured with a fallback lexicon model" +
+        (model ? ` (${model})` : "") +
+        " instead of FinBERT; the tone component is a coarser measurement."
+      );
+    }
+    case "restated_data":
+      return (
+        "Some items used by the score were later restated; the most recently reported value was used and the " +
+        "originally reported value is shown in the evidence."
+      );
+    case "near_band_edge": {
+      const total = evNum(ev, "total");
+      const edge = evNum(ev, "edge");
+      const dist = evNum(ev, "distance");
+      return total !== null && edge !== null && dist !== null
+        ? `The total score (${fmtNumber(total, 1)}) is ${fmtNumber(dist, 1)} points from the ${fmtNumber(edge, 0)} band edge; a small change in weights or thresholds could change the band.`
+        : "The total score is close to a band edge; a small change in weights or thresholds could change the band.";
+    }
+    default:
+      return fallback;
+  }
+}
+
+// ---- Güvenilirlik "unavailable" nedenleri (sunucuda sabit küme: reliability.REASON_*) ----
+const RELIABILITY_REASON_EN: Record<string, string> = {
+  "Toplam skor üretilmediği için (kullanılabilen ağırlık 50'nin altında) güvenilirlik ölçülemedi.":
+    "Reliability could not be measured because no total score was produced (usable weight is below 50).",
+  "Bu skor güvenilirlik ölçümünden (v1.9) önce kaydedildi. Şirketi yeniden analiz edin veya sunucuda `python -m finsight.reliability TICKER` çalıştırın.":
+    "This score was saved before reliability measurement (v1.9) existed. Re-analyze the company or run `python -m finsight.reliability TICKER` on the server.",
+  "Skor yok; güvenilirlik ölçülemedi.": "No score; reliability could not be measured.",
+};
+
+export function reliabilityReason(lang: Lang, reason: string): string {
+  return lang === "en" ? (RELIABILITY_REASON_EN[reason] ?? reason) : reason;
 }

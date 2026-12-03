@@ -4,7 +4,7 @@ import { api } from "../../api";
 import { Sparkline } from "../../charts/small";
 import { BasisTag, DeltaBadge, Disclaimer, EmptyState, ErrorCard, Panel, SkeletonBlock, Tip, cx } from "../../components/ui";
 import { fmtDate, fmtMoneyShort, fmtPeriodHead, fmtRatio, fmtRatioDelta } from "../../format";
-import { metricLabel, ratioLabel, useI18n } from "../../i18n";
+import { metricLabel, ratioFormula, ratioLabel, useI18n } from "../../i18n";
 import type { Lang } from "../../i18n";
 import { useAsync } from "../../lib/useAsync";
 import type { Ratio, RatiosResponse } from "../../types";
@@ -97,7 +97,7 @@ function RatioRow({ ratio: r, periods, bases, lang }: { ratio: Ratio; periods: s
             <span className="sr-only">{r.higher_is_better ? t("fin.higherBetter") : t("fin.lowerBetter")}</span>
           </span>
         </span>
-        <span className="ratio-formula">{r.formula}</span>
+        <span className="ratio-formula">{ratioFormula(lang, r.key, r.formula)}</span>
       </th>
       {ordered.map((v, i) => {
         const align = i >= ordered.length - 1 ? "end" : "center";
