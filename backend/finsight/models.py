@@ -280,6 +280,11 @@ class IngestionJob(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     ticker: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), default="queued")
+    # v1.13: sabit aşama anahtarı (queued, sec_fetch, financials, documents, text_analysis,
+    # risk, score, done). NULL olabilir: sütundan önce oluşturulmuş işler (db.upgrade_schema ekler).
+    stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # v1.13 iç alan: iş boyunca girilen aşamalar, virgülle ayrılmış (skipped_stages için).
+    stages_reached: Mapped[str | None] = mapped_column(String(255), nullable=True)
     step: Mapped[str | None] = mapped_column(String(255))
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     error: Mapped[str | None] = mapped_column(Text)

@@ -661,14 +661,33 @@ def company_list_item(company: dict, analyzed: bool, last_filing_date,
     })
 
 
+# v1.13: `skipped_stages` için denetlenen aşamalar (queued ve done hariç; jobs.JOB_STAGES sırası).
+SKIPPABLE_STAGES = ("sec_fetch", "financials", "documents", "text_analysis", "risk", "score")
+
+
+def skipped_stages(job: dict) -> list[str]:
+    """v1.13: yalnızca status=done iken iş boyunca hiç girilmemiş aşamalar; aksi halde veya
+    girilen aşamalar kaydedilmemişse (eski iş) []."""
+    reached = job.get("stages_reached")
+    if job.get("status") != "done" or reached is None:
+        return []
+    return [st for st in SKIPPABLE_STAGES if st not in reached]
+
+
 def job_view(job: dict) -> dict:
-    """GET /jobs/{id}. `warnings`: işi durdurmayan adım hataları (sözleşmeye ek alan)."""
+    """GET /jobs/{id}. `warnings`: işi durdurmayan adım hataları (sözleşmeye ek alan).
+    v1.13 (FR-15): `stage` sabit aşama anahtarı (sütundan önceki işlerde None); `analyze` işin
+    gerçek değeri; `skipped_stages` bitmiş işte girilmemiş aşamalar (`stages_reached` iç alandır,
+    yanıta girmez)."""
     return json_safe({
         "id": job.get("id"), "ticker": job.get("ticker"), "status": job.get("status"),
+        "stage": job.get("stage"),  # v1.13; eski işte None
         "step": job.get("step"), "progress": float(job.get("progress") or 0.0),
         "error": job.get("error"), "started_at": job.get("started_at"),
         "finished_at": job.get("finished_at"), "request_count": int(job.get("request_count") or 0),
         "warnings": list(job.get("warnings") or []),
+        "analyze": bool(job.get("analyze", True)),
+        "skipped_stages": skipped_stages(job),
     })
 
 

@@ -73,6 +73,18 @@ def test_server_constant_in_i18n(name: str, text: str) -> None:
         f"{name} metni frontend/src/i18n.ts içinde yok; EN arayüzde Türkçe kalır: {text!r}")
 
 
+RAG_USER_TEXTS = ("NOT_FOUND_ANSWER", "ADVICE_NOT_FOUND_ANSWER", "ADVICE_REFUSAL",
+                  "NO_TEXT_ANSWER", "ADVICE_NO_TEXT_ANSWER")
+
+
+@pytest.mark.parametrize("attr", RAG_USER_TEXTS)
+def test_rag_user_sentences_in_i18n(attr: str) -> None:
+    """NFR-11, FR-10 (sözleşme v1.13): /ask'in kullanıcıya dönen sabit cümleleri i18n.ts'de
+    birebir geçer. İç LLM sinyali (PROMPT_NOT_FOUND_SENTENCE) arayüze ulaşmaz, denetlenmez."""
+    text = getattr(importlib.import_module("finsight.rag"), attr)
+    assert text in _i18n_text(), f"finsight.rag.{attr} metni i18n.ts içinde yok: {text!r}"
+
+
 @pytest.mark.parametrize("module,text", LITERAL_REASONS)
 def test_literal_reason_in_server_and_i18n(module: str, text: str) -> None:
     """NFR-11: literal nedenler sunucu kaynağında ve i18n.ts'de aynı metinle geçer."""

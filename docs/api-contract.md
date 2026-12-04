@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12; v1.13)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -60,9 +60,9 @@ Ortak nesneler:
   alıntılanır, bölüm alt başlıkları alıntılanmaz.
 - `/ask`: şirketin parçaları yalnızca başka bir gömme modeliyle oluşturulmuşsa `mode: "not_found"`
   ile birlikte `warning` döner (yeniden analiz önerisi).
-- `/ask`: `advice_refused: true` ve `mode: "not_found"` birlikteyse `answer` tam olarak
-  "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili işlenen raporlarda bilgi bulunamadı."
-  olur. Diğer modlarda ret cümlesi cevabın başına eklenir.
+- `/ask`: `advice_refused: true` ve `mode: "not_found"` birlikteyse `answer` sabit tavsiye
+  reddi + bulunamadı cümlesidir (metni v1.13'te). Diğer modlarda ret cümlesi cevabın başına
+  eklenir.
 - `/export.csv`: CSV'de uyarı yanıt başlığındadır: `X-FinSight-Disclaimer` (URL kodlu UTF-8,
   `decodeURIComponent` ile çözülür). CSV gövdesine yorum satırı eklenmez (Excel'de ilk satır
   sütun başlıklarıdır). Başlık CORS ile tarayıcıya açılmıştır (`Access-Control-Expose-Headers`).
@@ -114,7 +114,7 @@ Yanıt 202: `{"job_id": 7, "status": "queued"}`. Aynı şirket için çalışan 
  "progress": 0.6, "error": null, "started_at": "2026-11-18T13:00:00Z", "finished_at": null,
  "request_count": 14}
 ```
-`status`: `queued | running | done | error`. `progress` 0–1.
+`status`: `queued | running | done | error`. `progress` 0–1. v1.13: sabit aşama anahtarı `stage`.
 
 ## GET /api/companies/{ticker}/overview
 ```json
@@ -228,8 +228,8 @@ LLM açıkken `extractive` dönerse `warning` nedeni yazar (cevap alınamadı / 
 kalmadı / günlük sınır doldu); `extractive` ve `warning` yoksa LLM yapılandırılmamıştır.
 `mode: "llm"` iken cevap uzunluk sınırında kesildiyse `warning` bunu bildirir.
 LLM cevabındaki tavsiye cümleleri ve atıfsız sayısal cümleler sunucuda ayıklanır.
-`found=false` iken `answer` "Bu bilgi işlenen raporlarda bulunamadı." anlamında bir cümledir ve `sources` boştur
-(tavsiye niyetli soruda: "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili işlenen raporlarda bilgi bulunamadı.").
+`found=false` iken `answer` "bulunamadı" anlamında sabit bir cümledir ve `sources` boştur.
+v1.13'ten itibaren cümle kapsamlıdır ve yanıtta `searched` vardır (bkz. v1.13).
 
 ## GET /api/compare?tickers=AAPL,MSFT
 2–4 şirket (FR-13).
@@ -533,6 +533,125 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   aynıdır. Daha önce `"v2-2026-11-ttm"` ile kaydedilmiş skorlar olduğu gibi döner;
   `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
   `python -m finsight.reliability`.
+
+## v1.13 — Kapsamlı "bulunamadı", aranan kapsam ve iş aşaması (P0, yalnızca ekleme + bir metin değişikliği)
+
+Durum: **uygulandı (4 Aralık 2026; iki bağımsız inceleme turu)**. Gerekçe:
+`docs/geri-bildirim-arastirma-raporu.md` §6.1, §6.3. Ekran görüntüleri: `docs/ekran-goruntuleri/v1-13/`.
+Yeni alanlar eklemedir. Tek kırıcı olmayan değişiklik `found=false` cevap cümlesinin metnidir.
+
+### `/ask`: kapsamlı "bulunamadı" cümlesi (FR-10, NFR-07)
+
+Eski cümle "Bu bilgi işlenen raporlarda bulunamadı." raporun tamamında arama yapılmış gibi
+okunuyordu. Oysa yalnızca risk faktörleri ve MD&A parçaları gömülür ve soruya en yakın `top_k`
+parça getirilir. Yeni cümleler (sabit; arayüz tam eşleşmeyle çevirir):
+
+| Durum | `answer` |
+| --- | --- |
+| `found=false` | "Bu bilgi, aranan bölümlerde soruya en yakın bulunan pasajlarda yer almıyor. Raporun diğer bölümlerinde olmadığı anlamına gelmez." |
+| `found=false` + `advice_refused` | "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili bilgi, aranan bölümlerde soruya en yakın bulunan pasajlarda yer almıyor." |
+| aranabilecek uyumlu parça yok (`searched.chunks == 0`: analiz yok veya başka gömme modeli) | "Bu şirket için aranabilecek analiz edilmiş rapor metni yok." |
+| aynısı + `advice_refused` | "FinSight AI yatırım tavsiyesi vermez. Bu şirket için aranabilecek analiz edilmiş rapor metni yok." |
+
+Hiç parça aranmadıysa "aranan bölümlerde … yer almıyor" denmez; bu yanlış bir kapsam iddiası olur
+(inceleme bulgusu Ö1). Uyumsuz gömmede `warning` (yeniden analiz önerisi) aynen kalır.
+
+- LLM sistem isteminin 4. kuralındaki iç cümle ("Bu bilgi işlenen raporlarda bulunamadı.") ve
+  onu tanıyan kurallar (v1.10, v1.11) **değişmez**. Bu cümle yalnızca modelin "bulunamadı"
+  sinyalidir; kullanıcıya her durumda yeni cümle gösterilir.
+- M-03 sonuçları eski cümleyle kaydedildi. Sınıflandırma `mode`'a dayandığı için etkilenmez.
+- Bu sürümde yapılmayan: LLM'in kaynaklı bir cevabın içinde kendi sözleriyle yazdığı genel
+  yokluk iddialarının ("raporda bahsedilmiyor") son işlemde değiştirilmesi (rapor §6.3 madde 3).
+
+### `/ask`: `searched` (her modda, her zaman var)
+
+```jsonc
+"searched": {
+  "sections": [                               // aranan bölümler, sabit sıra: 1A, 7, 2
+    {"code": "1A", "title": "Risk Faktörleri"},
+    {"code": "7",  "title": "Yönetimin Değerlendirmesi (MD&A)"}],
+  "documents": [                              // parçaları aranan başvurular, yeniden eskiye
+    {"form": "10-Q", "filing_date": "2026-10-28", "report_date": "2026-09-30",
+     "accession_no": "0000950170-26-000123"},
+    {"form": "10-K", "filing_date": "2026-07-30", "report_date": "2026-06-30",
+     "accession_no": "0000950170-26-000077"}],
+  "chunks": 812,                              // aranan (gömme modeliyle uyumlu) parça sayısı
+  "top_k": 5                                  // istenen en yakın parça sayısı (üst sınır)
+}
+```
+
+- Kapsam, gömme modeliyle uyumlu parçalardır (`answer_question`'daki uyumluluk süzgecinden
+  sonra, tekilleştirmeden önce). Uyumlu parça yoksa `sections` ve `documents` boş, `chunks` 0.
+- `section` / `title` parçanın kaydındaki değerdir. Başlık yoksa `SECTION_TITLES` kullanılır.
+  Kodu bilinmeyen bölüm sona eklenir.
+- `report_date` bilinmiyorsa `null`. `title` de `null` olabilir (bilinmeyen kod, başlıksız
+  parça); arayüz o zaman kodu gösterir.
+- Arayüz "N parça arasında soruya en yakın K parça" derken K = min(`top_k`, `chunks`).
+- Arayüz cevap kutusunun altında gösterir: "Aranan bölümler: Risk Faktörleri, MD&A ·
+  Aranan belgeler: 10-Q 28 Eki 2026, 10-K 30 Tem 2026" (tarih arayüzün genel biçimiyle). `found=false` iken bu satır cevabın hemen
+  altında ve belirgindir.
+- Soru günlüğü (`log_qa`) değişmez.
+
+### `/jobs/{id}`: `stage`
+
+```jsonc
+{"id": 7, "status": "running", "stage": "text_analysis",
+ "step": "Bölümler ve duygu analizi (10-K 2025)", "progress": 0.52, ...}
+```
+
+| `stage` | Ne zaman |
+| --- | --- |
+| `queued` | İş kuyrukta |
+| `sec_fetch` | SEC verisi çekiliyor |
+| `financials` | Finansal veriler kaydediliyor |
+| `documents` | Modeller yükleniyor / belge indiriliyor |
+| `text_analysis` | Bölümler, duygu analizi, gömme; ya da başvuru önceden analiz edilmiş, atlandı (metin analizi zaten var) |
+| `risk` | Risk karşılaştırması |
+| `score` | Skor hesaplanıyor |
+| `done` | Tamamlandı |
+
+- `step` (Türkçe serbest metin) ve `progress` aynen kalır. `stage` sabit anahtardır; arayüz
+  çevirir.
+- `status = "error"` iken `stage` hatanın oluştuğu aşamada kalır (`progress` gibi).
+- `analyze=false` işte `documents`, `text_analysis`, `risk` atlanır.
+- Bu alandan önce oluşturulmuş işlerde `stage` `null` olabilir. Arayüz o zaman yalnızca `step`'i
+  gösterir.
+- Veritabanı: `ingestion_job.stage` ve `ingestion_job.stages_reached` (ikisi de nullable).
+  Mevcut veritabanına başlangıçta otomatik eklenir.
+- `analyze` (bool): işin gerçek `analyze` değeri. Çalışan iş döndürüldüğünde istekteki değerden
+  farklı olabilir.
+- `skipped_stages` (string listesi): yalnızca `status = "done"` iken dolu. İş boyunca hiç
+  girilmemiş aşamalardır (`sec_fetch` … `score`; `queued` ve `done` hariç). Örnekler:
+  - `analyze=false`: `["documents", "text_analysis", "risk"]`; analiz edilmemiş şirkette `"score"`
+    de eklenir.
+  - Hiç başvuru analiz edilemedi (K2): `["risk", "score"]` (ve girilmediyse `text_analysis`).
+
+  Diğer durumlarda `[]`. Sunucu girilen aşamaları `stages_reached` sütununda tutar (iç alan,
+  yanıtta yok). Eski işte `skipped_stages` `[]`, `analyze` kayıttaki değer.
+
+Arayüz (`IngestPanel`): yedi aşamalı dikey liste (SEC verisi → Finansallar → Belgeler → Metin
+analizi → Risk karşılaştırması → Skor → Tamamlandı). Tamamlanan ✓, süren aşamanın yanında `step`
+metni. Mevcut aşamadan öncekiler, yoklamada görülmemiş olsalar da tamamlanmış sayılır.
+- "Atlandı" yalnızca sunucunun `skipped_stages` listesindeki aşamalar için gösterilir. Arayüz
+  tahmin etmez; panelin kendi `analyze` değerine bakmaz.
+  - İstisna: iş sürerken sunucunun `analyze` değeri `false` ise `documents`, `text_analysis` ve
+    `risk` baştan "atlandı" gösterilir.
+  - İş bitince her durumda `skipped_stages` kesin kaynaktır.
+- Hata durumunda hata o aşamanın satırında gösterilir.
+- `stage` `queued` iken hata gelirse (iş kuyrukta kapatıldı) liste gösterilmez; hata metni
+  gösterilir.
+
+### Kabul ölçütleri
+
+1. `found=false` yanıtlarının hepsi (eşik altı, uyumsuz gömme, LLM "bulunamadı", tavsiye
+   niyetli) yeni cümleyi döndürür. Eski cümle hiçbir `answer`'da görünmez (test).
+2. LLM'in iç cümleyi yazdığı durumlar v1.11'deki gibi `not_found` olur (mevcut testler geçer).
+3. `searched` her modda var. Bölüm sırası, belge sırası, `chunks`, `top_k` ve boş kapsam testli.
+4. `stage` her `update` çağrısında doğru değeri alır. Hata durumunda son aşama korunur. Eski
+   işte `null` (test).
+5. Yeni sunucu metinlerinin EN karşılığı `SERVER_TEXT_EN`'de (i18n testi).
+6. Ekran görüntüsü: bulunamadı cevabı + aranan kapsam (TR/EN), ilerleme listesi (sürüyor /
+   hata / tamam).
 
 ## v1.12 — Model C: finansal sağlık skoru + ayrı metinsel risk görünümü (onaylandı 4 Aralık 2026)
 

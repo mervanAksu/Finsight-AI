@@ -4,6 +4,8 @@ Akış (docs/entegrasyon-plani.md): collect → save → her başvuru için belg
 duygu → gömme → risk karşılaştırması → skor. Her adım ve ilerleme (0–1) ``ingestion_job``
 tablosuna yazılır. Bir başvurudaki hata işi durdurmaz (işin ``warnings`` listesine yazılır);
 genel hata ``status=error`` ve gizli bilgi içermeyen bir mesajla kaydedilir.
+İş ayrıca sabit bir aşama anahtarı (``stage``, sözleşme v1.13) taşır; hata durumunda son aşamada
+kalır.
 
 Ağır modeller (FinBERT, sentence-transformers) süreç başına bir kez, ilk ihtiyaçta yüklenir.
 """
@@ -12,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import inspect
 import logging
 import os
 import re
@@ -47,7 +50,30 @@ from .views import current_sentiment_model, sentiment_sections
 log = logging.getLogger(__name__)
 
 DEFAULT_YEARS = 3  # başvuru listesi; finansal kalemler years+1 (bkz. pipeline.collect)
-ProgressFn = Callable[[str, float], None]
+ProgressFn = Callable[..., None]  # progress(step, frac) veya progress(step, frac, stage=...)
+
+# İş aşamaları (sözleşme v1.13, FR-15): `ingestion_job.stage` sabit anahtarları, akış sırasıyla.
+STAGE_QUEUED = "queued"
+STAGE_SEC_FETCH = "sec_fetch"
+STAGE_FINANCIALS = "financials"
+STAGE_DOCUMENTS = "documents"
+STAGE_TEXT_ANALYSIS = "text_analysis"
+STAGE_RISK = "risk"
+STAGE_SCORE = "score"
+STAGE_DONE = "done"
+JOB_STAGES = (STAGE_QUEUED, STAGE_SEC_FETCH, STAGE_FINANCIALS, STAGE_DOCUMENTS,
+              STAGE_TEXT_ANALYSIS, STAGE_RISK, STAGE_SCORE, STAGE_DONE)
+
+
+def _accepts_stage(fn: Callable) -> bool:
+    """İlerleme geri çağrısı ``stage`` anahtar argümanını kabul ediyor mu (eski iki argümanlı
+    çağıranlar, ör. ingest CLI, bozulmasın)."""
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.kind is p.VAR_KEYWORD or
+               (p.name == "stage" and p.kind is not p.POSITIONAL_ONLY) for p in params)
 
 # --------------------------------------------------------------------------- model önbelleği
 
@@ -331,7 +357,10 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                              analyze_quarterly: bool | None = None) -> dict:
     """Seçilen başvuruları analiz eder, risk farkını ve skoru yazar; özet döndürür.
 
-    progress(step, frac): frac 0–1 (analiz bölümünün içindeki oran).
+    progress(step, frac): frac 0–1 (analiz bölümünün içindeki oran). Geri çağrı ``stage``
+    anahtar argümanını kabul ediyorsa adımın aşaması da verilir (v1.13): modeller / belge
+    indirme / atlanan başvuru → ``documents``, bölümler + duygu ve gömme → ``text_analysis``,
+    risk karşılaştırması → ``risk``, skor → ``score``.
     Aynı başvuru aynı duygu ve gömme modeliyle analiz edildiyse atlanır (force=False).
     Hiçbir başvuru analiz edilemezse (ör. tüm belgeler 404) risk karşılaştırması, skor ve
     ``analysis_updated_at`` güncellenmez; uyarı eklenir (K2).
@@ -354,7 +383,15 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
         timings[key] += now - since
         return now
 
-    report = progress or (lambda _step, _frac: None)
+    if progress is None:
+        def report(_step: str, _frac: float, _stage: str) -> None:
+            return None
+    elif _accepts_stage(progress):
+        def report(step: str, frac: float, stage: str) -> None:
+            progress(step, frac, stage=stage)
+    else:
+        def report(step: str, frac: float, _stage: str) -> None:
+            progress(step, frac)
     company = repo.load_company_by_id(session, company_id)
     if company is None:
         raise KeyError(f"Şirket bulunamadı (id={company_id})")
@@ -393,13 +430,13 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
     try:
         # O2: ilk çalıştırmada FinBERT / sentence-transformers yüklemesi dakikalar sürebilir;
         # kullanıcı işin takıldığını sanmasın.
-        report("Modeller yükleniyor", 0.0)
+        report("Modeller yükleniyor", 0.0, STAGE_DOCUMENTS)
         t = time.perf_counter()
         sm = sentiment_model or get_sentiment()
         emb = embedder or get_embedder_cached()
         llm = get_llm()
         timed("model_load", t)
-        report(f"Modeller hazır ({sm.name}, {emb.name})", 0.0)
+        report(f"Modeller hazır ({sm.name}, {emb.name})", 0.0, STAGE_DOCUMENTS)
         summary: dict = {
             "sentiment_model": sm.name, "embedding_model": emb.name,
             "llm": {"provider": llm.provider, "model": llm.model} if llm else None,
@@ -437,7 +474,11 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
             summary["filings"].append(entry)
             if not force and repo.is_filing_analyzed(session, filing["id"], sm.name, emb.name):
                 entry["status"] = "skipped"
-                report(f"Önceden analiz edilmiş, atlandı ({label})", (i + 1) / n * 0.8)
+                # v1.13 (2. inceleme Y1): bu başvurunun metin analizi zaten var; aşama
+                # text_analysis sayılır, yoksa yeni başvurusu olmayan güncellemede bitmiş işte
+                # "Metin analizi: atlandı" görünürdü.
+                report(f"Önceden analiz edilmiş, atlandı ({label})", (i + 1) / n * 0.8,
+                       STAGE_TEXT_ANALYSIS)
                 continue
             if sentence_cache and cache is None:
                 t = time.perf_counter()
@@ -451,7 +492,7 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                 preloaded = len(cache)
                 timed("cache_load", t)
             try:
-                report(f"Belge indiriliyor ({label})", i / n * 0.8)
+                report(f"Belge indiriliyor ({label})", i / n * 0.8, STAGE_DOCUMENTS)
                 t = time.perf_counter()
                 prefetch(filing)
                 # "download" süresi = yalnızca bekleme (belge çoğu zaman önceki başvurunun
@@ -464,7 +505,8 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                 document = store_document(body, company["cik"], filing["accession_no"],
                                           filing["primary_document"], documents_dir)
                 timed("download", t)
-                report(f"Bölümler ve duygu analizi ({label})", (i + 0.3) / n * 0.8)
+                report(f"Bölümler ve duygu analizi ({label})", (i + 0.3) / n * 0.8,
+                       STAGE_TEXT_ANALYSIS)
                 stats: dict = {}
                 sections = analyze_sections(body, filing["form"], sentiment_model=sm,
                                             prediction_cache=cache, stats=stats)
@@ -473,7 +515,7 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                 for key in ("sentences", "predicted", "cache_hits", "duplicates", "sentiment_s"):
                     totals[key] = totals.get(key, 0) + stats.get(key, 0)
                 entry["sentiment"] = sentiment_stats(stats, cache_enabled=sentence_cache)
-                report(f"Gömme ({label})", (i + 0.7) / n * 0.8)
+                report(f"Gömme ({label})", (i + 0.7) / n * 0.8, STAGE_TEXT_ANALYSIS)
                 t = time.perf_counter()
                 embed_sections(sections, embedder=emb)
                 t = timed("embedding", t)
@@ -507,7 +549,7 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
                     summary["notes"].append(
                         f"{_filing_label(old_filing)}: eski analiz kaldırıldı (seçim dışında).")
 
-        report("Risk karşılaştırması", 0.85)
+        report("Risk karşılaştırması", 0.85, STAGE_RISK)
         t = time.perf_counter()
         old, new = latest_two_annual(selected)
         if old is not None and new is not None:
@@ -529,7 +571,7 @@ def run_analysis_for_company(session: Session, client: SecClient, company_id: in
             warning("Risk karşılaştırması için iki 10-K yok.")
         timed("risk", t)
 
-        report("Skor hesaplanıyor", 0.95)
+        report("Skor hesaplanıyor", 0.95, STAGE_SCORE)
         t = time.perf_counter()
         score = compute_and_save_score(session, company_id)
         repo.touch_analysis(session, company_id)
@@ -597,18 +639,23 @@ def run_ingest_job(job_id: int, ticker: str, analyze: bool = True, *,
             log.warning("İş %s artık kuyrukta değil; çalıştırılmadı.", job_id)
             return
         try:
-            update(status="running", step="SEC verisi çekiliyor", progress=0.02)
+            update(status="running", stage=STAGE_SEC_FETCH, step="SEC verisi çekiliyor",
+                   progress=0.02)
             client = (client_factory or make_sec_client)()
             ticker_map = build_ticker_map(client.company_tickers())
             data = collect(client, ticker, ticker_map, years=DEFAULT_YEARS, today=today,
                            fresh=fresh)
-            update(step="Finansal veriler kaydediliyor", progress=0.15)
+            update(stage=STAGE_FINANCIALS, step="Finansal veriler kaydediliyor",
+                   progress=0.15)
             company = repo.save_collected(session, data)
             company_id = company.id
 
             if analyze:
-                def progress(step: str, frac: float) -> None:
-                    update(step=step, progress=0.2 + 0.78 * frac)
+                def progress(step: str, frac: float, stage: str | None = None) -> None:
+                    fields: dict = {"step": step, "progress": 0.2 + 0.78 * frac}
+                    if stage is not None:
+                        fields["stage"] = stage
+                    update(**fields)
 
                 def warn(message: str) -> None:
                     repo.add_job_warning(session, job_id, message)
@@ -618,14 +665,16 @@ def run_ingest_job(job_id: int, ticker: str, analyze: bool = True, *,
             elif repo.is_company_analyzed(session, company_id):
                 # Analiz yoksa skor üretilmez (sözleşme: skor analiz yoksa null); önceden
                 # analiz edilmiş şirkette yeni finansal verilerle skor güncellenir.
-                update(step="Skor hesaplanıyor", progress=0.9)
+                update(stage=STAGE_SCORE, step="Skor hesaplanıyor", progress=0.9)
                 compute_and_save_score(session, company_id)
-            update(status="done", step="Tamamlandı", progress=1.0, finished_at=utcnow())
+            update(status="done", stage=STAGE_DONE, step="Tamamlandı", progress=1.0,
+                   finished_at=utcnow())
         except Exception as exc:
             log.error("İş %s (%s) başarısız: %s", job_id, ticker, type(exc).__name__,
                       exc_info=True)
             session.rollback()
             try:
+                # v1.13: stage verilmez; hatanın oluştuğu aşamada kalır (progress gibi).
                 update(status="error", error=safe_error(exc), finished_at=utcnow())
             except Exception:  # pragma: no cover - veritabanı tamamen erişilemezse
                 log.exception("İş durumu yazılamadı: %s", job_id)

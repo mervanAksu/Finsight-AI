@@ -27,7 +27,7 @@ from finsight.analyze import (analyze_document, compare_risk, compute_text_signa
 from finsight.edgar import build_ticker_map, document_url, resolve_company, search_companies
 from finsight.embeddings import HashingEmbedder
 from finsight.pipeline import collect
-from finsight.rag import answer_question
+from finsight.rag import NOT_FOUND_ANSWER, answer_question
 from finsight.ratios import RATIO_DEFS
 from finsight.scoring import compute_score
 from finsight.sec_client import FileCache
@@ -292,7 +292,7 @@ def test_e2e10_unrelated_question_says_not_found(world):
                           world["embedder"], llm=None)
     assert res["found"] is False and res["mode"] == "not_found"
     assert res["sources"] == []
-    assert "bulunamadı" in res["answer"]
+    assert res["answer"] == NOT_FOUND_ANSWER  # v1.13 kapsamlı cümle
 
 
 def test_e2e10_advice_question_is_refused(world):

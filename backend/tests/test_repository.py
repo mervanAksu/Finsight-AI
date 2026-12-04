@@ -191,7 +191,7 @@ def test_sentiment_sections_and_rag_chunks(session, data):
     expected = [c for s in result["sections"] for c in s["chunks"]]
     assert len(chunks) == len(expected)
     assert set(chunks[0]) == {"chunk_id", "text", "embedding", "section", "section_title",
-                              "form", "filing_date", "accession_no", "url"}
+                              "form", "filing_date", "report_date", "accession_no", "url"}
     assert np.allclose(chunks[0]["embedding"], expected[0]["embedding"])
     assert chunks[0]["embedding"].dtype == np.float32
     assert chunks[0]["filing_date"] == filing["filing_date"].isoformat()

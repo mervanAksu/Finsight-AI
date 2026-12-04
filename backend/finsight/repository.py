@@ -709,6 +709,8 @@ def load_chunks_for_rag(session: Session, company_id: int, embedding_model: str)
             "section_title": section.title or SECTION_TITLES.get(section.item_code),
             "form": filing.form,
             "filing_date": filing.filing_date.isoformat() if filing.filing_date else None,
+            # v1.13: `searched.documents[].report_date` (bilinmiyorsa None)
+            "report_date": filing.report_date.isoformat() if filing.report_date else None,
             "accession_no": filing.accession_no,
             "url": filing.url,
         })
@@ -821,6 +823,10 @@ def job_dict(row: IngestionJob) -> dict:
         "id": row.id,
         "ticker": row.ticker,
         "status": row.status,
+        "stage": row.stage,  # v1.13; sütundan önce oluşturulmuş işlerde None
+        # v1.13 iç alan: girilen aşamalar (giriş sırasıyla); sütundan önceki işlerde None.
+        "stages_reached": [x for x in row.stages_reached.split(",") if x]
+        if row.stages_reached is not None else None,
         "step": row.step,
         "progress": float(row.progress or 0.0),
         "error": row.error,
@@ -836,14 +842,15 @@ def job_dict(row: IngestionJob) -> dict:
 
 def create_job(session: Session, ticker: str, analyze: bool = True) -> dict:
     now = utcnow()
-    row = IngestionJob(ticker=ticker.upper(), status="queued", step="Sırada", progress=0.0,
+    row = IngestionJob(ticker=ticker.upper(), status="queued", stage="queued",
+                       stages_reached="queued", step="Sırada", progress=0.0,
                        request_count=0, analyze=analyze, created_at=now, updated_at=now)
     session.add(row)
     session.commit()
     return job_dict(row)
 
 
-_JOB_FIELDS = {"status", "step", "progress", "error", "request_count", "started_at",
+_JOB_FIELDS = {"status", "stage", "step", "progress", "error", "request_count", "started_at",
                "finished_at"}
 
 
@@ -875,6 +882,13 @@ def update_job(session: Session, job_id: int, **fields) -> dict | None:
                 continue
             value = min(1.0, max(0.0, float(value))) if key == "progress" else int(value)
         setattr(row, key, value)
+        if key == "stage" and value and row.stages_reached is not None:
+            # v1.13: girilen aşamalar `stages_reached`'te birikir (skipped_stages için). Sütundan
+            # önce oluşturulmuş işte (NULL) birikim yapılmaz: baştaki aşamalar bilinmediği için
+            # yanlış "atlandı" listesi çıkardı (2. inceleme Y2); skipped_stages [] kalır.
+            reached = [x for x in row.stages_reached.split(",") if x]
+            if value not in reached:
+                row.stages_reached = ",".join([*reached, str(value)])
     if row.status == "running" and row.started_at is None:
         row.started_at = utcnow()
     row.updated_at = utcnow()  # canlılık işareti (bkz. find_running_job)
@@ -1055,8 +1069,9 @@ def create_job_if_idle(session: Session, ticker: str, analyze: bool = True, *,
                 session.delete(existing)
                 session.commit()
             continue
-        job = IngestionJob(ticker=ticker.upper(), status="queued", step="Sırada",
-                           progress=0.0, request_count=0, analyze=analyze, created_at=stamp,
+        job = IngestionJob(ticker=ticker.upper(), status="queued", stage="queued",
+                           stages_reached="queued", step="Sırada", progress=0.0,
+                           request_count=0, analyze=analyze, created_at=stamp,
                            updated_at=stamp)
         session.add(job)
         session.flush()
