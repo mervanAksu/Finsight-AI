@@ -96,7 +96,10 @@ export interface CompanyListItem {
   name: string;
   sic_description: string | null;
   analyzed: boolean;
+  /** 8-K dahil en son başvuru. */
   last_filing_date: ISODate | null;
+  /** v1.12: en son 10-K / 10-Q (değişiklik başvuruları hariç); eski sunucuda yok. */
+  last_periodic_filing_date?: ISODate | null;
   score: ScoreBrief | null;
 }
 
@@ -243,12 +246,84 @@ export interface ScoreReliability {
   caveats: ReliabilityCaveat[];
   explanation: string | null;
   computed_with: { weights_version: string; method_version: string } | null;
+  /** v1.12: tanımlı kontrollerin tamamı, sabit sırayla; eski kayıtlarda yok. */
+  checks?: ReliabilityCheck[] | null;
+}
+/** v1.12: tanımlı uyarı kontrolünün durumu (`checks`); eski kayıtlarda alan yoktur. */
+export type ReliabilityCheckStatus = "triggered" | "clear" | "not_evaluated";
+export interface ReliabilityCheck {
+  code: string;
+  status: ReliabilityCheckStatus;
 }
 /** v1.9: eski sunucuda alan hiç yoktur (kart gösterilmez). */
 export interface ScoreReliabilityField {
   reliability?: ScoreReliability | null;
 }
-export interface ScoreSummary extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField {
+
+/** v1.12: tarihsel testin bir sonucu (AUC ve ROA karşılaştırması). */
+export type ValidationVerdict = "better" | "worse" | "not_distinguishable";
+export interface ValidationOutcome {
+  key: string; // "loss_next_year" | "profit_to_loss" | "bankruptcy_24m"
+  label: string;
+  auc: number;
+  auc_ci: [number, number];
+  events_firm_years: number;
+  events_companies: number;
+  vs_roa: { delta_auc: number; ci: [number, number]; verdict: ValidationVerdict | string };
+}
+/** v1.12: skorun tarihsel testinin özeti ve bu skora uygulanabilirliği. */
+export interface ScoreValidation {
+  applies: boolean;
+  reason: string | null;
+  tested_definition: string;
+  basis_tested: "annual" | "annual+ttm" | string;
+  basis_note: string | null;
+  sample: { companies: number; firm_years: number; period: string; note: string | null };
+  outcomes: ValidationOutcome[];
+  summary: string;
+  doc: string;
+}
+/** v1.12: metin görünümünde kaynak başvuru. */
+export interface TextViewFiling {
+  form: string | null;
+  accession_no: string | null;
+  filing_date: ISODate | null;
+}
+export interface TextViewTone {
+  model: string | null;
+  mdna_net_tone: number | null;
+  mdna_filing: TextViewFiling | null;
+  risk_net_tone: number | null;
+  risk_filing: TextViewFiling | null;
+}
+export interface TextViewRiskChange {
+  old_filing: TextViewFiling | null;
+  new_filing: TextViewFiling | null;
+  counts: RiskCounts;
+  new_paragraphs: number;
+  old_paragraphs: number;
+  shares: { added: number | null; modified: number | null; removed: number | null };
+  section_similarity: number | null;
+  similarity_method?: string;
+}
+/** v1.12: puansız metinsel risk görünümü (skora girmez). */
+export interface TextView {
+  status: "ok" | "unavailable";
+  reason: string | null;
+  in_score: boolean;
+  validated: boolean;
+  note: string;
+  tone: TextViewTone | null;
+  risk_change: TextViewRiskChange | null;
+}
+/** v1.12 (Model C) ek alanları; eski sunucuda yok, eski (v2.x) kayıtta text_view null. */
+export interface ScoreModelCFields {
+  /** Skorun hesaplandığı an (UTC). */
+  computed_at?: ISODateTime | null;
+  validation?: ScoreValidation | null;
+  text_view?: TextView | null;
+}
+export interface ScoreSummary extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField, ScoreModelCFields {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;
@@ -369,12 +444,12 @@ export interface ScoreComponent {
   /** v1.9: bileşen puanı kural gereği sabitlendi mi (negatif özkaynakta kaldıraç = 0). */
   override?: boolean;
 }
-export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField {
+export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField, ScoreModelCFields {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;
   weights_version: string;
-  /** v1.4: yöntem sürümü (ör. "v2-2026-11-ttm") */
+  /** v1.4: yöntem sürümü (ör. "v2-2026-11-ttm"; v1.12 "v3-2026-12-ttm") */
   method_version?: string;
   /** v1.4: TTM'si hesaplanamayıp yıllığa düşen kalemler (Türkçe) */
   basis_notes?: string[] | string | null;

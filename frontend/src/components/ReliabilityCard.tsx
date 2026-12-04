@@ -1,14 +1,17 @@
-// Skor güvenilirliği kartı (api-contract v1.9, FR-11, NFR-06, NFR-12): yöntem belirsizliği
-// aralığı (Monte Carlo, Paket A), bant kararlılığı, en yakın bant sınırı ve yanıltıcı olabilecek
-// koşullar (Paket D). Yalnızca ölçer ve uyarır; yatırım tavsiyesi dili kullanılmaz.
+// Yöntem duyarlılığı kartı (eski adı "Skor güvenilirliği"; api-contract v1.9 + v1.12, FR-11,
+// NFR-06, NFR-12): ağırlık / eşik seçimine duyarlılık aralığı (Monte Carlo, Paket A), bant
+// kararlılığı, en yakın bant sınırı, tanımlı uyarı kontrolleri (Paket D) ve v1.12 kontrol listesi
+// (`checks`). "Güven aralığı değildir" notu her zaman görünür. Yalnızca ölçer ve uyarır; yatırım
+// tavsiyesi dili kullanılmaz.
 import { useId, useState } from "react";
-import { LuChevronDown, LuExternalLink, LuInfo } from "react-icons/lu";
+import { LuChevronDown, LuCircleAlert, LuCircleCheck, LuCircleMinus, LuExternalLink, LuInfo } from "react-icons/lu";
 import { edgarFilingUrl } from "../api";
 import { fmtDate, fmtMoneyShort, fmtNumber, fmtPercent, fmtScore } from "../format";
 import type { Tone } from "../format";
 import {
   bandLabel,
   caveatMessage,
+  checkLabel,
   componentLabel,
   indicatorLabel,
   metricLabel,
@@ -17,7 +20,7 @@ import {
   useI18n,
 } from "../i18n";
 import type { Lang, MsgKey } from "../i18n";
-import type { ReliabilityCaveat, ScoreComponent, ScoreReliability } from "../types";
+import type { ReliabilityCaveat, ReliabilityCheck, ScoreComponent, ScoreReliability } from "../types";
 import { FormBadge, Panel, cx } from "./ui";
 
 /** Bantlar düşükten yükseğe; sınırlar 45 / 60 / 75 (financial-analysis §3). */
@@ -31,6 +34,12 @@ const EDGES = [45, 60, 75];
 
 const LEVEL_TONE: Record<"high" | "medium" | "low", Tone> = { high: "positive", medium: "warning", low: "negative" };
 const SEVERITY_ORDER: Record<string, number> = { high: 0, medium: 1, info: 2 };
+
+/** rel.noCaveats: "({m} …)" parantezi yalnızca m > 0 iken yazılır (sözleşme v1.12). */
+function noCaveatsText(template: string, n: number, m: number): string {
+  const body = m > 0 ? template : template.replace(/\s*\([^()]*\{m\}[^()]*\)/, "");
+  return body.replace("{n}", fmtNumber(n, 0)).replace("{m}", fmtNumber(m, 0));
+}
 
 /** Kanıt değerinde para birimli kalemler (sözleşme tablosundaki koşulların girdileri). */
 // Kanıt anahtarları ve birimleri: docs/api-contract.md v1.9 "evidence anahtarları" tablosu.
@@ -158,6 +167,7 @@ function ReliabilityBody({
   const { t, lang } = useI18n();
   const [howOpen, setHowOpen] = useState(false);
   const howId = useId();
+  const checks = Array.isArray(r.checks) ? r.checks : null;
   const level = r.level;
   const caveats = [...r.caveats].sort((a, b) => (SEVERITY_ORDER[a.severity] ?? 3) - (SEVERITY_ORDER[b.severity] ?? 3));
 
@@ -190,6 +200,11 @@ function ReliabilityBody({
         ) : undefined
       }
     >
+      <p className="rel-hownot" role="note">
+        <LuInfo aria-hidden="true" />
+        <span>{t("rel.howNot")}</span>
+      </p>
+
       <dl className="rel-facts">
         {r.interval && (
           <div className="rel-fact">
@@ -197,7 +212,9 @@ function ReliabilityBody({
             <dd className="rel-fact-num">
               {fmtScore(r.interval.low)}–{fmtScore(r.interval.high)}
             </dd>
-            <dd className="rel-fact-note">{t("rel.intervalNote", { pct: fmtNumber(r.interval.level * 100, 0) })}</dd>
+            <dd className="rel-fact-note">
+              {t("rel.intervalNote", { n: fmtNumber(r.samples, 0), pct: fmtNumber(r.interval.level * 100, 0) })}
+            </dd>
           </div>
         )}
         {r.band_stability !== null && (
@@ -248,7 +265,15 @@ function ReliabilityBody({
       <div className="rel-caveats">
         <p className="rel-sub">{t("rel.caveats")}</p>
         {caveats.length === 0 ? (
-          <p className="rel-none">{t("rel.noCaveats")}</p>
+          <p className="rel-none">
+            {checks
+              ? noCaveatsText(
+                  t("rel.noCaveats"),
+                  checks.length,
+                  checks.filter((c) => c.status === "not_evaluated").length,
+                )
+              : t("rel.noCaveatsLegacy")}
+          </p>
         ) : (
           <ul className="rel-caveat-list">
             {caveats.map((c, i) => (
@@ -257,6 +282,8 @@ function ReliabilityBody({
           </ul>
         )}
       </div>
+
+      {checks && checks.length > 0 && <CheckList checks={checks} />}
 
       {saturated.length > 0 && <p className="rel-saturated">{t("rel.saturated", { list: saturated.join(", ") })}</p>}
 
@@ -281,7 +308,6 @@ function ReliabilityBody({
               s: fmtNumber(r.perturbation.threshold_share * 100, 0),
             })}
           </p>
-          <p>{t("rel.howNot")}</p>
           <p className="rel-meta">
             {t("rel.meta", {
               method: r.method,
@@ -294,6 +320,50 @@ function ReliabilityBody({
         </div>
       </div>
     </Panel>
+  );
+}
+
+/** v1.12: tanımlı kontrollerin tamamı (açılır); her kod tek satır tanım + durum (ikon + metin). */
+function CheckList({ checks }: { checks: ReliabilityCheck[] }) {
+  const { t, lang } = useI18n();
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const k = checks.filter((c) => c.status === "triggered").length;
+  const s = checks.filter((c) => c.status === "not_evaluated").length;
+  const icon = (status: string) =>
+    status === "triggered" ? (
+      <LuCircleAlert aria-hidden="true" />
+    ) : status === "clear" ? (
+      <LuCircleCheck aria-hidden="true" />
+    ) : (
+      <LuCircleMinus aria-hidden="true" />
+    );
+  const statusKey = (status: string): MsgKey =>
+    status === "triggered" ? "rel.check.triggered" : status === "clear" ? "rel.check.clear" : "rel.check.not_evaluated";
+  return (
+    <div className="rel-checks">
+      <button
+        type="button"
+        className="comp-toggle rel-how-toggle"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        <LuChevronDown aria-hidden="true" className="comp-chev" />
+        {t("rel.checks", { n: checks.length, k, s })}
+      </button>
+      <ul id={id} className="rel-check-list" hidden={!open} aria-label={t("rel.checksLabel")}>
+        {checks.map((c) => (
+          <li key={c.code} className={cx("rel-check", `is-${c.status}`)}>
+            <span className="rel-check-def">{checkLabel(lang, c.code)}</span>
+            <span className="rel-check-status">
+              {icon(c.status)}
+              {t(statusKey(c.status))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

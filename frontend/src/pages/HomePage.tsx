@@ -28,6 +28,8 @@ export function HomePage() {
 
   const steps = [t("home.step1"), t("home.step2"), t("home.step3"), t("home.step4")];
   const isEmpty = state.status === "success" && state.data.length === 0;
+  // Eski sunucu (v1.12 öncesi): last_periodic_filing_date yok → sütun eski adıyla, eski alanla.
+  const legacyDates = state.status === "success" && state.data.length > 0 && state.data.every((c) => c.last_periodic_filing_date === undefined);
 
   return (
     <div className="page home">
@@ -107,7 +109,7 @@ export function HomePage() {
                   </th>
                   <th scope="col">{t("home.colScore")}</th>
                   <th scope="col" className="hide-sm">
-                    {t("home.colLastFiling")}
+                    {legacyDates ? t("home.colLastFilingLegacy") : t("home.colLastFiling")}
                   </th>
                   <th scope="col" className="hide-md">
                     {t("home.colText")}
@@ -164,9 +166,21 @@ function CompanyRow({ company }: { company: CompanyListItem }) {
       </th>
       <td className="hide-sm muted">{company.sic_description ?? "—"}</td>
       <td>
-        {company.score ? <ScoreMini total={company.score.total} band={company.score.band} /> : <span className="muted">—</span>}
+        {company.score && company.score.total !== null ? (
+          <ScoreMini total={company.score.total} band={company.score.band} />
+        ) : company.analyzed ? (
+          // Analiz edildi ama toplam skor yok (kullanılabilen ağırlık yetersiz): durum metinle söylenir.
+          <span className="muted no-score" title={t("home.noScoreHint")}>
+            {t("home.noScore")}
+          </span>
+        ) : (
+          <span className="muted">—</span>
+        )}
       </td>
-      <td className="hide-sm nowrap tnum">{fmtDate(company.last_filing_date)}</td>
+      <td className="hide-sm nowrap tnum">
+        {/* v1.12: en son 10-K / 10-Q; eski sunucuda alan yoksa 8-K dahil son başvuruya düşülür. */}
+        {fmtDate(company.last_periodic_filing_date !== undefined ? company.last_periodic_filing_date : company.last_filing_date)}
+      </td>
       <td className="hide-md">
         <span className={cx("flag", company.analyzed ? "tone-positive" : "tone-muted")}>
           {company.analyzed ? t("home.textYes") : t("home.textNo")}

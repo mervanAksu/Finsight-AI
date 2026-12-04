@@ -144,22 +144,28 @@ const tr = {
   "score.coverageFoot": "Kullanılan ağırlık {used}/{total} (kapsam {pct}). Kapsamı farklı iki skor doğrudan kıyaslanamaz.",
   "score.limitedShort": "Finans sektörü: yöntem sınırlı",
   "score.limitedTitle": "Yöntem bu şirket için sınırlı",
-  "rel.title": "Skor güvenilirliği",
-  "rel.lead": "Ağırlık ve eşik seçimi değişseydi skor ne kadar oynardı; hangi koşullarda yanıltıcı olabilir.",
-  "rel.level": "Güvenilirlik",
+  "rel.title": "Skorun yöntem seçimine duyarlılığı",
+  "rel.lead": "Ağırlıklar ve eşikler farklı seçilseydi skor ne kadar değişirdi? Skorun doğru olma olasılığını göstermez.",
+  "rel.level": "Kararlılık ve kapsam",
   "rel.level.high": "Yüksek",
   "rel.level.medium": "Orta",
   "rel.level.low": "Düşük",
-  "rel.interval": "Skor aralığı",
-  "rel.intervalNote": "yöntem belirsizliği aralığı (%{pct})",
+  "rel.interval": "Duyarlılık aralığı",
+  "rel.intervalNote": "{n} alternatif ağırlık / eşik seçiminin %{pct}'ı bu aralıkta; güven aralığı değildir",
   "rel.stability": "Bant kararlılığı",
-  "rel.stabilityNote": "örnekte '{band}' bandında",
+  "rel.stabilityNote": "alternatif seçimlerde bant '{band}' olarak kaldı",
   "rel.edge": "En yakın bant sınırı",
   "rel.edgeNote": "{d} puan uzakta ({lower} / {upper})",
   "rel.distribution": "Örneklerin bantlara dağılımı",
   "rel.distributionLabel": "Bant dağılımı: {list}",
-  "rel.caveats": "Yanıltıcı olabilecek koşullar",
-  "rel.noCaveats": "Yanıltıcı olabilecek koşul saptanmadı.",
+  "rel.caveats": "Tanımlı uyarı kontrolleri",
+  "rel.noCaveats": "Tanımlı {n} kontrolün hiçbiri tetiklenmedi ({m} kontrol veri yetersizliğinden değerlendirilemedi). Bu, skorun yanıltıcı olamayacağı anlamına gelmez: sektör, değerleme ve iş modeli farkları kontrol edilmez.",
+  "rel.noCaveatsLegacy": "Yanıltıcı olabilecek koşul saptanmadı.",
+  "rel.checks": "Kontrol listesi ({n} kontrol: {k} tetiklendi, {s} değerlendirilemedi)",
+  "rel.checksLabel": "Tanımlı uyarı kontrolleri ve durumları",
+  "rel.check.triggered": "Tetiklendi",
+  "rel.check.clear": "Temiz",
+  "rel.check.not_evaluated": "Değerlendirilemedi",
   "rel.sev.high": "Yüksek önem",
   "rel.sev.medium": "Orta önem",
   "rel.sev.info": "Bilgi",
@@ -335,7 +341,10 @@ const tr = {
   "home.colSector": "Sektör",
   "home.colScore": "Skor",
   "home.colBasis": "Dayanak",
-  "home.colLastFiling": "Son başvuru",
+  "home.colLastFiling": "Son periyodik rapor (10-K/10-Q)",
+  "home.colLastFilingLegacy": "Son başvuru",
+  "home.noScore": "Skor yok",
+  "home.noScoreHint": "Analiz yapıldı ama toplam skor üretilmedi (kullanılabilen bileşen ağırlığı yetersiz).",
   "home.colText": "Metin analizi",
   "home.textYes": "Yapıldı",
   "home.textNo": "Yapılmadı",
@@ -359,7 +368,8 @@ const tr = {
   "fresh.update": "Güncelle",
   "fresh.updateHint": "Yalnızca yeni başvurular çekilir ve analiz edilir.",
   "fresh.updating": "Yeni başvurular analiz ediliyor",
-  "fresh.current": "SEC ile güncel",
+  "fresh.current": "Yeni 10-K/10-Q yok",
+  "fresh.currentNote": "Analiz edilen en son 10-K/10-Q'dan yeni bir 10-K/10-Q yok. 8-K'lar skoru etkilemez.",
   "fresh.xbrlPending": "Son 10-Q'nun verisi bekleniyor",
   "fresh.checking": "SEC kontrol ediliyor",
   "fresh.unknown": "SEC kontrol edilemedi",
@@ -377,6 +387,11 @@ const tr = {
   "overview.colWeight": "Ağırlık",
   "overview.colScore": "Puan",
   "overview.colContrib": "Katkı",
+  "overview.colLost": "Kaybedilen puan",
+  "overview.colWeightHint": "Ağırlık payı: bileşen ağırlığı / toplam ağırlık ({total})",
+  "overview.lostHint": "Kaybedilen puan = ağırlık payı × (100 − puan); hesaplanamayan bileşenin ağırlığı kalanlara dağıtılmış olarak.",
+  "overview.maxLoss": "en çok",
+  "overview.maxLossNote": "En çok puan kaybettiren bileşen: {c} ({p} puan).",
   "overview.total": "Toplam",
   "overview.showCalc": "Hesap",
   "overview.indicator": "Gösterge",
@@ -425,6 +440,49 @@ const tr = {
   "state.hint503NoTime": "Veritabanı başka bir işlemle meşgul; biraz sonra yeniden deneyin.",
   "state.hint403": "Arayüzü API'nin kendi adresinden açın (ör. http://127.0.0.1:8000); başka bir siteden gönderilen istekler reddedilir.",
   "ingest.retryIn": "Yeniden dene ({sec})",
+
+  // v1.12 (Model C): tarihler satırı, tarihsel test, metinsel risk görünümü
+  "dates.label": "Skorun tarihleri",
+  "dates.period": "Finansal dönem",
+  "dates.periodSource": "kaynak {form}, yayım {date}",
+  "dates.computed": "Hesaplandı",
+  "dates.secLatest": "SEC'teki son periyodik rapor",
+  "dates.no8k": "8-K'lar skoru etkilemez.",
+  "val.title": "Bu skor nasıl test edildi?",
+  "val.toggle": "Test sonuçları",
+  "val.notApplies": "Bu skora uygulanmaz",
+  "val.notAppliesLead": "Aşağıdaki sonuçlar bu skora uygulanmaz.",
+  "val.tableCaption": "Tarihsel test sonuçları: AUC ve ROA karşılaştırması",
+  "val.colOutcome": "Sonuç",
+  "val.colAuc": "AUC (%95 aralık)",
+  "val.colEvents": "Olay",
+  "val.colRoa": "ROA ile karşılaştırma",
+  "val.events": "{fy} firma-yılı, {c} şirket",
+  "val.delta": "ΔAUC {d} ({lo} – {hi})",
+  "val.verdict.better": "ROA'dan daha iyi",
+  "val.verdict.worse": "ROA'dan daha kötü",
+  "val.verdict.not_distinguishable": "ROA'dan ayırt edilemiyor",
+  "val.outcome.loss_next_year": "Sonraki yıl zarar",
+  "val.outcome.profit_to_loss": "Kârdan zarara geçiş",
+  "val.outcome.bankruptcy_24m": "24 ay içinde iflas",
+  "val.sample": "Örneklem: {companies} şirket, {fy} firma-yılı, {period}.",
+  "val.tested": "Test edilen tanım: {d}.",
+  "val.aucNote": "AUC 0,5 rastgele, 1 kusursuz ayırt etmedir. ROA karşılaştırması skorun AUC'sinden ROA'nınkini çıkarır; aralık 0'ı içeriyorsa fark ayırt edilemez.",
+  "val.doc": "Ayrıntı: {doc}",
+  "tv.title": "Metinsel risk görünümü — skora dahil değil",
+  "tv.tone": "Rapor dilinin tonu",
+  "tv.riskChange": "Risk bölümündeki değişim",
+  "tv.riskBetween": "{old} ve {new} tarihli 10-K'ların risk bölümleri",
+  "tv.ofNew": "yeni bölümün {pct}'i",
+  "tv.ofOld": "eski bölümün {pct}'i",
+  "tv.paragraphs": "Paragraf sayısı: yeni bölüm {n}, eski bölüm {m}.",
+  "tv.similarity": "Bölüm benzerliği",
+  "tv.similarityNote": "0–1 arası; 1'e yakın değer metnin büyük ölçüde aynı kaldığını gösterir, riskin yönünü göstermez.",
+  "tv.fallbackModel": "Ton, FinBERT yerine yedek sözlük modeliyle ölçüldü ({m}); daha kaba bir ölçümdür.",
+  "tv.notValidated": "Metin göstergeleri finansal sonuçlara karşı test edilmedi.",
+  "tv.noTone": "Ton ölçümü yok.",
+  "tv.unavailableTitle": "Metinsel risk görünümü yok",
+  "tv.source": "{form}, {date}",
 } as const;
 
 export type MsgKey = keyof typeof tr;
@@ -567,22 +625,28 @@ const en: Record<MsgKey, string> = {
   "score.coverageFoot": "Weight used {used}/{total} (coverage {pct}). Two scores with different coverage are not directly comparable.",
   "score.limitedShort": "Financial sector: limited method",
   "score.limitedTitle": "The method is limited for this company",
-  "rel.title": "Score reliability",
-  "rel.lead": "How much the score would move if weights and thresholds were chosen differently, and when it may mislead.",
-  "rel.level": "Reliability",
+  "rel.title": "Sensitivity to method choices",
+  "rel.lead": "How much would the score change under other weights and thresholds? This is not the probability that the score is correct.",
+  "rel.level": "Stability and coverage",
   "rel.level.high": "High",
   "rel.level.medium": "Medium",
   "rel.level.low": "Low",
-  "rel.interval": "Score range",
-  "rel.intervalNote": "method uncertainty range ({pct}%)",
+  "rel.interval": "Sensitivity range",
+  "rel.intervalNote": "{pct}% of {n} alternative weight/threshold choices fall here; not a confidence interval",
   "rel.stability": "Band stability",
-  "rel.stabilityNote": "of samples in the '{band}' band",
+  "rel.stabilityNote": "of alternative choices kept the '{band}' band",
   "rel.edge": "Nearest band edge",
   "rel.edgeNote": "{d} points away ({lower} / {upper})",
   "rel.distribution": "Distribution of samples across bands",
   "rel.distributionLabel": "Band distribution: {list}",
-  "rel.caveats": "Conditions that may mislead",
-  "rel.noCaveats": "No potentially misleading condition detected.",
+  "rel.caveats": "Defined warning checks",
+  "rel.noCaveats": "None of the {n} defined checks was triggered ({m} could not be evaluated for lack of data). This does not mean the score cannot mislead: sector, valuation and business-model differences are not checked.",
+  "rel.noCaveatsLegacy": "No potentially misleading condition detected.",
+  "rel.checks": "Checklist ({n} checks: {k} triggered, {s} not evaluated)",
+  "rel.checksLabel": "Defined warning checks and their status",
+  "rel.check.triggered": "Triggered",
+  "rel.check.clear": "Clear",
+  "rel.check.not_evaluated": "Not evaluated",
   "rel.sev.high": "High importance",
   "rel.sev.medium": "Medium importance",
   "rel.sev.info": "Info",
@@ -758,7 +822,10 @@ const en: Record<MsgKey, string> = {
   "home.colSector": "Sector",
   "home.colScore": "Score",
   "home.colBasis": "Basis",
-  "home.colLastFiling": "Last filing",
+  "home.colLastFiling": "Latest periodic report (10-K/10-Q)",
+  "home.colLastFilingLegacy": "Last filing",
+  "home.noScore": "No score",
+  "home.noScoreHint": "Analyzed, but no total score was produced (not enough component weight available).",
   "home.colText": "Text analysis",
   "home.textYes": "Done",
   "home.textNo": "Not run",
@@ -782,7 +849,8 @@ const en: Record<MsgKey, string> = {
   "fresh.update": "Update",
   "fresh.updateHint": "Only the new filings are fetched and analyzed.",
   "fresh.updating": "Analyzing new filings",
-  "fresh.current": "Up to date with SEC",
+  "fresh.current": "No new 10-K/10-Q",
+  "fresh.currentNote": "No 10-K/10-Q newer than the latest analyzed 10-K/10-Q. 8-Ks do not affect the score.",
   "fresh.xbrlPending": "Waiting for latest 10-Q data",
   "fresh.checking": "Checking SEC",
   "fresh.unknown": "SEC check failed",
@@ -800,6 +868,11 @@ const en: Record<MsgKey, string> = {
   "overview.colWeight": "Weight",
   "overview.colScore": "Points",
   "overview.colContrib": "Contribution",
+  "overview.colLost": "Points lost",
+  "overview.colWeightHint": "Weight share: component weight / total weight ({total})",
+  "overview.lostHint": "Points lost = weight share × (100 − points), with the weight of components that could not be computed redistributed to the rest.",
+  "overview.maxLoss": "most",
+  "overview.maxLossNote": "Component losing the most points: {c} ({p} points).",
   "overview.total": "Total",
   "overview.showCalc": "Calculation",
   "overview.indicator": "Indicator",
@@ -848,6 +921,48 @@ const en: Record<MsgKey, string> = {
   "state.hint503NoTime": "The database is busy with another operation; try again shortly.",
   "state.hint403": "Open the interface from the API's own address (e.g. http://127.0.0.1:8000); requests from other sites are refused.",
   "ingest.retryIn": "Try again ({sec})",
+
+  "dates.label": "Score dates",
+  "dates.period": "Financial period",
+  "dates.periodSource": "source {form}, filed {date}",
+  "dates.computed": "Computed",
+  "dates.secLatest": "Latest periodic report at SEC",
+  "dates.no8k": "8-Ks do not affect the score.",
+  "val.title": "How was this score tested?",
+  "val.toggle": "Test results",
+  "val.notApplies": "Does not apply to this score",
+  "val.notAppliesLead": "The results below do not apply to this score.",
+  "val.tableCaption": "Historical test results: AUC and comparison with ROA",
+  "val.colOutcome": "Outcome",
+  "val.colAuc": "AUC (95% CI)",
+  "val.colEvents": "Events",
+  "val.colRoa": "Versus ROA",
+  "val.events": "{fy} firm-years, {c} companies",
+  "val.delta": "ΔAUC {d} ({lo} – {hi})",
+  "val.verdict.better": "Better than ROA",
+  "val.verdict.worse": "Worse than ROA",
+  "val.verdict.not_distinguishable": "Not distinguishable from ROA",
+  "val.outcome.loss_next_year": "Loss in the next year",
+  "val.outcome.profit_to_loss": "Switch from profit to loss",
+  "val.outcome.bankruptcy_24m": "Bankruptcy within 24 months",
+  "val.sample": "Sample: {companies} companies, {fy} firm-years, {period}.",
+  "val.tested": "Tested definition: {d}.",
+  "val.aucNote": "An AUC of 0.5 is random and 1 is perfect discrimination. The ROA comparison subtracts ROA's AUC from the score's; if the interval contains 0, the difference cannot be distinguished.",
+  "val.doc": "Details: {doc}",
+  "tv.title": "Textual risk view — not part of the score",
+  "tv.tone": "Tone of the report language",
+  "tv.riskChange": "Change in the risk section",
+  "tv.riskBetween": "Risk sections of the 10-Ks filed {old} and {new}",
+  "tv.ofNew": "{pct} of the new section",
+  "tv.ofOld": "{pct} of the old section",
+  "tv.paragraphs": "Paragraphs: new section {n}, old section {m}.",
+  "tv.similarity": "Section similarity",
+  "tv.similarityNote": "From 0 to 1; a value near 1 means the text stayed largely the same. It does not show the direction of risk.",
+  "tv.fallbackModel": "Tone was measured with a fallback lexicon model ({m}) instead of FinBERT; it is a coarser measurement.",
+  "tv.notValidated": "Text indicators were not tested against financial outcomes.",
+  "tv.noTone": "No tone measurement.",
+  "tv.unavailableTitle": "No textual risk view",
+  "tv.source": "{form}, {date}",
 };
 
 const DICTS: Record<Lang, Record<MsgKey, string>> = { tr, en };
@@ -1185,6 +1300,7 @@ const SERVER_TEXT_EN: Record<string, string> = {
   "TTM büyümesi hesaplanamadı; yıllık YoY kullanıldı": "TTM growth could not be computed; annual YoY used",
   "Bu şirket finans, sigorta veya gayrimenkul sektöründe (SIC 6000–6799). Skor genel sanayi şirketleri için tasarlandı: bu kuruluşlarda dönen varlık / kısa vadeli yükümlülük ayrımı ve kaldıraç ölçütleri aynı anlamı taşımaz. Skor bilgi amaçlı hesaplandı; yorumlanırken dikkat edilmeli.":
     "This company is in the finance, insurance or real estate sector (SIC 6000–6799). The score was designed for general industrial companies: for these entities the current asset / current liability split and leverage measures do not carry the same meaning. The score is computed for information only and should be interpreted with care.",
+  // v1.12 öncesi (v2.x, metin bileşenli) kayıtlı skorlarda görünür; sunucu artık üretmez.
   "MD&A tonu yok": "no MD&A tone",
   "risk bölümü tonu yok": "no Risk Factors tone",
   "karşılaştırılacak iki 10-K yok": "no two 10-Ks to compare",
@@ -1192,7 +1308,33 @@ const SERVER_TEXT_EN: Record<string, string> = {
     "prior-year net income is zero or negative; growth not meaningful",
   "faaliyetlerden nakit akışı pozitif": "operating cash flow is positive",
   "faaliyetlerden nakit akışı pozitif değil": "operating cash flow is not positive",
+  // reliability.py NOTE_INTERVAL_DISCLAIMER (v1.12; açıklamanın ilk cümlesi)
+  "Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği öngörme gücünü kapsamaz.":
+    "This range is not a statistical confidence interval: it only measures the effect of the choice of weights and thresholds on the score; it does not cover data errors, sector differences or predictive power.",
+  // text_view.py (v1.12)
+  "Metin göstergeleri skora dahil değildir. Rapor dilini betimler; riskin arttığını veya azaldığını tek başına göstermez.":
+    "Text indicators are not part of the score. They describe the report language; on their own they do not show that risk increased or decreased.",
+  "Metin analizi yok: MD&A veya risk bölümü tonu ve risk karşılaştırması bulunamadı.":
+    "No text analysis: no MD&A or risk section tone and no risk comparison was found.",
+  // validation_summary.py (v1.12)
+  "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm":
+    "Financial components; annual basis; method v2.1-2026-12-ttm",
+  "150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü hariç; mikro ölçekli şirket ağırlıklı.":
+    "150 companies were selected at random, 149 of which have observations; financial sector excluded; mostly micro-cap companies.",
+  "Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor. Sonraki yıl zararında tek başına ROA'dan zayıf; kârdan zarara geçiş ve iflasta ROA'dan ayırt edilemiyor (iflas sonucu 16 şirketteki 27 olaya dayanıyor).":
+    "The score separates next-year losses and bankruptcy clearly better than chance. For next-year losses it is weaker than ROA alone; for the switch from profit to loss and for bankruptcy it cannot be distinguished from ROA (the bankruptcy result rests on 27 events at 16 companies).",
+  "Tarihsel test finans, sigorta ve gayrimenkul şirketlerini (SIC 6000–6799) kapsamadı; sonuçlar bu şirkete uygulanmaz.":
+    "The historical test did not cover finance, insurance and real estate companies (SIC 6000–6799); the results do not apply to this company.",
+  "Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test edilmedi.":
+    "The test used annual 10-K data; this score is TTM-based and TTM was not tested separately.",
+  "Bu skor metin bileşenleri içeren eski yöntemle hesaplandı; tarihsel test yalnızca finansal bileşenleri kapsar.":
+    "This score was computed with the older method that includes text components; the historical test covers only the financial components.",
+  "Toplam skor üretilmedi; tarihsel test sonuçları bu şirkete uygulanmaz.":
+    "No total score was produced; the historical test results do not apply to this company.",
 };
+
+// text_view.REASON_TEXT_VIEW_ERROR_PREFIX: hesaplama hatasında "<önek>: <hata özeti>".
+const REASON_TEXT_VIEW_ERROR_PREFIX_TR = "Metinsel risk görünümü hesaplanamadı";
 
 // Önek kalıpları (ratios.py NOTE_MIXED_BASIS / REASON_MIXED_BASIS: sabit + kalem anahtarları).
 const NOTE_MIXED_BASIS_TR = "TTM yok, yıllık değer kullanıldı: ";
@@ -1271,6 +1413,10 @@ export function serverReason(lang: Lang, text: string | null | undefined): strin
   if (exact) return exact;
   if (s.startsWith(REASON_MIXED_BASIS_TR)) {
     return `TTM and annual periods are not combined in the same ratio; item without TTM: ${metricList(lang, s.slice(REASON_MIXED_BASIS_TR.length))}`;
+  }
+  if (s === REASON_TEXT_VIEW_ERROR_PREFIX_TR || s.startsWith(`${REASON_TEXT_VIEW_ERROR_PREFIX_TR}:`)) {
+    // Hata özeti teknik metindir (istisna mesajı); olduğu gibi bırakılır.
+    return `The textual risk view could not be computed${s.slice(REASON_TEXT_VIEW_ERROR_PREFIX_TR.length)}`;
   }
   if (s.startsWith(NOTE_MIXED_BASIS_TR)) {
     return `no TTM value; annual value used: ${metricList(lang, s.slice(NOTE_MIXED_BASIS_TR.length))}`;
@@ -1411,9 +1557,12 @@ export function scoreNote(lang: Lang, note: string): string {
 }
 
 /**
- * Güvenilirlik açıklaması (reliability._explanation). TR'de sunucu metni aynen. EN'de alanlardan
- * kurulur: örnek sayısı, sarsıntı, aralık, bant kararlılığı, uyarı sayıları. Geçersiz örnek
- * sayısı ayrı alan olmadığından sunucu metnindeki sayıdan okunur; bulunamazsa cümle atlanır.
+ * Güvenilirlik (yöntem duyarlılığı) açıklaması (reliability._explanation). TR'de sunucu metni
+ * aynen. EN'de alanlardan kurulur: örnek sayısı, sarsıntı, aralık, bant kararlılığı, uyarı ve
+ * kontrol sayıları. Geçersiz örnek sayısı ayrı alan olmadığından sunucu metnindeki sayıdan okunur;
+ * bulunamazsa cümle atlanır.
+ * v1.12 (`checks` var): "güven aralığı değildir" cümlesi başta, kontrol özeti ("Tanımlı uyarı
+ * kontrolleri: …"), sonda "Yatırım tavsiyesi değildir." Eski kayıt (`checks` yok): eski sıra.
  */
 export function reliabilityExplanation(
   lang: Lang,
@@ -1424,13 +1573,18 @@ export function reliabilityExplanation(
     interval: { low: number; high: number; level: number } | null;
     band_stability: number | null;
     caveats: Array<{ severity: string }>;
+    checks?: Array<{ status: string }> | null;
   },
   baseBand: string | null,
 ): string | null {
   if (lang !== "en" || !r.explanation) return r.explanation;
-  const parts = [
+  const disclaimer =
+    "This range is not a statistical confidence interval: it only measures the effect of the choice of weights and thresholds on the score; it does not cover data errors, sector differences or predictive power.";
+  const hasChecks = Array.isArray(r.checks);
+  const parts: string[] = hasChecks ? [disclaimer] : [];
+  parts.push(
     `The score was recomputed ${fmtNumber(r.samples, 0)} times with weights randomly shifted by ±${fmtNumber(r.perturbation.weight_points, 0)} points and thresholds by ±${fmtNumber(r.perturbation.threshold_share * 100, 0)}% of the range width.`,
-  ];
+  );
   if (r.interval && r.band_stability !== null) {
     parts.push(
       `${fmtNumber(r.interval.level * 100, 0)}% of the samples fell within ${fmtNumber(r.interval.low, 1)}–${fmtNumber(r.interval.high, 1)}; share staying in the base band (${bandLabel(lang, baseBand)}): ${fmtNumber(r.band_stability * 100, 0)}%.`,
@@ -1447,11 +1601,132 @@ export function reliabilityExplanation(
   const high = r.caveats.filter((c) => c.severity === "high").length;
   const medium = r.caveats.filter((c) => c.severity === "medium").length;
   const info = r.caveats.length - high - medium;
-  parts.push(
-    `Potentially misleading conditions: ${r.caveats.length} caveat${r.caveats.length === 1 ? "" : "s"} (high ${high}, medium ${medium}, info ${info}).`,
-  );
-  parts.push(
-    "This range is not a statistical confidence interval: it only measures the effect of the choice of weights and thresholds on the score; it does not cover data errors, sector differences or predictive power. Not investment advice.",
-  );
+  if (hasChecks && r.checks) {
+    const skipped = r.checks.filter((c) => c.status === "not_evaluated").length;
+    parts.push(
+      `Defined warning checks: ${r.caveats.length} of ${r.checks.length} checks triggered (high ${high}, medium ${medium}, info ${info}); ${skipped} check${skipped === 1 ? "" : "s"} could not be evaluated for lack of data.`,
+    );
+    parts.push("Not investment advice.");
+  } else {
+    parts.push(
+      `Potentially misleading conditions: ${r.caveats.length} caveat${r.caveats.length === 1 ? "" : "s"} (high ${high}, medium ${medium}, info ${info}).`,
+    );
+    parts.push(`${disclaimer} Not investment advice.`);
+  }
   return parts.join(" ");
+}
+
+// ---- Tanımlı uyarı kontrolleri (v1.12 `checks`; kodlar api-contract v1.9 tablosundan) ----
+const CHECK_DEF: Record<string, { tr: string; en: string }> = {
+  financial_sector: {
+    tr: "Finans, sigorta veya gayrimenkul sektörü (SIC 6000–6799)",
+    en: "Finance, insurance or real estate sector (SIC 6000–6799)",
+  },
+  low_coverage: {
+    tr: "Eksik bileşen: ağırlığın bir kısmı kalanlara dağıtıldı",
+    en: "Missing components: part of the weight was redistributed",
+  },
+  negative_equity_profitable: {
+    tr: "Özkaynak sıfır veya negatif, ama şirket kârlı ve nakit akışı pozitif",
+    en: "Equity zero or negative while the company is profitable with positive cash flow",
+  },
+  nonoperating_gain: {
+    tr: "Net kâr marjı faaliyet kâr marjını 5 puandan fazla aşıyor",
+    en: "Net margin exceeds operating margin by more than 5 points",
+  },
+  nonoperating_loss: {
+    tr: "Faaliyet kâr marjı net kâr marjını 15 puandan fazla aşıyor",
+    en: "Operating margin exceeds net margin by more than 15 points",
+  },
+  high_accruals: {
+    tr: "Net kâr nakit akışını toplam varlığın %10'undan fazla aşıyor (Sloan, 1996)",
+    en: "Net income exceeds cash flow by more than 10% of total assets (Sloan, 1996)",
+  },
+  small_revenue_base: {
+    tr: "Gelir 100 milyon USD'nin altında",
+    en: "Revenue below USD 100 million",
+  },
+  large_asset_change: {
+    tr: "Toplam varlık bir yılda %50'den fazla arttı veya %33'ten fazla azaldı",
+    en: "Total assets rose more than 50% or fell more than 33% in one year",
+  },
+  fallback_tone_model: {
+    tr: "Metin tonu yedek sözlük modeliyle ölçüldü",
+    en: "Text tone measured with a fallback lexicon model",
+  },
+  restated_data: {
+    tr: "Skorun kullandığı bir kalem sonradan düzeltildi",
+    en: "An item used by the score was later restated",
+  },
+  near_band_edge: {
+    tr: "Toplam skor bir bant sınırına 2,5 puandan yakın",
+    en: "Total score within 2.5 points of a band edge",
+  },
+};
+
+/** Kontrol kodunun tek satırlık tanımı; bilinmeyen kodda kodun kendisi. */
+export function checkLabel(lang: Lang, code: string): string {
+  const d = CHECK_DEF[code];
+  return d ? (lang === "en" ? d.en : d.tr) : code;
+}
+
+// ---- Toplam skor açıklaması (scoring.compute_score `explanation`) ----
+// Cümle kalıpları sunucuyla birebir (v1.12 ve eski v2.x biçimi). TR'de metin aynen döner; EN'de
+// tanınan cümleler çevrilir, tanınmayan kalan kısım olduğu gibi bırakılır.
+const SCORE_TEXT_EXCLUDED_TR =
+  "Metin göstergeleri (MD&A ve risk bölümü tonu, risk değişimi) skora girmez; ayrı ve puansız metinsel risk görünümünde betimlenir.";
+
+export function scoreExplanation(
+  lang: Lang,
+  text: string | null | undefined,
+  labelToKey?: Map<string, string>,
+): string {
+  if (!text) return "";
+  if (lang !== "en") return text;
+  const comp = (list: string) =>
+    list
+      .split(", ")
+      .map((l) => {
+        const k = labelToKey?.get(l.trim());
+        return k ? componentLabel(lang, k, l.trim()) : l.trim();
+      })
+      .join(", ");
+  const rules: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+    [
+      /^Toplam skor, kullanılabilen (\d+) (finansal )?bileşenin ağırlıklı ortalamasıdır \(kullanılan ağırlık (\d+(?:[.,]\d+)?)\/(\d+(?:[.,]\d+)?)(?:; eksik bileşenler: (.+?); kalan ağırlıklar yeniden oranlandı)?\)\.\s*/,
+      (m) =>
+        `The total score is the weighted average of the ${m[1]} available ${m[2] ? "financial " : ""}components (weight used ${m[3]}/${m[4]}${m[5] ? `; missing components: ${comp(m[5])}; the remaining weights were rescaled` : ""}). `,
+    ],
+    [
+      /^Kullanılabilen bileşenlerin ağırlık toplamı (\d+(?:[.,]\d+)?)\/(\d+(?:[.,]\d+)?); (\d+)'nin altında olduğu için toplam skor üretilmedi\.\s*/,
+      (m) => `The usable components add up to a weight of ${m[1]}/${m[2]}; because this is below ${m[3]}, no total score was produced. `,
+    ],
+    [
+      /^Veri dayanağı: (\S+) tarihinde biten son on iki ay \(TTM\)(?: \(([^,()]+), ([^()]*)\))?\.\s*/,
+      (m) => `Data basis: trailing twelve months (TTM) ended ${m[1]}${m[2] ? ` (${m[2]}, ${m[3]})` : ""}. `,
+    ],
+    [
+      /^Veri dayanağı: (\S+) tarihinde biten mali yıl(?: \(([^,()]+), ([^()]*)\))?\.\s*/,
+      (m) => `Data basis: fiscal year ended ${m[1]}${m[2] ? ` (${m[2]}, ${m[3]})` : ""}. `,
+    ],
+    [
+      new RegExp(`^${SCORE_TEXT_EXCLUDED_TR.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`),
+      () =>
+        "Text indicators (MD&A and risk section tone, risk change) do not enter the score; they are described separately in the unscored textual risk view. ",
+    ],
+    [
+      /^Ağırlıklar ve eşikler \(sürüm ([^)]+)\) doğrulanmış bir model değil, başlangıç önerisidir; bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir\.\s*/,
+      (m) =>
+        `The weights and thresholds (version ${m[1]}) are a starting proposal, not a validated model; the band is for display only and is not a rating or investment advice. `,
+    ],
+  ];
+  let rest = text.trim();
+  let out = "";
+  for (let guard = 0; rest && guard < 12; guard++) {
+    const hit = rules.map(([re, fn]) => [rest.match(re), fn] as const).find(([m]) => m);
+    if (!hit || !hit[0]) break;
+    out += hit[1](hit[0]);
+    rest = rest.slice(hit[0][0].length);
+  }
+  return (out + rest).trim();
 }

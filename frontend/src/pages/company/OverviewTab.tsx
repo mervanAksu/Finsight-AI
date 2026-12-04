@@ -1,5 +1,8 @@
 // Özet sekmesi (FR-11, FR-14): skorun bileşenleri ve katkıları (açıklanabilir skor), temel
 // kalemler (TTM / son bilanço, kaynaklı), ton ve risk özeti, son başvurular.
+// v1.12 (Model C): skorun üstünde "Tarihler" satırı; ağırlık pay olarak (w / total_weight) ve
+// "kaybedilen puan" sütunu; "Bu skor nasıl test edildi?"; puansız "Metinsel risk görünümü" kartı.
+// Eski (v2.x, 7 bileşenli) kayıtta text_view null → eski ton / risk kenar bölümleri gösterilir.
 import { Fragment, useState } from "react";
 import { LuArrowRight, LuChevronDown, LuExternalLink } from "react-icons/lu";
 import { api } from "../../api";
@@ -32,11 +35,16 @@ import {
   indicatorDisplay,
   indicatorLabel,
   metricLabel,
+  scoreExplanation,
   serverReason,
   useI18n,
 } from "../../i18n";
 import type { Lang } from "../../i18n";
+import type { FreshnessState } from "../../components/Freshness";
 import { ReliabilityCard } from "../../components/ReliabilityCard";
+import { ScoreDates } from "../../components/ScoreDates";
+import { ScoreValidation } from "../../components/ScoreValidation";
+import { TextViewCard } from "../../components/TextViewCard";
 import { useAsync } from "../../lib/useAsync";
 import { hrefFor } from "../../router";
 import type { KeyMetric, Overview, ScoreComponent, ScoreResponse } from "../../types";
@@ -44,18 +52,34 @@ import type { KeyMetric, Overview, ScoreComponent, ScoreResponse } from "../../t
 /** Yükselmesi olumsuz sayılan kalemler (YoY rozet rengi için). */
 const LOWER_IS_BETTER = new Set(["total_liabilities"]);
 
-export function OverviewTab({ ticker, overview }: { ticker: string; overview: Overview }) {
+export function OverviewTab({
+  ticker,
+  overview,
+  fresh,
+}: {
+  ticker: string;
+  overview: Overview;
+  /** /freshness durumu (şirket sayfasından); Tarihler satırındaki "SEC'teki son periyodik rapor". */
+  fresh?: FreshnessState;
+}) {
   const { t } = useI18n();
   const score = useAsync((signal) => api.score(ticker, signal), [ticker]);
   const cik = overview.company.cik;
+  const scoreData = score.state.status === "success" ? score.state.data : null;
+  // v1.12: puansız metinsel risk görünümü. Eski kayıtta / eski sunucuda null → eski kenar bölümleri.
+  const textView = scoreData?.text_view ?? overview.score?.text_view ?? null;
+  const validation = scoreData?.validation ?? overview.score?.validation ?? null;
+  const dates = overview.score ? { ...overview.score, computed_at: overview.score.computed_at ?? scoreData?.computed_at } : null;
 
   return (
     <div className="grid-12">
       <div className="span-7 stack">
-        <Panel title={t("overview.contribTitle")} subtitle={t("overview.contribLead")}>
+        <ScoreDates score={dates} fresh={fresh} />
+        <Panel title={t("overview.scoreTitle")} subtitle={t("overview.contribLead")}>
           {score.state.status === "loading" && <SkeletonBlock lines={7} />}
           {score.state.status === "error" && <ErrorCard error={score.state.error} onRetry={score.reload} />}
           {score.state.status === "success" && <ScoreBreakdown data={score.state.data} analyzed={overview.analyzed} />}
+          {score.state.status === "success" && <ScoreValidation validation={validation} />}
         </Panel>
         {/* v1.9: skor güvenilirliği (FR-11); eski sunucuda alan yok → kart yok. */}
         {score.state.status === "success" && (
@@ -68,7 +92,9 @@ export function OverviewTab({ ticker, overview }: { ticker: string; overview: Ov
         )}
       </div>
 
-      <Panel className="span-5" title={t("overview.keyMetrics")} subtitle={t("overview.statementLead")}>
+      <div className="span-5 stack">
+      {textView && <TextViewCard view={textView} cik={cik} ticker={ticker} />}
+      <Panel title={t("overview.keyMetrics")} subtitle={t("overview.statementLead")}>
         <table className="data-table statement">
           <thead>
             <tr>
@@ -89,7 +115,11 @@ export function OverviewTab({ ticker, overview }: { ticker: string; overview: Ov
         </table>
         <StatementSource metrics={overview.key_metrics} cik={cik} />
       </Panel>
+      {textView && <LatestFilings ticker={ticker} overview={overview} />}
+      </div>
 
+      {!textView && (
+      <>
       <Panel variant="margin" className="span-4" title={t("overview.toneTitle")}
         actions={
           overview.sentiment_summary ? (
@@ -139,9 +169,25 @@ export function OverviewTab({ ticker, overview }: { ticker: string; overview: Ov
         )}
       </Panel>
 
+      <LatestFilings ticker={ticker} overview={overview} className="span-4 span-md-12" />
+      </>
+      )}
+
+      <div className="span-12">
+        <p className="source-hint">{t("overview.sourceHint")}</p>
+        <Disclaimer text={overview.disclaimer} />
+      </div>
+    </div>
+  );
+}
+
+/** Son başvurular (kenar bölümü); skorun dayandığı başvuru vurgulu. */
+function LatestFilings({ ticker, overview, className }: { ticker: string; overview: Overview; className?: string }) {
+  const { t } = useI18n();
+  return (
       <Panel
         variant="margin"
-        className="span-4 span-md-12"
+        className={className}
         title={t("overview.latestFilings")}
         actions={
           <a className="text-link" href={hrefFor({ name: "company", ticker, tab: "filings" })}>
@@ -176,12 +222,6 @@ export function OverviewTab({ ticker, overview }: { ticker: string; overview: Ov
           ))}
         </ul>
       </Panel>
-
-      <div className="span-12">
-        <p className="source-hint">{t("overview.sourceHint")}</p>
-        <Disclaimer text={overview.disclaimer} />
-      </div>
-    </div>
   );
 }
 
@@ -270,7 +310,18 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
   const [open, setOpen] = useState<string | null>(null);
   const comps = data.components;
   const wsum = comps.filter((c) => c.available && c.score !== null).reduce((a, c) => a + c.weight, 0);
+  // v1.12: ağırlık pay olarak gösterilir (25 / 85 = %29,4). Payda sunucunun total_weight'i; eski
+  // sunucuda yoksa bileşen ağırlıklarının toplamı (7 bileşenli eski kayıtta 100). Sabit 85 yazılmaz.
+  const totalWeight = data.total_weight ?? comps.reduce((a, c) => a + c.weight, 0);
+  const share = (w: number) => (totalWeight > 0 ? w / totalWeight : null);
   const contrib = (c: ScoreComponent) => (c.available && c.score !== null && wsum > 0 ? (c.weight * c.score) / wsum : null);
+  // Kaybedilen puan = ağırlık payı × (100 − puan). Toplamla tutarlı olsun diye (katkı + kayıp = pay ×
+  // 100) pay, hesaplanabilen bileşenlerin ağırlığına göre alınır; tam kapsamda w / total_weight ile aynıdır.
+  const lost = (c: ScoreComponent) =>
+    c.available && c.score !== null && wsum > 0 ? (c.weight / wsum) * (100 - c.score) : null;
+  const losses = comps.map((c) => ({ c, v: lost(c) })).filter((x): x is { c: ScoreComponent; v: number } => x.v !== null);
+  const maxLoss = losses.reduce<{ c: ScoreComponent; v: number } | null>((m, x) => (x.v > 0.05 && (!m || x.v > m.v) ? x : m), null);
+  const labelToKey = new Map(comps.map((c) => [c.label, c.key]));
 
   if (data.total === null && comps.length === 0) {
     return <p className="muted-note">{t(!analyzed ? "overview.noScoreNotAnalyzed" : "overview.noScore")}</p>;
@@ -284,11 +335,12 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
         </p>
       )}
       <Anatomy components={comps} wsum={wsum} lang={lang} />
+      <div className="table-wrap">
       <table className="data-table comp-table">
         <thead>
           <tr>
             <th scope="col">{t("overview.colComponent")}</th>
-            <th scope="col" className="num">
+            <th scope="col" className="num" title={t("overview.colWeightHint", { total: fmtNumber(totalWeight) })}>
               {t("overview.colWeight")}
             </th>
             <th scope="col" className="comp-score-col">
@@ -296,6 +348,9 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
             </th>
             <th scope="col" className="num">
               {t("overview.colContrib")}
+            </th>
+            <th scope="col" className="num" title={t("overview.lostHint")}>
+              {t("overview.colLost")}
             </th>
           </tr>
         </thead>
@@ -305,9 +360,11 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
             const detailId = `comp-detail-${c.key}`;
             const tone = scoreTone(c.score);
             const pts = contrib(c);
+            const loss = lost(c);
+            const isMax = maxLoss?.c.key === c.key;
             return (
               <Fragment key={c.key}>
-                <tr className={cx("comp-row", !c.available && "is-unavailable", isOpen && "is-open")}>
+                <tr className={cx("comp-row", !c.available && "is-unavailable", isOpen && "is-open", isMax && "is-max-loss")}>
                   <th scope="row">
                     <button
                       type="button"
@@ -320,7 +377,7 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
                       {componentLabel(lang, c.key, c.label)}
                     </button>
                   </th>
-                  <td className="num muted">{t("overview.weight", { w: c.weight })}</td>
+                  <td className="num muted">{fmtPercent(share(c.weight), 1)}</td>
                   <td className="comp-score-col">
                     {c.available && c.score !== null ? (
                       <span className="comp-score">
@@ -334,9 +391,19 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
                     )}
                   </td>
                   <td className="num comp-contrib">{pts === null ? "—" : fmtPoints(pts)}</td>
+                  <td className="num comp-lost">
+                    {loss === null ? (
+                      "—"
+                    ) : (
+                      <>
+                        {isMax && <span className="loss-mark">{t("overview.maxLoss")}</span>}
+                        <span className="loss-num">{fmtPoints(loss)}</span>
+                      </>
+                    )}
+                  </td>
                 </tr>
                 <tr id={detailId} className="comp-detail" hidden={!isOpen}>
-                  <td colSpan={4}>
+                  <td colSpan={5}>
                     {c.indicators.length > 0 && (
                       <ul className="indicator-list">
                         {c.indicators.map((ind) => (
@@ -366,12 +433,19 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
         <tfoot>
           <tr className="total-row">
             <th scope="row">{t("overview.total")}</th>
-            <td className="num muted">{t("overview.weight", { w: wsum })}</td>
+            <td className="num muted">{fmtPercent(share(wsum), 1)}</td>
             <td />
             <td className="num total-num">{fmtScore(data.total)}</td>
+            <td className="num comp-lost">{data.total === null ? "—" : fmtPoints(100 - data.total)}</td>
           </tr>
         </tfoot>
       </table>
+      </div>
+      {maxLoss && (
+        <p className="panel-foot loss-foot">
+          {t("overview.maxLossNote", { c: componentLabel(lang, maxLoss.c.key, maxLoss.c.label), p: fmtPoints(maxLoss.v) })}
+        </p>
+      )}
       {data.missing_components.length > 0 && (
         <p className="panel-foot">
           {t("overview.missingComponents", {
@@ -398,6 +472,7 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
           {(Array.isArray(data.basis_notes) ? data.basis_notes : [data.basis_notes]).map((n) => serverReason(lang, n)).join(" ")}
         </p>
       )}
+      {data.explanation && <p className="panel-foot score-expl">{scoreExplanation(lang, data.explanation, labelToKey)}</p>}
       <p className="panel-foot">
         {t("score.weights")} {data.weights_version}
         {data.method_version ? ` · ${t("score.method")} ${data.method_version}` : ""}

@@ -206,7 +206,7 @@ function CompanyLoaded({
   const renderTab = (k: CompanyTab): ReactNode => {
     switch (k) {
       case "overview":
-        return <OverviewTab ticker={ticker} overview={overview} />;
+        return <OverviewTab ticker={ticker} overview={overview} fresh={fresh.state} />;
       case "financials":
         return <FinancialsTab ticker={ticker} cik={overview.company.cik} />;
       case "ratios":

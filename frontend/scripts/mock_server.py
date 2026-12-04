@@ -34,6 +34,13 @@ v1.8: `POST /ingest` gövdesinde `{"analyze": true, "force": true}` kabul edilir
 analiz; iş adımları gerçek backend'deki gibi aynıdır). `analyze: false` iken
 `force` yok sayılır. Çalışan iş varsa onun kimliği döner.
 
+v1.12 (Model C): EXMP, HRBR, QNTA ve CDRW skorları v3 biçimindedir (5 finansal bileşen, toplam
+ağırlık 85, `computed_at`, `validation`, `text_view`, `reliability.checks`; EXMP'de bir kontrol
+`not_evaluated`, HRBR'de ton yedek sözlük modeliyle ölçülmüş, QNTA yalnızca finansal veriyle
+`text_view.status = "unavailable"`). NVLT eski (v2.x, 7 bileşenli) kayıt örneğidir: `text_view: null`,
+`validation.applies: false`, `reliability.checks` yok. `/companies` `last_periodic_filing_date`
+döner. `--no-score NVLT,…`: analiz edilmiş ama toplam skoru üretilmemiş şirket ("Skor yok").
+
 Soru-Cevap: soruda "bulunamadı"/"kripto" → `not_found`, "alıntı" → `extractive`, "gömme" →
 `warning` alanı; "almalı mıyım" gibi tavsiye soruları → `advice_refused: true` ve cevabın başında
 sabit ret cümlesi. Metin analizi yapılmamış şirkette her soru `not_found` döner.
@@ -218,10 +225,247 @@ MOCK_RELIABILITY = {
 }
 
 
+
+# --------------------------------------------------------------------------- v1.12 (Model C)
+# KURGUSAL örnekler; şekil ve sunucu metinleri backend (scoring.py, validation_summary.py,
+# text_view.py, reliability.py) ile aynıdır.
+FINANCIAL_KEYS = ("profitability", "leverage", "liquidity", "cash_quality", "growth")
+V3_METHOD = "v3-2026-12-ttm"
+V3_WEIGHTS = "v2-2026-12"
+TEXT_EXCLUDED_SENTENCE = ("Metin göstergeleri (MD&A ve risk bölümü tonu, risk değişimi) skora "
+                          "girmez; ayrı ve puansız metinsel risk görünümünde betimlenir.")
+NOTE_TEXT_VIEW = ("Metin göstergeleri skora dahil değildir. Rapor dilini betimler; riskin "
+                  "arttığını veya azaldığını tek başına göstermez.")
+REASON_TEXT_VIEW_NO_ANALYSIS = ("Metin analizi yok: MD&A veya risk bölümü tonu ve risk "
+                                "karşılaştırması bulunamadı.")
+INTERVAL_DISCLAIMER = ("Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik "
+                       "seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve "
+                       "geleceği öngörme gücünü kapsamaz.")
+CHECK_CODES = ("financial_sector", "low_coverage", "negative_equity_profitable", "nonoperating_gain",
+               "nonoperating_loss", "high_accruals", "small_revenue_base", "large_asset_change",
+               "restated_data", "near_band_edge")
+VALIDATION_BASE = {
+    "tested_definition": "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm",
+    "basis_tested": "annual",
+    "sample": {"companies": 149, "firm_years": 887, "period": "FY2016–FY2023",
+               "note": ("150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü hariç; mikro ölçekli "
+                        "şirket ağırlıklı.")},
+    "outcomes": [
+        {"key": "loss_next_year", "label": "Sonraki yıl zarar", "auc": 0.824, "auc_ci": [0.781, 0.863],
+         "events_firm_years": 377, "events_companies": 97,
+         "vs_roa": {"delta_auc": -0.059, "ci": [-0.094, -0.028], "verdict": "worse"}},
+        {"key": "profit_to_loss", "label": "Kârdan zarara geçiş", "auc": 0.645, "auc_ci": [0.55, 0.728],
+         "events_firm_years": 69, "events_companies": 54,
+         "vs_roa": {"delta_auc": 0.046, "ci": [-0.051, 0.138], "verdict": "not_distinguishable"}},
+        {"key": "bankruptcy_24m", "label": "24 ay içinde iflas", "auc": 0.775, "auc_ci": [0.685, 0.85],
+         "events_firm_years": 27, "events_companies": 16,
+         "vs_roa": {"delta_auc": 0.07, "ci": [-0.008, 0.164], "verdict": "not_distinguishable"}}],
+    "summary": ("Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor. Sonraki "
+                "yıl zararında tek başına ROA'dan zayıf; kârdan zarara geçiş ve iflasta ROA'dan ayırt "
+                "edilemiyor (iflas sonucu 16 şirketteki 27 olaya dayanıyor)."),
+    "doc": "docs/olcumler/README.md §8",
+}
+BASIS_NOTE_TTM = ("Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test "
+                  "edilmedi.")
+REASON_VALIDATION_LEGACY = ("Bu skor metin bileşenleri içeren eski yöntemle hesaplandı; tarihsel "
+                            "test yalnızca finansal bileşenleri kapsar.")
+REASON_VALIDATION_NO_TOTAL = "Toplam skor üretilmedi; tarihsel test sonuçları bu şirkete uygulanmaz."
+EDGES = (45, 60, 75)
+BANDS = ("Zayıf", "İzlenmeli", "Dengeli", "Güçlü")
+
+# Şirkete özgü kurgusal ayrıntılar: hesaplanma anı, ton modeli, bölüm benzerliği, kontroller.
+MODEL_C = {
+    "EXMP": {"computed_at": "2026-12-02T13:05:00Z", "tone_model": "ProsusAI/finbert", "similarity": 0.81,
+             "not_evaluated": ["large_asset_change"]},
+    "HRBR": {"computed_at": "2026-12-01T08:40:00Z", "tone_model": "lm-lexicon-v1", "similarity": 0.74,
+             "not_evaluated": []},
+    "QNTA": {"computed_at": "2026-11-30T17:20:00Z", "tone_model": "ProsusAI/finbert", "similarity": 0.88,
+             "not_evaluated": ["restated_data", "large_asset_change"]},
+    "CDRW": {"computed_at": "2026-12-03T10:15:00Z", "tone_model": "ProsusAI/finbert", "similarity": None,
+             "not_evaluated": []},
+}
+LEGACY_V2 = {"NVLT"}  # v2.x kayıt: 7 bileşen, text_view null, validation.applies false
+
+
+def _band(total: float) -> str:
+    return "Güçlü" if total >= 75 else "Dengeli" if total >= 60 else "İzlenmeli" if total >= 45 else "Zayıf"
+
+
+def _dec(x: float, digits: int = 1) -> str:
+    return f"{x:.{digits}f}".replace(".", ",")
+
+
+def _brief(f: dict | None) -> dict | None:
+    return None if not f else {"form": f["form"], "accession_no": f["accession_no"],
+                               "filing_date": f["filing_date"]}
+
+
+def _v3_explanation(comps: list[dict], used: int, score: dict) -> str:
+    missing = [c["label"] for c in comps if not c["available"]]
+    text = (f"Toplam skor, kullanılabilen {len(comps) - len(missing)} finansal bileşenin ağırlıklı "
+            f"ortalamasıdır (kullanılan ağırlık {used}/85"
+            + (f"; eksik bileşenler: {', '.join(missing)}; kalan ağırlıklar yeniden oranlandı" if missing else "")
+            + ").")
+    as_of, filing = score.get("as_of_period"), score.get("as_of_filing")
+    src = f" ({filing['form']}, {filing['filing_date']})" if filing else ""
+    if as_of:
+        text += (f" Veri dayanağı: {as_of} tarihinde biten son on iki ay (TTM){src}." if score.get("basis") == "ttm"
+                 else f" Veri dayanağı: {as_of} tarihinde biten mali yıl{src}.")
+    text += " " + TEXT_EXCLUDED_SENTENCE
+    text += (f" Ağırlıklar ve eşikler (sürüm {V3_WEIGHTS}) doğrulanmış bir model değil, başlangıç "
+             "önerisidir; bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir.")
+    return text
+
+
+def _v3_reliability(total: float, filing: dict | None, not_evaluated: list[str]) -> dict:
+    """Kurgusal mc-v2 ölçümü: aralık, bant dağılımı, en yakın sınır, uyarılar ve kontroller."""
+    band = _band(total)
+    low, high = round(total - 3.1, 1), round(total + 2.6, 1)
+    edge = min(EDGES, key=lambda e: abs(total - e))
+    dist = round(abs(total - edge), 1)
+    caveats = []
+    if dist < 2.5:
+        caveats.append({"code": "near_band_edge", "severity": "medium",
+                        "message": (f"Toplam skor ({_dec(total)}) {edge} bant sınırına {_dec(dist)} puan "
+                                    "uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı "
+                                    "değiştirebilir."),
+                        "evidence": {"total": total, "edge": edge, "distance": dist}, "source": filing})
+    triggered = {c["code"] for c in caveats}
+    checks = [{"code": c, "status": "triggered" if c in triggered else
+               "not_evaluated" if c in not_evaluated else "clear"} for c in CHECK_CODES]
+    stability = 0.62 if dist < 2.5 else 0.97
+    distribution = {b: 0.0 for b in BANDS}
+    distribution[band] = stability
+    if stability < 1:
+        # En yakın sınırın öbür yanındaki bant (sınırın altındaysa bir üst, üstündeyse bir alt bant).
+        i = BANDS.index(band)
+        other = BANDS[i + 1] if total < edge and i < 3 else BANDS[max(0, i - 1)]
+        distribution[other] = round(1 - stability, 3)
+    level = "low" if stability < 0.7 else ("high" if not caveats else "medium")
+    high_n = sum(c["severity"] == "high" for c in caveats)
+    med_n = sum(c["severity"] == "medium" for c in caveats)
+    skipped = sum(c["status"] == "not_evaluated" for c in checks)
+    explanation = " ".join([
+        INTERVAL_DISCLAIMER,
+        "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 "
+        "kez yeniden hesaplandı.",
+        f"Örneklerin %90'ı {_dec(low)}–{_dec(high)} aralığında kaldı; taban bantta ({band}) kalma oranı "
+        f"%{round(stability * 100)}.",
+        f"Tanımlı uyarı kontrolleri: {len(checks)} kontrolden {len(caveats)} tetiklendi (yüksek {high_n}, "
+        f"orta {med_n}, bilgi {len(caveats) - high_n - med_n}); {skipped} kontrol veri yetersizliğinden "
+        "değerlendirilemedi.",
+        "Yatırım tavsiyesi değildir.",
+    ])
+    return {"status": "ok", "reason": None, "level": level, "method": "mc-v2", "samples": 1000,
+            "seed": 20261201, "perturbation": {"weight_points": 5, "threshold_share": 0.2},
+            "interval": {"low": low, "high": high, "level": 0.9}, "band_stability": stability,
+            "band_distribution": distribution, "nearest_band_edge": {"edge": edge, "distance": dist},
+            "saturated_indicators": ["fcf_margin"], "used_indicators": 9, "caveats": caveats,
+            "checks": checks, "explanation": explanation,
+            "computed_with": {"weights_version": V3_WEIGHTS, "method_version": V3_METHOD}}
+
+
+def _text_view(d: dict, overview: dict, spec: dict) -> dict:
+    sent = overview.get("sentiment_summary")
+    counts = overview.get("risk_summary")
+    rc = d.get("risk_changes") or {}
+    if not sent and not counts:
+        return {"status": "unavailable", "reason": REASON_TEXT_VIEW_NO_ANALYSIS, "in_score": False,
+                "validated": False, "note": NOTE_TEXT_VIEW, "tone": None, "risk_change": None}
+    tone = None
+    if sent:
+        mdna_src = next((f for f in d["filings"] if f["form"] == "10-Q"), sent["filing"])
+        tone = {"model": spec["tone_model"], "mdna_net_tone": sent["mdna_net_tone"], "mdna_filing": _brief(mdna_src),
+                "risk_net_tone": sent["risk_net_tone"], "risk_filing": _brief(sent["filing"])}
+    change = None
+    if counts and rc.get("old_filing"):
+        a, r, m, u = counts["added"], counts["removed"], counts["modified"], counts["unchanged"]
+        new_p, old_p = a + m + u, r + m + u
+        change = {"old_filing": _brief(rc["old_filing"]), "new_filing": _brief(rc["new_filing"]),
+                  "counts": dict(counts), "new_paragraphs": new_p, "old_paragraphs": old_p,
+                  "shares": {"added": round(a / new_p, 3) if new_p else None,
+                             "modified": round(m / new_p, 3) if new_p else None,
+                             "removed": round(r / old_p, 3) if old_p else None},
+                  "section_similarity": spec["similarity"], "similarity_method": "tfidf-cosine-v1"}
+    return {"status": "ok", "reason": None, "in_score": False, "validated": False, "note": NOTE_TEXT_VIEW,
+            "tone": tone, "risk_change": change}
+
+
+def _validation(score: dict, applies: bool, reason: str | None) -> dict:
+    return {**VALIDATION_BASE, "applies": applies, "reason": reason,
+            "basis_note": BASIS_NOTE_TTM if score.get("basis") == "ttm" else None}
+
+
+def _to_v3(ticker: str, d: dict, score_key: str, overview_key: str) -> None:
+    """7 bileşenli kurgusal skoru v3 (5 finansal bileşen) biçimine çevirir; overview.score'u eşler."""
+    spec = MODEL_C[ticker]
+    score, overview = d[score_key], d[overview_key]
+    comps = [c for c in score["components"] if c["key"] in FINANCIAL_KEYS]
+    avail = [c for c in comps if c["available"] and c["score"] is not None]
+    used = sum(c["weight"] for c in avail)
+    total = round(sum(c["weight"] * c["score"] for c in avail) / used, 1) if used >= 50 else None
+    score.update({
+        "total": total, "band": _band(total) if total is not None else None, "components": comps,
+        "missing_components": [c["key"] for c in comps if not c["available"]],
+        "weights_version": V3_WEIGHTS, "method_version": V3_METHOD,
+        "coverage": round(used / 85, 4), "used_weight": used, "total_weight": 85,
+        "explanation": _v3_explanation(comps, used, score),
+        "computed_at": spec["computed_at"],
+        "validation": _validation(score, total is not None, None if total is not None else REASON_VALIDATION_NO_TOTAL),
+        "text_view": _text_view(d, overview, spec),
+    })
+    score["reliability"] = _v3_reliability(total, score.get("as_of_filing"), spec["not_evaluated"])
+    if overview.get("score"):
+        overview["score"].update({k: score[k] for k in ("total", "band", "coverage", "used_weight", "total_weight",
+                                                         "computed_at", "validation", "text_view", "reliability")})
+
+
+def _to_legacy_v2(d: dict) -> None:
+    """Eski (v2.x) kayıt: 7 bileşen aynen; text_view null, validation.applies false, checks yok."""
+    for score_key, overview_key in (("score", "overview"), ("score_fin", "overview_fin")):
+        score = d[score_key]
+        comps = score["components"]
+        missing = [c["label"] for c in comps if not c["available"]]
+        used = sum(c["weight"] for c in comps if c["available"])
+        filing = score.get("as_of_filing")
+        # v2.x sunucusunun açıklama biçimi (scoring.compute_score, v1.12 öncesi)
+        score["explanation"] = (
+            f"Toplam skor, kullanılabilen {len(comps) - len(missing)} bileşenin ağırlıklı ortalamasıdır "
+            f"(kullanılan ağırlık {used}/100"
+            + (f"; eksik bileşenler: {', '.join(missing)}; kalan ağırlıklar yeniden oranlandı" if missing else "")
+            + f"). Veri dayanağı: {score['as_of_period']} tarihinde biten son on iki ay (TTM)"
+            + (f" ({filing['form']}, {filing['filing_date']})" if filing else "")
+            + ". Ağırlıklar ve eşikler (sürüm v1-2026-11) doğrulanmış bir model değil, başlangıç önerisidir; "
+              "bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir.")
+        score.update({"method_version": "v2.1-2026-12-ttm", "weights_version": "v1-2026-11",
+                      "total_weight": 100, "computed_at": "2026-11-20T09:12:00Z",
+                      "validation": _validation(score, False, REASON_VALIDATION_LEGACY), "text_view": None})
+        if d[overview_key].get("score"):
+            d[overview_key]["score"].update({k: score[k] for k in ("computed_at", "validation", "text_view")})
+
+
+def _apply_model_c() -> None:
+    for ticker, d in DATA.items():
+        if ticker in MODEL_C:
+            _to_v3(ticker, d, "score", "overview")
+            _to_v3(ticker, d, "score_fin", "overview_fin")
+        elif ticker in LEGACY_V2:
+            _to_legacy_v2(d)
+
+
+_apply_model_c()
+# --no-score: analiz edilmiş ama toplam skoru üretilmemiş şirketler ("Skor yok" durumu)
+NO_SCORE: set[str] = set()
+
+
 def score_of(ticker: str) -> dict:
     """Şirketin durumuna göre skor yanıtı (disclaimer hariç)."""
     st = state_of(ticker)
     d = DATA.get(ticker)
+    if d and ticker in NO_SCORE and st == "full":
+        return {**EMPTY_SCORE, "weights_version": V3_WEIGHTS, "method_version": V3_METHOD,
+                "computed_at": None, "validation": _validation({}, False, REASON_VALIDATION_NO_TOTAL),
+                "text_view": None, "disclaimer": DISCLAIMER}
     if d and st == "full":
         if "reliability" not in d["score"]:
             return {**d["score"], "reliability": MOCK_RELIABILITY}
@@ -379,9 +623,14 @@ class Handler(SimpleHTTPRequestHandler):
                 d = DATA.get(tk)
                 c = company_obj(tk)
                 sc = score_of(tk)
+                hidden = pending_of(tk)
+                visible = [f for f in d["filings"] if f["accession_no"] not in hidden] if (d and st != "empty") else []
+                periodic = next((f for f in visible if f["form"] in ("10-K", "10-Q")), None)
                 out.append({"ticker": tk, "cik": c["cik"], "name": c["name"],
                             "sic_description": c["sic_description"], "analyzed": st == "full",
-                            "last_filing_date": d["filings"][0]["filing_date"] if (d and st != "empty") else None,
+                            # 8-K dahil en son başvuru / v1.12: en son 10-K/10-Q (değişiklikler hariç)
+                            "last_filing_date": visible[0]["filing_date"] if visible else None,
+                            "last_periodic_filing_date": periodic["filing_date"] if periodic else None,
                             "score": None if sc["total"] is None else {"total": sc["total"], "band": sc["band"]}})
             self._json(out)
             return
@@ -639,7 +888,10 @@ def main() -> None:
                     help="/freshness uç noktası yokmuş gibi davran (v1.3 öncesi sunucu)")
     ap.add_argument("--reject", default="",
                     help="v1.5 hata yanıtları: ingest-429, ingest-503, ask-429, post-403 (virgülle)")
+    ap.add_argument("--no-score", default="",
+                    help="v1.12: bu şirketler analiz edilmiş ama toplam skoru yok gibi döner (virgülle)")
     args = ap.parse_args()
+    NO_SCORE.update(x.strip().upper() for x in args.no_score.split(",") if x.strip())
     Handler.reject = frozenset(x.strip() for x in args.reject.split(",") if x.strip())
     Handler.no_freshness = args.no_freshness
     Handler.search_reason = args.search_local

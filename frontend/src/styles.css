@@ -3360,6 +3360,351 @@ table {
   }
 }
 
+/* ------------------------------------------------------------------ v1.12 (Model C) */
+/* Tarihler satırı: skor kartının üstünde, kutusuz (kenar bölümü dili). */
+.score-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  margin: 0;
+  padding: 8px 0 2px;
+  border-top: 2px solid var(--rule-strong);
+}
+.dates-item {
+  min-width: 0;
+}
+.dates-item dt {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.dates-item dd {
+  margin: 0;
+}
+.dates-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.dates-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 1px !important;
+}
+.dates-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.dates-status svg {
+  width: 14px;
+  height: 14px;
+}
+.dates-sub {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+/* Skor bileşenleri: kaybedilen puan; en çok kaybettiren satır metinle ("en çok") + fosfor. */
+.comp-table .comp-score-col {
+  width: 30%;
+}
+.comp-lost {
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.loss-mark {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--mark);
+  color: var(--mark-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+.comp-row.is-max-loss .loss-num {
+  color: var(--ink);
+  font-weight: 600;
+}
+.comp-row.is-max-loss th[scope="row"] {
+  box-shadow: inset 3px 0 0 var(--mark);
+}
+.comp-row.is-max-loss th[scope="row"] .comp-toggle {
+  padding-left: 6px;
+}
+.score-expl {
+  max-width: 72ch;
+  line-height: 1.5;
+}
+
+/* "Bu skor nasıl test edildi?" */
+.val {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.val-summary {
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.val-note {
+  margin-top: 6px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.val-na {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 72ch;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--rule-ctl);
+  border-radius: 2px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.val-na svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--ink-3);
+}
+.val .rel-how-toggle {
+  margin-top: 8px;
+}
+.val-na-tag {
+  margin-left: 8px;
+  padding: 0 5px;
+  border: 1px solid var(--rule-ctl);
+  border-radius: 2px;
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.val-body {
+  margin-top: 8px;
+}
+.val-table {
+  font-size: 13.5px;
+}
+.val-table th[scope="row"] {
+  font-weight: 500;
+}
+.val-auc,
+.val-verdict {
+  display: block;
+  font-weight: 600;
+}
+.val-ci {
+  display: block;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.val-events {
+  color: var(--ink-2);
+}
+.val-table.is-na td,
+.val-table.is-na th[scope="row"] {
+  color: var(--ink-3);
+}
+
+/* Metinsel risk görünümü: puansız, nötr mürekkep (iyi / kötü rengi yok). */
+.tv-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  max-width: 72ch;
+  background: var(--surface-2);
+  border-left: 3px solid var(--rule-ctl);
+  border-radius: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tv-note svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.tv-section + .tv-section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.tv-section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.tv-section-head .text-link {
+  font-size: 12.5px;
+}
+.tv-rows {
+  display: grid;
+  margin: 0;
+}
+.tv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "label value" "from from";
+  column-gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.tv-row:last-child {
+  border-bottom: 0;
+}
+.tv-row dt {
+  grid-area: label;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.tv-row dd {
+  margin: 0;
+}
+.tv-val {
+  grid-area: value;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.tv-from {
+  grid-area: from;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.tv-from:empty {
+  display: none;
+}
+.tv-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 10px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+.tv-between {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.tv-sim .tv-from {
+  max-width: 60ch;
+  line-height: 1.45;
+}
+.tv-foot {
+  margin-top: 8px;
+}
+.tv-fallback {
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 3px solid var(--warning-rule);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Yöntem duyarlılığı kartı: "güven aralığı değildir" her zaman görünür; kontrol listesi. */
+.rel-hownot {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  max-width: 72ch;
+  background: var(--surface-2);
+  border-left: 3px solid var(--rule-ctl);
+  border-radius: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-hownot svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.rel-checks {
+  margin-bottom: 14px;
+}
+.rel-check-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.rel-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.rel-check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rel-check-status svg {
+  width: 14px;
+  height: 14px;
+}
+.rel-check.is-triggered .rel-check-status {
+  color: var(--warning);
+}
+.rel-check.is-not_evaluated .rel-check-def,
+.rel-check.is-not_evaluated .rel-check-status {
+  color: var(--ink-3);
+}
+@media (max-width: 720px) {
+  .score-dates {
+    gap: 8px 20px;
+  }
+  .comp-table .comp-score-col {
+    width: 26%;
+  }
+  .loss-mark {
+    display: none;
+  }
+}
+
 /* ------------------------------------------------------------------ Yazdırma / PDF (FR-16) */
 /* Ekranda yalnızca yazdırmaya ait öğeler gizli; yazdırma modunda (tüm sekmeler) bölüm başlıkları görünür. */
 .print-only,
@@ -3598,6 +3943,22 @@ table {
   .rel-caveat,
   .rel-fact,
   .rel-unavailable {
+    break-inside: avoid;
+  }
+  /* v1.12: test sonuçları ve kontrol listesi kapalı olsa da açık basılır (FR-16). */
+  .val-body[hidden],
+  .rel-check-list[hidden] {
+    display: block !important;
+  }
+  .val .comp-chev,
+  .rel-checks .comp-chev {
+    display: none;
+  }
+  .val,
+  .tv-card,
+  .rel-check,
+  .tv-row,
+  .score-dates {
     break-inside: avoid;
   }
 }
