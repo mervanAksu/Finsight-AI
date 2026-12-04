@@ -143,12 +143,16 @@ export function EmptyState({
 }
 
 // ------------------------------------------------------------------ Uyarı (NFR-12)
-export function Disclaimer({ text }: { text?: string | null }) {
-  const { t, lang } = useI18n();
-  // Sunucu metni Türkçedir; İngilizce arayüzde sabit çeviri gösterilir.
-  const body = lang === "tr" && text ? text : t("disclaimer.full");
+// Ekranda uyarının tek kaynağı ortak alt bilgidir (Layout.Footer); bu bileşen yalnızca
+// yazdırma / PDF çıktısında görünür, çünkü baskıda alt bilgi gizlenir. Sayfa düzeyinde
+// (CompanyPage, ComparePage) bir kez kullanılır; sekmeler kullanmaz. Böylece ekranda ve baskıda
+// uyarı her durumda tam bir kez görünür. Metin, alt bilgiyle aynı i18n metnidir (TR/EN); API'nin
+// Türkçe `disclaimer` alanı arayüzde ayrıca gösterilmez (api-contract: Metinsel risk görünümü / NFR-12).
+export function Disclaimer() {
+  const { t } = useI18n();
+  const body = t("disclaimer.full");
   return (
-    <aside className="disclaimer" aria-label={t("disclaimer.short")}>
+    <aside className="disclaimer print-only" aria-label={t("disclaimer.short")}>
       <LuInfo aria-hidden="true" />
       <p>
         <strong>{t("disclaimer.short")}</strong> {body}

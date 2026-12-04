@@ -10,7 +10,6 @@ import { ToneMeter } from "../../charts/small";
 import {
   BasisTag,
   DeltaBadge,
-  Disclaimer,
   ErrorCard,
   Figure,
   FormBadge,
@@ -175,7 +174,6 @@ export function OverviewTab({
 
       <div className="span-12">
         <p className="source-hint">{t("overview.sourceHint")}</p>
-        <Disclaimer text={overview.disclaimer} />
       </div>
     </div>
   );

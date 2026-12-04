@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { LuMinus, LuPencil, LuPlus } from "react-icons/lu";
 import { api } from "../../api";
-import { Disclaimer, EmptyState, ErrorCard, Panel, Segmented, SkeletonBlock, cx } from "../../components/ui";
+import { EmptyState, ErrorCard, Panel, Segmented, SkeletonBlock, cx } from "../../components/ui";
 import { fmtDate, fmtNumber, fmtPercent } from "../../format";
 import { useI18n } from "../../i18n";
 import { wordDiff } from "../../lib/diff";
@@ -26,9 +26,6 @@ export function RiskTab({ ticker }: { ticker: string }) {
   return (
     <div className="grid-12">
       <ChangesPanel data={state.data} />
-      <div className="span-12">
-        <Disclaimer text={state.data.disclaimer} />
-      </div>
     </div>
   );
 }

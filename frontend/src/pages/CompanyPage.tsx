@@ -100,6 +100,7 @@ export function CompanyPage({ ticker, tab }: { ticker: string; tab: CompanyTab }
       return (
         <div className="page company">
           <NotIngested ticker={ticker} onDone={reload} />
+          <Disclaimer />
         </div>
       );
     }
@@ -116,6 +117,7 @@ export function CompanyPage({ ticker, tab }: { ticker: string; tab: CompanyTab }
             <a href={hrefFor({ name: "home" })}>{t("state.backHome")}</a>
           </p>
         )}
+        <Disclaimer />
       </div>
     );
   }
@@ -320,6 +322,9 @@ function CompanyLoaded({
           <IngestPanel ticker={ticker} name={overview.company.name} onDone={reload} />
         </div>
       )}
+      {/* NFR-12: uyarı sayfa düzeyinde TEK kez; ekranda gizli (alt bilgi gösterir), baskıda görünür.
+          Sekmeler kendi uyarısını basmaz: yükleniyor / hata / boş durumlarında da baskıda tam bir kez. */}
+      <Disclaimer />
       <p className="print-runfoot" aria-hidden="true">
         {t("print.runningFoot", { ticker: overview.company.ticker })}
       </p>
@@ -385,7 +390,6 @@ function PrintSources({ overview }: { overview: Overview }) {
           </tbody>
         </table>
       )}
-      <Disclaimer text={overview.disclaimer} />
     </section>
   );
 }

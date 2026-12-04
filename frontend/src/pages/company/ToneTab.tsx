@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api } from "../../api";
 import { ToneBar } from "../../charts/small";
-import { Disclaimer, ErrorCard, FormBadge, Panel, SkeletonBlock, cx } from "../../components/ui";
+import { ErrorCard, FormBadge, Panel, SkeletonBlock, cx } from "../../components/ui";
 import { fmtDate, fmtNumber, fmtPercent, fmtTone } from "../../format";
 import { sectionLabel, useI18n } from "../../i18n";
 import { useAsync } from "../../lib/useAsync";
@@ -28,9 +28,6 @@ export function ToneTab({ ticker }: { ticker: string }) {
   return (
     <div className="grid-12">
       <SentimentPanel data={state.data} />
-      <div className="span-12">
-        <Disclaimer text={state.data.disclaimer} />
-      </div>
     </div>
   );
 }

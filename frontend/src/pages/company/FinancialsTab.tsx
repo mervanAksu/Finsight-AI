@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ApiError, api } from "../../api";
 import { BarChart } from "../../charts/BarChart";
 import type { BarSeries } from "../../charts/BarChart";
-import { DeltaBadge, Disclaimer, EmptyState, ErrorCard, Figure, Panel, Segmented, SkeletonBlock } from "../../components/ui";
+import { DeltaBadge, EmptyState, ErrorCard, Figure, Panel, Segmented, SkeletonBlock } from "../../components/ui";
 import { fmtMoneyShort, fmtMonthYear, fmtPercent, fmtPeriodHead } from "../../format";
 import { metricLabel, serverReason, useI18n } from "../../i18n";
 import type { Lang, MsgKey, TFunc } from "../../i18n";
@@ -198,9 +198,6 @@ function FinancialsView({
 
       <QuarterlyPanel ticker={ticker} />
 
-      <div className="span-12">
-        <Disclaimer text={facts.disclaimer} />
-      </div>
     </div>
   );
 }

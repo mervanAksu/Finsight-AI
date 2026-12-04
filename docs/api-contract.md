@@ -877,11 +877,26 @@ Yeni alanlar:
 **"Bu skor nasıl test edildi?"** (`validation`):
 - Tek satır özet ve açılır tablo: 3 sonuç, AUC ve ROA karşılaştırması.
 - `validation.basis_note` doluysa `applies` değerinden bağımsız gösterilir.
+- `validation.doc` (iç belge yolu) arayüzde gösterilmez; yalnızca izlenebilirlik için yanıtta
+  durur. Sunum: sade açıklama + sonuç başına 50 (yazı-tura) – 100 (kusursuz) ölçeği; AUC ve
+  aralıklar katlanır "Teknik ayrıntılar"da (4 Aralık 2026 kullanıcı geri bildirimi).
 
 **Metinsel risk görünümü** (skor kartının yanında ayrı kart, puansız):
 - Başlık: "Metinsel risk görünümü — skora dahil değil".
 - `note` her zaman görünür.
-- Ton değerleri ve risk değişimi payları gösterilir; bant veya renkli iyi/kötü yorumu yoktur.
+- Ton değerleri ve risk değişimi payları gösterilir. Renkli iyi/kötü yorumu ve puan yoktur.
+- **Sözlü dil betimlemesi (4 Aralık 2026, kullanıcı geri bildirimi; v1.12'den bilinçli sapma).**
+  Ham sayılar uzman olmayan okur için anlaşılmıyordu. Bu yüzden arayüz, sayının yanında *dilin*
+  nasıl yazıldığını betimleyen sabit bir etiket gösterir. Bu bir risk veya kalite yargısı değildir;
+  nötr mürekkeple yazılır. Eşikler `frontend/src/lib/textBands.ts`'te tek yerdedir ve
+  gösterilen (2 ondalığa yuvarlanmış) değere uygulanır.
+  - Ton: |x| < 0,05 nötr; 0,05 ≤ |x| ≤ 0,20 hafif olumlu / olumsuz; > 0,20 belirgin olumlu / olumsuz.
+  - Bölüm benzerliği: ≥ 0,80 büyük ölçüde benzer; 0,50–0,80 kısmen değişmiş; < 0,50 büyük ölçüde
+    değişmiş.
+  - Eşikler doğrulanmış değildir (metin göstergeleri finansal sonuçlara karşı test edilmedi). Bu
+    durum kartta `note` ile söylenir.
+- Uyarı (NFR-12): API'nin `disclaimer` alanı arayüzde metin olarak gösterilmez. Arayüz kendi iki
+  dilli sabit uyarısını her ekranda bir kez (alt bilgi) ve baskıda sayfa içinde bir kez gösterir.
 
 **Yöntem duyarlılığı kartı** (eski "Skor güvenilirliği"):
 

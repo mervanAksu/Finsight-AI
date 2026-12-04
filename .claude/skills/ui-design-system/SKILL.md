@@ -94,7 +94,9 @@ bantları: Zayıf negative, İzlenmeli warning, Dengeli accent, Güçlü positiv
   tıklanabilir küçük damga; ilgili dipnotu fosforla vurgular.
 - **Durumlar**: iskelet çubuklar (soluklaşma; reduced-motion'da durur), hata kartı (sol
   kırmızı çizgi + Yeniden dene), boş durum yönlendirici cümle + eylem.
-- **Uyarı (NFR-12)**: her analiz ekranının sonunda `Disclaimer` + alt bilgide tekrar.
+- **Uyarı (NFR-12)**: ekranda tek kaynak alt bilgidir (her ekranda bir kez). Sayfa içi
+  `Disclaimer` yalnızca baskıda (`print-only`) görünür, çünkü baskı alt bilgiyi gizler. Aynı
+  uyarı bir ekranda iki kez görünmez.
 
 ## Grafikler (d3 ölçekleri + elle SVG)
 - Düz çubuk (1 px köşe), ince ızgara (`--rule`), sıfır çizgisi `--rule-strong`.

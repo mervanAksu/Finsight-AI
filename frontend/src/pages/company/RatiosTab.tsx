@@ -2,7 +2,7 @@
 // eğilim çizgisi ve son değişim. Eksik oran "—" ve nedeni ipucunda (eksik veri sıfır değildir).
 import { api } from "../../api";
 import { Sparkline } from "../../charts/small";
-import { BasisTag, DeltaBadge, Disclaimer, EmptyState, ErrorCard, Panel, SkeletonBlock, Tip, cx } from "../../components/ui";
+import { BasisTag, DeltaBadge, EmptyState, ErrorCard, Panel, SkeletonBlock, Tip, cx } from "../../components/ui";
 import { fmtDate, fmtMoneyShort, fmtPeriodHead, fmtRatio, fmtRatioDelta } from "../../format";
 import { metricLabel, ratioFormula, ratioLabel, serverReason, useI18n } from "../../i18n";
 import type { Lang } from "../../i18n";
@@ -67,7 +67,6 @@ export function RatiosTab({ ticker }: { ticker: string }) {
       </Panel>
       <div className="span-12">
         <p className="source-hint">{t("overview.sourceHint")}</p>
-        <Disclaimer text={data.disclaimer} />
       </div>
     </div>
   );

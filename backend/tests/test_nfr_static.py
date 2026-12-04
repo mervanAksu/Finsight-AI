@@ -141,20 +141,60 @@ def test_nfr11_english_dictionary_is_actually_translated():
 # --------------------------------------------------------------------------- NFR-12
 
 
-@pytest.mark.parametrize("screen", [
-    "pages/company/OverviewTab.tsx", "pages/company/FinancialsTab.tsx",
-    "pages/company/FilingsTab.tsx", "pages/company/RiskTab.tsx", "pages/company/AskTab.tsx",
-    "pages/company/RatiosTab.tsx", "pages/company/ToneTab.tsx", "pages/ComparePage.tsx",
-])
-def test_nfr12_every_analysis_screen_renders_disclaimer(screen):
-    """NFR-12: her analiz ekranı uyarı bileşenini (<Disclaimer) gösterir."""
-    src = (FRONTEND_SRC / screen).read_text(encoding="utf-8")
-    assert "<Disclaimer" in src, screen
+def _i18n_value(dict_name: str, key: str) -> str:
+    """i18n.ts içindeki `tr` / `en` sözlüğünden bir anahtarın değerini döndürür."""
+    source = (FRONTEND_SRC / "i18n.ts").read_text(encoding="utf-8")
+    m = re.search(rf"const {dict_name}\b[^=]*=\s*\{{(.*?)\n\}}(?: as const)?;", source, re.DOTALL)
+    assert m, dict_name
+    v = re.search(rf'^\s*"{re.escape(key)}"\s*:\s*\n?\s*"((?:[^"\\]|\\.)*)"', m.group(1), re.MULTILINE)
+    assert v, f"{dict_name}.{key} yok"
+    return v.group(1)
+
+
+def test_nfr12_disclaimer_short_text_tr_en():
+    """NFR-12: kısa uyarı metni TR ve EN sözlüklerinde doğrudan denetlenir."""
+    assert _i18n_value("tr", "disclaimer.short") == "Yatırım tavsiyesi değildir."
+    assert _i18n_value("en", "disclaimer.short") == "Not investment advice."
 
 
 def test_nfr12_layout_footer_always_shows_disclaimer():
-    """NFR-12: tüm sayfaların ortak alt bilgisinde kısa + tam uyarı metni bulunur."""
+    """NFR-12: ekranda uyarının tek kaynağı ortak alt bilgidir (kısa + tam metin)."""
     src = (FRONTEND_SRC / "components" / "Layout.tsx").read_text(encoding="utf-8")
-    assert 't("disclaimer.short")' in src and 't("disclaimer.full")' in src
-    i18n = (FRONTEND_SRC / "i18n.ts").read_text(encoding="utf-8")
-    assert "yatırım tavsiyesi değildir" in i18n
+    footer = src[src.index("export function Footer"):]
+    assert 't("disclaimer.short")' in footer and 't("disclaimer.full")' in footer
+
+
+def test_nfr12_disclaimer_component_is_print_only():
+    """NFR-12: sayfa içi Disclaimer yalnızca baskıda görünür (ekranda alt bilgi var; çift uyarı yok)."""
+    src = (FRONTEND_SRC / "components" / "ui.tsx").read_text(encoding="utf-8")
+    body = src[src.index("export function Disclaimer"):]
+    body = body[:body.index("\n}\n")]
+    assert 'className="disclaimer print-only"' in body
+
+
+def test_nfr12_print_css_shows_single_disclaimer():
+    """NFR-12: baskı CSS'i alt bilgiyi gizler, sayfa içi uyarıyı gösterir ve çoklu baskıda kopyaları gizler."""
+    css = (FRONTEND_SRC / "styles.css").read_text(encoding="utf-8")
+    screen_hidden = re.search(r"\.print-only,\s*\.print-runfoot\s*\{\s*display:\s*none;", css)
+    assert screen_hidden, "ekranda .print-only gizli olmalı"
+    print_block = css[css.index("@media print {"):]
+    assert re.search(r"\.disclaimer\.print-only\s*\{\s*display:\s*flex;", print_block)
+    assert re.search(r"\.print-all \.disclaimer\s*\{\s*display:\s*none !important;", print_block)
+    assert re.search(r"\.topbar,\s*\.footer,", print_block), "baskıda alt bilgi gizlenir"
+
+
+@pytest.mark.parametrize("page", ["pages/CompanyPage.tsx", "pages/ComparePage.tsx"])
+def test_nfr12_analysis_pages_render_page_level_disclaimer(page):
+    """NFR-12: analiz sayfaları baskı uyarısını sayfa düzeyinde gösterir (her durumda, tek kez)."""
+    src = (FRONTEND_SRC / page).read_text(encoding="utf-8")
+    assert "<Disclaimer />" in src, page
+
+
+@pytest.mark.parametrize("tab", [
+    "OverviewTab.tsx", "FinancialsTab.tsx", "FilingsTab.tsx", "RiskTab.tsx", "AskTab.tsx",
+    "RatiosTab.tsx", "ToneTab.tsx",
+])
+def test_nfr12_tabs_do_not_duplicate_disclaimer(tab):
+    """NFR-12: sekmeler kendi uyarısını basmaz; sayfa düzeyindeki tek uyarı yeter (çift uyarı yok)."""
+    src = (FRONTEND_SRC / "pages" / "company" / tab).read_text(encoding="utf-8")
+    assert "<Disclaimer" not in src, tab

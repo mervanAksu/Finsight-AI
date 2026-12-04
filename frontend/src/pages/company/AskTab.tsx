@@ -13,7 +13,7 @@ import {
   LuTriangleAlert,
 } from "react-icons/lu";
 import { api } from "../../api";
-import { Disclaimer, Panel, cx, errorHint, errorMessage, errorTitle } from "../../components/ui";
+import { Panel, cx, errorHint, errorMessage, errorTitle } from "../../components/ui";
 import { fmtDate, fmtNumber, fmtPercent } from "../../format";
 import { sectionLabel, sectionShortLabel, serverReason, useI18n } from "../../i18n";
 import type { AskResponse, AskSearched, AskSource } from "../../types";
@@ -77,7 +77,6 @@ export function AskTab({ ticker, analyzed }: { ticker: string; analyzed: boolean
 
   const examples = [t("ask.ex1"), t("ask.ex2"), t("ask.ex3")];
   const tooLong = draft.length > MAX_LEN;
-  const lastDisclaimer = [...turns].reverse().find((x): x is Extract<Turn, { kind: "answer" }> => x.kind === "answer");
 
   return (
     <div className="grid-12">
@@ -180,9 +179,6 @@ export function AskTab({ ticker, analyzed }: { ticker: string; analyzed: boolean
           </div>
         </form>
       </Panel>
-      <div className="span-12">
-        <Disclaimer text={lastDisclaimer?.response.disclaimer} />
-      </div>
     </div>
   );
 }
