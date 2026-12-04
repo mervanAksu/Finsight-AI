@@ -110,11 +110,23 @@ def load_company_by_id(session: Session, company_id: int) -> dict | None:
     return company_dict(row) if row is not None else None
 
 
+# Periyodik raporlar (değişiklik başvuruları hariç; sözleşme v1.12 last_periodic_filing_date).
+PERIODIC_FORMS = ("10-K", "10-Q")
+
+
 def list_companies(session: Session) -> list[dict]:
-    """GET /companies girdisi: [{"company", "analyzed", "last_filing_date", "score"}]."""
+    """GET /companies girdisi: [{"company", "analyzed", "last_filing_date",
+    "last_periodic_filing_date", "score"}].
+
+    ``last_periodic_filing_date`` (sözleşme v1.12): en son 10-K / 10-Q başvurusunun tarihi;
+    değişiklik başvuruları (10-K/A, 10-Q/A) ve 8-K hariç; yoksa None."""
     companies = session.scalars(select(Company).order_by(Company.ticker, Company.id)).all()
     last_dates = dict(session.execute(
         select(Filing.company_id, func.max(Filing.filing_date)).group_by(Filing.company_id)
+    ).all())
+    last_periodic = dict(session.execute(
+        select(Filing.company_id, func.max(Filing.filing_date))
+        .where(Filing.form.in_(PERIODIC_FORMS)).group_by(Filing.company_id)
     ).all())
     analyzed_ids = set(session.scalars(
         select(Filing.company_id).where(Filing.analyzed.is_(True)).distinct()).all())
@@ -124,6 +136,7 @@ def list_companies(session: Session) -> list[dict]:
             "company": company_dict(c),
             "analyzed": c.id in analyzed_ids,
             "last_filing_date": last_dates.get(c.id),
+            "last_periodic_filing_date": last_periodic.get(c.id),
             "score": load_latest_score(session, c.id),
         })
     return out
@@ -782,6 +795,8 @@ def load_latest_score(session: Session, company_id: int) -> dict | None:
     payload.setdefault("band", row.band)
     payload.setdefault("as_of_period", row.as_of_period)
     payload.setdefault("weights_version", row.weights_version)
+    # v1.12: skorun hesaplandığı an (kayıt zamanı, saat dilimsiz UTC).
+    payload.setdefault("computed_at", row.created_at)
     return payload
 
 

@@ -123,8 +123,9 @@ def test_financial_score_matches_production_compute_score():
     assert res["total"] == prod["total"] and res["total"] is not None
     assert res["band"] == prod["band"]
     assert res["score"]["basis"] == "annual"
-    assert set(res["missing_components"]) == {"text_tone", "risk_change"}
-    assert res["coverage"] == 0.85
+    # v3 (sözleşme v1.12): metin bileşenleri skorda yok; finansal kapsam tam
+    assert res["missing_components"] == []
+    assert res["coverage"] == 1.0
     assert res["period_end"] == fy_end(2018)
 
 

@@ -32,8 +32,10 @@ from .analyze import latest_annual_summaries
 from .edgar import item_label, pad_cik, split_items
 from .ratios import RATIO_DEFS
 from .reliability import reliability_for_view
-from .scoring import METHOD_VERSION, WEIGHTS_VERSION, applicability, coverage_fields
+from .scoring import (METHOD_VERSION, WEIGHTS_VERSION, applicability, coverage_fields,
+                      is_financial_only)
 from .sentiment import summarize
+from .validation_summary import validation_view
 from .xbrl import BASIS_ANNUAL, BASIS_TTM, DERIVED_TAG, METRIC_LABELS, METRICS, yoy_ratio
 
 KEY_METRICS = ("revenue", "net_income", "operating_cash_flow", "total_assets",
@@ -42,6 +44,8 @@ LATEST_FILINGS = 5
 EXPORT_COLUMNS = ("ticker", "cik", "section", "key", "label", "period_start", "period_end",
                   "value", "unit", "status", "xbrl_tag", "form", "accession_no", "filed")
 ZERO_RISK_COUNTS = {"added": 0, "removed": 0, "modified": 0, "unchanged": 0}
+# Aşama 4 öncesi (yalnızca yıllık, 7 bileşen) skor kayıtlarının yöntem sürümü.
+LEGACY_V1_METHOD_VERSION = "v1-2026-11"
 
 
 # --------------------------------------------------------------------------- JSON güvenliği
@@ -376,19 +380,38 @@ def score_notes(companies: Sequence[dict]) -> list[str]:
     return notes
 
 
+def text_view_for_view(score: dict | None) -> dict | None:
+    """v1.12 ``text_view``: kayıtlı v3 skordaki puansız metinsel risk görünümü. Eski (v1 / v2.x,
+    metin bileşenli) kayıtlarda ve skor yokken None (sözleşme "Eski skor kayıtları")."""
+    if not score or not is_financial_only(score.get("method_version")):
+        return None
+    tv = score.get("text_view")
+    return tv if isinstance(tv, dict) else None
+
+
+def score_extras(score: dict | None, company: dict | None = None) -> dict:
+    """v1.12 ek alanları: ``computed_at`` (skor kaydının oluşturulma anı, ISO UTC),
+    ``validation`` (tarihsel testin uygulanabilirliği) ve ``text_view`` (FR-11, NFR-06)."""
+    return {"computed_at": _iso((score or {}).get("computed_at")),
+            "validation": validation_view(score, company),
+            "text_view": text_view_for_view(score)}
+
+
 def score_view(score: dict | None, company: dict | None = None) -> dict:
     """GET /score: skor yoksa 200 ile total=None, components=[]. v1.6: kapsam ve
     uygulanabilirlik alanları (company verilirse SIC'e göre). v1.9: ``reliability`` kayıtlı
-    skordan okunur; v1.9 öncesi kayıtta veya toplam None ise ``unavailable`` (FR-11, NFR-06)."""
+    skordan okunur; v1.9 öncesi kayıtta veya toplam None ise ``unavailable`` (FR-11, NFR-06).
+    v1.12: ``computed_at``, ``validation``, ``text_view`` (eski kayıtta text_view null)."""
     if not score:
-        return {"total": None, "band": None, "as_of_period": None,
-                "weights_version": WEIGHTS_VERSION, "components": [],
-                "missing_components": [], "explanation": None,
-                "basis": None, "as_of_filing": None, "data_through": None,
-                "method_version": METHOD_VERSION, "basis_notes": [],
-                **score_quality(None, company),
-                "reliability": reliability_for_view(None),
-                "disclaimer": DISCLAIMER}
+        return json_safe({"total": None, "band": None, "as_of_period": None,
+                          "weights_version": WEIGHTS_VERSION, "components": [],
+                          "missing_components": [], "explanation": None,
+                          "basis": None, "as_of_filing": None, "data_through": None,
+                          "method_version": METHOD_VERSION, "basis_notes": [],
+                          **score_quality(None, company),
+                          "reliability": reliability_for_view(None),
+                          **score_extras(None, company),
+                          "disclaimer": DISCLAIMER})
     out = {
         "total": score.get("total"),
         "band": score.get("band"),
@@ -400,6 +423,7 @@ def score_view(score: dict | None, company: dict | None = None) -> dict:
         **score_basis(score),
         **score_quality(score, company),
         "reliability": reliability_for_view(score),
+        **score_extras(score, company),
         "disclaimer": DISCLAIMER,
     }
     return json_safe(out)
@@ -414,7 +438,10 @@ def score_basis(score: dict) -> dict:
         "as_of_filing": ({"form": filing.get("form"), "accession_no": filing.get("accession_no"),
                           "filing_date": _iso(filing.get("filing_date"))} if filing else None),
         "data_through": _iso(score.get("data_through") or score.get("as_of_period")),
-        "method_version": score.get("method_version") or WEIGHTS_VERSION,
+        # Aşama 4 öncesi kayıtta method_version yoktur; o kaydın sürümü ağırlık sürümüdür
+        # (v1-2026-11). Güncel WEIGHTS_VERSION'a düşülmez (v1.12'de ağırlık sürümü değişti).
+        "method_version": (score.get("method_version") or score.get("weights_version")
+                           or LEGACY_V1_METHOD_VERSION),
         "basis_notes": list(score.get("basis_notes") or []),
     }
 
@@ -589,7 +616,8 @@ def overview_view(company: dict, facts: dict[str, list[dict]], score: dict | Non
                       "as_of_period": _iso(score.get("as_of_period")),
                       **{k: v for k, v in score_basis(score).items() if k != "basis_notes"},
                       **score_quality(score, company),
-                      "reliability": reliability_for_view(score)}
+                      "reliability": reliability_for_view(score),
+                      **score_extras(score, company)}
     if latest_filing is None:
         latest_filing = next((f for f in filings if f.get("analyzed")), None)
     return json_safe({
@@ -621,12 +649,15 @@ def filings_view(company: dict, filings: Sequence[dict]) -> dict:
 
 
 def company_list_item(company: dict, analyzed: bool, last_filing_date,
-                      score: dict | None) -> dict:
-    """GET /companies öğesi."""
+                      score: dict | None, last_periodic_filing_date=None) -> dict:
+    """GET /companies öğesi. v1.12: ``last_periodic_filing_date`` (en son 10-K / 10-Q,
+    değişiklik başvuruları hariç; yoksa None); ``last_filing_date`` 8-K dahil en son başvuru."""
     return json_safe({
         "ticker": company.get("ticker"), "cik": company.get("cik"), "name": company.get("name"),
         "sic_description": company.get("sic_description"), "analyzed": bool(analyzed),
-        "last_filing_date": _iso(last_filing_date), "score": score_brief(score),
+        "last_filing_date": _iso(last_filing_date),
+        "last_periodic_filing_date": _iso(last_periodic_filing_date),
+        "score": score_brief(score),
     })
 
 

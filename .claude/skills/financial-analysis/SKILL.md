@@ -76,16 +76,25 @@ Dönemsel değişim (YoY): `(cur − prev) / |prev|`; `prev` 0 veya yoksa `None`
 (Not: mevcut `xbrl.yoy_changes` yüzde döndürür ve negatif tabanda `None` verir; yeni kod
 oran döndürür ve mutlak değerle böler. Bu fark API'de belgelenir.)
 
-## 3. Skor (100 puan, sürüm `v1-2026-11`)
+## 3. Finansal sağlık skoru (100 puan; yöntem `v3-2026-12-ttm`, ağırlık sürümü `v2-2026-12`)
+
+Sözleşme v1.12 "Model C" (`docs/api-contract.md`; gerekçe `docs/geri-bildirim-arastirma-raporu.md`
+§1–§3). Toplam **yalnızca 5 finansal bileşenden** hesaplanır; bu tanım tarihsel olarak test
+edilen skordur (`docs/olcumler/README.md` §8). Metin tonu ve risk değişimi skora GİRMEZ;
+puansız `text_view` alanında betimlenir (aşağıda). Aşama 1 tasarımındaki 7 bileşenli
+dağılımdan bilinçli sapmadır (FR-11 sapma notu). Eski (v1 / v2.x, 7 bileşen) kayıtlar olduğu
+gibi gösterilir.
 
 Her bileşen 0–100 arası puanlanır; toplam = Σ(ağırlık × puan) / Σ(kullanılabilen ağırlık).
 Hesaplanamayan bileşen dışarıda kalır, kalanların ağırlığı oranlanır ve bu durum
-`missing_components` listesinde belirtilir. Kullanılabilen ağırlık toplamı 50'nin altındaysa
-toplam skor üretilmez (`total = None`).
+`missing_components` listesinde belirtilir. Kullanılabilen ağırlık toplamı **50'nin (mutlak
+ağırlık puanı; 85'in oranı değil)** altındaysa toplam skor üretilmez (`total = None`).
+`total_weight = 85`, `coverage = used_weight / 85`. Ağırlıklar 100'e yeniden ölçeklenip
+yuvarlanmaz (arayüz payı gösterir: 25 / 85 = %29,4).
 
 Doğrusal eşleme `lin(x, a, b)`: x ≤ a → 0, x ≥ b → 100, arası doğrusal (a > b ise ters yön).
 Bileşen puanı, içindeki kullanılabilen göstergelerin ortalamasıdır. Tüm göstergeler son
-mali yıl içindir.
+dönem (TTM varsa E_Q, yoksa son mali yıl) içindir.
 
 | Bileşen (key) | Ağırlık | Göstergeler ve eşleme |
 | --- | --- | --- |
@@ -94,10 +103,36 @@ mali yıl içindir.
 | liquidity (Likidite) | 15 | current_ratio lin(0.5, 2.0) |
 | cash_quality (Nakit akışı kalitesi) | 15 | ocf_to_net_income lin(0, 1.2) — net kâr ≤ 0 ise: OCF > 0 → 50, değilse 0; fcf_margin lin(−0.05, 0.15) |
 | growth (Büyüme) | 10 | revenue YoY lin(−0.10, 0.15); net_income YoY lin(−0.20, 0.20) — önceki yıl net kârı ≤ 0 ise net kâr büyüme göstergesi yok (zarardan kâra geçişte yüzde anlamlı değil; `reason` dolu, bileşen yalnızca gelir büyümesiyle hesaplanır) |
-| text_tone (Metin tonu) | 10 | son 10-K MD&A net tonu lin(−0.40, 0.20); MD&A yoksa risk bölümü net tonu lin(−0.80, −0.20) |
-| risk_change (Risk değişimi) | 5 | son iki 10-K arasında eklenen risk paragrafı sayısı lin(15, 0) (ters) |
 
-Net ton = (olumlu cümle − olumsuz cümle) / toplam cümle.
+Gösterge, eşik ve kural tabanlı puanlar v2.2 ile aynıdır. **Eşitlik:** aynı girdiyle v3
+toplamı, v2.2'nin (7 bileşen) metin sinyalleri None verilerek ürettiği toplama birebir eşittir
+(`tests/test_scoring_v3.py`; başvuru `tests/legacy_scoring_v22.py`, v2.2'nin dondurulmuş kopyası).
+`compute_score(..., text_signals)` parametresi uyum için kabul edilir ama kullanılmaz;
+bilinmeyen bileşen anahtarı (`text_tone`, `risk_change`) `ValueError` verir.
+
+**Metinsel risk görünümü (`text_view`, `finsight.text_view`; puansız, `in_score: false`,
+`validated: false`).** Analizde skorla birlikte hesaplanıp skor kaydında saklanır
+(`jobs.compute_and_save_score`):
+- `tone`: MD&A net tonu (en son analiz edilen başvurunun MD&A'sı: 10-K Item 7 veya daha yeni
+  10-Q Part I Item 2) ve risk bölümü net tonu (en son 10-K Item 1A), kaynak başvurularıyla ve
+  duygu modeli adıyla. İkisi de yoksa `null`.
+- `risk_change`: son iki 10-K'nın risk karşılaştırması: `counts`, `new_paragraphs` (added +
+  modified + unchanged), `old_paragraphs` (removed + modified + unchanged), `shares` (added /
+  new, modified / new, removed / old; 3 ondalık, payda 0 → None), `section_similarity` ve
+  `similarity_method: "tfidf-cosine-v1"`. İki 10-K yoksa `null`.
+- `section_similarity` (`risk_diff.section_similarity`): iki risk bölümünün tamamı,
+  `compare_risk_sections` ile aynı belirteçleme ve özelliklerle (kelime + 2-gram TF-IDF, alt
+  doğrusal tf, düzgünleştirilmiş idf, L2) birer vektör; kosinüs, [0, 1]. Aynı metin → 1,
+  ortak belirteç yok → 0, metin yok → None. Metinler `filing_section.text`'ten (SEC'e gidilmez).
+- Ne ton ne risk karşılaştırması varsa `status: "unavailable"` + neden.
+
+**Tarihsel test özeti (`validation`, `finsight.validation_summary`).** `dogrulama-c.json` ana
+evren değerleriyle aynı sabit özet (AUC, GA, olay sayıları, ROA'ya göre ΔAUC); `verdict`: GA
+tamamen > 0 → `better`, tamamen < 0 → `worse`, 0'ı içeriyorsa `not_distinguishable`.
+`applies` yalnızca v3 ve toplamı olan skorlarda true; `basis_note` skor TTM dayanaklıysa dolu
+(test yıllık veriyle yapıldı).
+
+Net ton = (olumlu cümle − olumsuz cümle) / toplam cümle (yalnızca `text_view`).
 
 Bant (gösterim için, derecelendirme değildir), 1 ondalığa **yuvarlanmış** toplamdan:
 ≥ 75 "Güçlü", 60 ≤ x < 75 "Dengeli", 45 ≤ x < 60 "İzlenmeli", < 45 "Zayıf".
@@ -105,12 +140,14 @@ Toplam, yuvarlanmamış bileşen puanlarından hesaplanır; gösterge nesnelerin
 `reason` ve `threshold` (ör. "%0–%20") alanları bulunur.
 
 Her bileşen için `explanation` Türkçe tek cümle: hangi gösterge, değeri ve puana etkisi.
-Örnek: "Net kâr marjı %24,3 (eşik %0–%20 → 100 puan)." Bu ağırlık ve eşikler doğrulanmış
-bir model değildir; başlangıç önerisidir ve 4. aşamada duyarlılık analizine tabi tutulur.
+Örnek: "Net kâr marjı %24,3 (eşik %0–%20 → 100 puan)." Toplam `explanation`'ı skorun 5
+finansal bileşenden geldiğini ve metin göstergelerinin skora girmediğini söyler. Ağırlık ve
+eşikler optimize edilmiş bir model değildir; başlangıç önerisidir (duyarlılık: `bench_score`,
+tarihsel test: README §8).
 
 **Kapsam ve uygulanabilirlik (API sözleşmesi v1.6; puan hesabı değişmez):**
-- `coverage = used_weight / total_weight` (kullanılabilen bileşenlerin ağırlığı / 100) skorla
-  birlikte döner. Kapsamı farklı iki skor doğrudan kıyaslanmaz (`/compare.score_notes`).
+- `coverage = used_weight / total_weight` (v3: kullanılabilen bileşenlerin ağırlığı / 85; v2.x
+  kayıtlarında / 100) skorla birlikte döner. Kapsamı farklı iki skor doğrudan kıyaslanmaz (`/compare.score_notes`).
 - SIC 6000–6799 (finans, sigorta, gayrimenkul) şirketlerde `applicability.status = "limited"`:
   skor hesaplanır ama uyarıyla döner (cari oran ve kaldıraç ölçütleri bu kuruluşlarda aynı
   anlamı taşımaz).
@@ -119,14 +156,29 @@ bir model değildir; başlangıç önerisidir ve 4. aşamada duyarlılık analiz
 **Güvenilirlik (v1.9; `finsight.reliability`, sözleşme "v1.9 — Skor güvenilirliği"):** puan
 hesabı değişmez, yalnızca ölçülür ve uyarılır.
 - Yöntem belirsizliği (Monte Carlo, `mc-v2`): üretimdeki `compute_score(components_spec=…)`
-  1000 kez, tohum 20261201; ağırlık `U(w−d, w+d)`, d = min(5, w−1), eşikler aralığın ±%20'si. Aralık =
-  5.–95. yüzdelik (istatistiksel güven aralığı değildir); bant kararlılığı = taban bantta kalan pay.
+  1000 kez, tohum 20261201; v3'te yalnızca 5 finansal bileşen üzerinde; ağırlık `U(w−d, w+d)`,
+  d = min(5, w−1), eşikler aralığın ±%20'si. Aralık = 5.–95. yüzdelik (istatistiksel güven
+  aralığı değildir; `explanation` bu cümleyle başlar); bant kararlılığı = taban bantta kalan pay.
 - Uyarılar (`caveats`) ve `level` kuralı: kod adları, eşikler ve önem dereceleri sözleşmedeki
-  tablodan birebir (financial_sector, low_coverage, negative_equity_profitable, nonoperating_gain,
-  nonoperating_loss, high_accruals, small_revenue_base, large_asset_change, fallback_tone_model,
-  restated_data, near_band_edge). Kalem erişimi skorla aynıdır (`_FactView`, ±7 gün).
+  tablodan birebir. Kalem erişimi skorla aynıdır (`_FactView`, ±7 gün). `fallback_tone_model`
+  v3'te üretilmez (ton skora girmez; model `text_view.tone.model`'de).
+- Kontrol listesi (`checks`, v1.12): 10 kod sabit sırayla — financial_sector, low_coverage,
+  negative_equity_profitable, nonoperating_gain, nonoperating_loss, high_accruals,
+  small_revenue_base, large_asset_change, restated_data, near_band_edge — her biri
+  `triggered | clear | not_evaluated`. Üç değerli mantık: girdilerden biri eksik ama sonuç
+  kesinse (ör. özkaynak > 0) `clear`; sonuç eksik / dönemi tutmayan girdiye bağlıysa
+  `not_evaluated`. SIC yoksa `financial_sector`, yıllık dayanakta `restated_data`
+  `not_evaluated`; TTM dayanağında hiçbir çekirdek kalemin parçası (`derived_from`)
+  incelenemediyse de `restated_data` `not_evaluated` (`clear` = "skorun TTM parçalarında yeniden
+  düzenleme bulunmadı"). Tetiklenenler `caveats` kodlarıyla aynı kümedir.
+- Kapsam skorun kendi 85 ağırlığına göredir; `COVERAGE_HIGH = 0.85` korunur. 15 ağırlıklı tek
+  bileşen eksikse 70/85 ≈ 0,82 → `low_coverage` "high", `level` "low".
+- Tarihsel test özeti (`validation`, `finsight.validation_summary`): `applies: false` nedenleri
+  öncelik sırasıyla eski (v2.x) kayıt > toplam yok > finans sektörü (SIC 6000–6799; test evreni
+  bu şirketleri kapsamadı).
 - Analizde (`jobs.compute_and_save_score`) hesaplanıp skorla saklanır; eski skorlar
-  `python -m finsight.reliability [TICKER …]` ile SEC'e gitmeden yeniden hesaplanır.
+  `python -m finsight.reliability [TICKER …]` ile SEC'e gitmeden yeniden hesaplanır (v3 skor +
+  `text_view` + güvenilirlik; yeni kayıt yazılır).
 
 ## 4. Son on iki ay (TTM) — dinamik seri (Aşama 4, yöntem sürümü `v2.2-2026-12-ttm`)
 
@@ -180,9 +232,10 @@ Tüm tarih eşleşmeleri ±7 gün toleranslıdır (52–53 haftalık yıllar).
 - **Oranlar:** yıllık dönemler değişmez; `periods` sonuna `E_Q` sütunu eklenir (etiket
   "TTM 2026-09-30"). TTM sütununda yıllığa düşen girdi varsa `note`: "TTM yok, yıllık değer
   kullanıldı: <kalem>".
-- **Skor:** ağırlık ve eşikler §3 ile aynı (`weights_version` v1-2026-11); son dönem `E_Q`.
-  Metin tonu: en son analiz edilen başvurunun MD&A'sı (10-K Item 7 veya daha yeni 10-Q Part I
-  Item 2), risk tonu en son 10-K'nın Item 1A'sı; risk farkı iki son 10-K arasında.
+- **Skor:** ağırlık ve eşikler §3 ile aynı (v3: `weights_version` v2-2026-12, yalnızca finansal
+  bileşenler); son dönem `E_Q`. Metin tonu (yalnızca `text_view`): en son analiz edilen
+  başvurunun MD&A'sı (10-K Item 7 veya daha yeni 10-Q Part I Item 2), risk tonu en son 10-K'nın
+  Item 1A'sı; risk farkı iki son 10-K arasında.
   Yanıtta `basis`, `as_of_filing`, `data_through`, `method_version`.
 - Veritabanında TTM noktaları `financial_fact.basis = "ttm"` ile, TTM üretilemeyen kalemlerin
   nedenleri `company.ttm_reasons` (JSON) ile saklanır. `/facts` `values` yıllık seridir; son

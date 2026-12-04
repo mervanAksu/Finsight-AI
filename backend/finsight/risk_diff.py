@@ -172,6 +172,32 @@ def sparse_similarities_reference(left: list[dict[int, float]], right: list[dict
     return out
 
 
+SECTION_SIMILARITY_METHOD = "tfidf-cosine-v1"
+
+
+def section_similarity(old_text: str | None, new_text: str | None) -> float | None:
+    """İki risk bölümünün BÜTÜN olarak benzerliği (sözleşme v1.12 ``text_view``; FR-09).
+
+    Her bölüm tek bir belge sayılır ve ``compare_risk_sections`` ile aynı belirteçleme /
+    özelliklerle (küçük harf, durak kelime ayıklama, kelime + 2-gram, alt doğrusal tf,
+    düzgünleştirilmiş idf, L2) vektöre çevrilir; değer iki vektörün kosinüs benzerliğidir,
+    [0, 1] aralığına kırpılır (yöntem ``SECTION_SIMILARITY_METHOD``). Yaklaşım: Cohen, Malloy ve
+    Nguyen (2020) benzerlik ölçüsü (künye doğrulanacak). 1'e yakın değer metnin büyük ölçüde
+    aynı kaldığını gösterir; riskin yönünü göstermez.
+
+    Bir metin yoksa veya hiç anlamlı belirteç içermiyorsa (yalnızca durak kelime / noktalama)
+    ``None`` döner (eksik veri sıfır değildir).
+    """
+    if not old_text or not new_text:
+        return None
+    old_vec, new_vec = tfidf_vectors([old_text, new_text])
+    if not old_vec or not new_vec:
+        return None
+    small, large = (old_vec, new_vec) if len(old_vec) <= len(new_vec) else (new_vec, old_vec)
+    dot = sum(w * large.get(term, 0.0) for term, w in small.items())
+    return min(1.0, max(0.0, dot))
+
+
 def _normalized(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 

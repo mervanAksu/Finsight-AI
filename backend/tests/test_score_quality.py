@@ -18,8 +18,8 @@ FULL = load("companyfacts_full_example.json")
 SIGNALS = {"mdna_net_tone": 0.08, "risk_net_tone": -0.5, "risk_added": 3}
 
 
-def _score(signals):
-    facts = extract_all(FULL, years=4)
+def _score(signals, years=4):
+    facts = extract_all(FULL, years=years)
     return compute_score(compute_ratios(facts, periods=3), facts, signals)
 
 
@@ -28,17 +28,23 @@ def _score(signals):
 def test_full_data_coverage_is_one():
     s = _score(SIGNALS)
     assert s["missing_components"] == []
-    assert (s["used_weight"], s["total_weight"], s["coverage"]) == (100, 100, 1.0)
+    # v3 (sözleşme v1.12): toplam ağırlık 85 (yalnızca finansal bileşenler)
+    assert (s["used_weight"], s["total_weight"], s["coverage"]) == (85, 85, 1.0)
 
 
-def test_missing_text_signals_reduce_coverage_and_match_components():
-    """Metin tonu (10) ve risk değişimi (5) yoksa kullanılan ağırlık 85; değer bileşenlerin
-    available alanlarıyla aynı (açıklama metniyle de tutarlı)."""
-    s = _score({})
-    assert set(s["missing_components"]) == {"text_tone", "risk_change"}
-    assert s["used_weight"] == 85 and s["coverage"] == pytest.approx(0.85)
+def test_missing_text_signals_do_not_reduce_coverage():
+    """v3: metin sinyalleri skora girmez; yoklukları kapsamı düşürmez (FR-11, v1.12)."""
+    assert _score({})["coverage"] == 1.0 and _score({})["missing_components"] == []
+
+
+def test_missing_component_reduces_coverage_and_matches_components():
+    """Büyüme (10) yoksa kullanılan ağırlık 75/85; değer bileşenlerin available alanlarıyla
+    aynı (açıklama metniyle de tutarlı)."""
+    s = _score({}, years=1)
+    assert s["missing_components"] == ["growth"]
+    assert s["used_weight"] == 75 and s["coverage"] == pytest.approx(75 / 85)
     assert s["used_weight"] == sum(c["weight"] for c in s["components"] if c["available"])
-    assert "85/100" in s["explanation"]
+    assert "75/85" in s["explanation"]
 
 
 def test_coverage_reported_even_when_total_not_produced():
@@ -50,10 +56,15 @@ def test_coverage_reported_even_when_total_not_produced():
 
 def test_coverage_derived_for_old_snapshot_without_fields():
     """v1.6 öncesi kaydedilmiş skor (alanlar yok): bileşenlerden türetilir."""
-    old = {k: v for k, v in _score({}).items()
+    old = {k: v for k, v in _score({}, years=1).items()
            if k not in ("coverage", "used_weight", "total_weight")}
-    assert coverage_fields(old) == {"coverage": pytest.approx(0.85), "used_weight": 85,
-                                    "total_weight": 100}
+    assert coverage_fields(old) == {"coverage": pytest.approx(75 / 85), "used_weight": 75,
+                                    "total_weight": 85}
+    # v2.x kaydı (7 bileşen, metin bileşenleri eksik): bileşenlerden 85/100 türetilir
+    legacy = {"components": [{"weight": w, "available": a} for w, a in (
+        (25, True), (20, True), (15, True), (15, True), (10, True), (10, False), (5, False))]}
+    assert coverage_fields(legacy) == {"coverage": pytest.approx(0.85), "used_weight": 85,
+                                       "total_weight": 100}
     assert coverage_fields(None) == {"coverage": None, "used_weight": None, "total_weight": None}
     assert coverage_fields({"components": []})["coverage"] is None
 
@@ -69,7 +80,7 @@ def test_components_spec_changes_weights():
     weights = {c["key"]: c["weight"] for c in spec}
     expected = sum(weights[k] * scores[k] for k in scores) / sum(weights.values())
     assert changed["total"] == pytest.approx(round(expected, 1), abs=0.051)
-    assert changed["total_weight"] == 105 and COMPONENTS[0]["weight"] == 25  # kopya değişti
+    assert changed["total_weight"] == 90 and COMPONENTS[0]["weight"] == 25  # kopya değişti
 
 
 # ---- uygulanabilirlik (finans sektörü) ----
@@ -86,9 +97,9 @@ def test_applicability_financial_sic_range(sic, status):
 
 
 def test_score_view_carries_quality_fields():
-    s = _score({})
+    s = _score({}, years=1)
     view = score_view(s, {"ticker": "BANK", "sic": "6021"})
-    assert view["coverage"] == pytest.approx(0.85)
+    assert view["coverage"] == pytest.approx(75 / 85)
     assert view["applicability"]["status"] == "limited"
     assert view["total"] == s["total"]  # skor yine hesaplanır, yalnızca uyarı eklenir
     # Şirket bilinmiyorsa uygunluk iddia edilmez (finans şirketine yanlışlıkla "standard" yok).
@@ -98,8 +109,8 @@ def test_score_view_carries_quality_fields():
 
 # ---- karşılaştırma notları ----
 
-def _brief(ticker, signals=SIGNALS, sic="7372", **over):
-    score = {**_score(signals), **over}
+def _brief(ticker, signals=SIGNALS, sic="7372", years=4, **over):
+    score = {**_score(signals, years), **over}
     return {"ticker": ticker, "score": compare_score_brief(score, {"sic": sic})}
 
 
@@ -108,9 +119,9 @@ def test_same_method_same_coverage_no_notes():
 
 
 def test_different_coverage_note_lists_each_company():
-    notes = score_notes([_brief("AAA"), _brief("BBB", signals={})])
+    notes = score_notes([_brief("AAA"), _brief("BBB", years=1)])
     assert len(notes) == 1
-    assert "AAA %100" in notes[0] and "BBB %85" in notes[0]
+    assert "AAA %100" in notes[0] and "BBB %88" in notes[0]  # 75/85 = %88
 
 
 def test_basis_period_method_and_sector_notes():

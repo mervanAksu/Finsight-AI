@@ -23,10 +23,11 @@ from datetime import date
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from . import reliability
+from . import reliability, text_view
 from . import repository as repo
-from .analyze import (TIMING_STEPS, analyze_sections, compare_risk, compute_text_signals,
-                      default_chunk_words, embed_sections, latest_tone_summaries,
+from .analyze import (RISK_CODE, TIMING_STEPS, analyze_sections, compare_risk,
+                      compute_text_signals, default_chunk_words, embed_sections,
+                      latest_tone_summaries,
                       latest_two_annual, score_company, select_filings_for_analysis,
                       sentiment_stats)
 from .config import (ConfigError, analyze_quarterly_enabled, get_cache_dir,
@@ -257,27 +258,48 @@ def text_signals_for(sections: list[dict], risk: dict | None) -> dict:
     signals = compute_text_signals(tone["by_code"], risk)
     signals["mdna_filing"] = tone["mdna_filing"]
     signals["risk_filing"] = tone["risk_filing"]
-    # v1.9: tonu üreten duygu modeli (güvenilirlik uyarısı "fallback_tone_model" için).
+    # Tonu üreten duygu modeli (v1.12: text_view.tone.model; skora girmez).
     signals["tone_model"] = model
     return signals
 
 
+def text_view_for(session: Session, signals: dict, risk: dict | None) -> dict:
+    """Metinsel risk görünümü (sözleşme v1.12 ``text_view``): ton sinyalleri + son risk
+    karşılaştırması; bölüm benzerliği için iki 10-K'nın Item 1A metni veritabanından
+    (``filing_section.text``) okunur, SEC'e gidilmez."""
+    old_text = new_text = None
+    if risk and risk.get("old_filing") and risk.get("new_filing"):
+        old_text = repo.load_section_text(session, risk["old_filing"]["id"], RISK_CODE)
+        new_text = repo.load_section_text(session, risk["new_filing"]["id"], RISK_CODE)
+    return text_view.build_text_view(signals, risk, old_text, new_text)
+
+
 def compute_and_save_score(session: Session, company_id: int, *,
                            timings: dict | None = None) -> dict:
-    """Dinamik seri (TTM varsa) + metin sinyalleri + son risk farkından skoru hesaplar, yazar.
+    """Dinamik seri (TTM varsa) üzerinden v3 finansal skoru hesaplar ve yazar.
 
-    v1.9 (FR-11, NFR-06): skorla aynı girdilerden ``reliability`` (yöntem belirsizliği +
-    uyarılar) hesaplanır ve skor kaydının içinde saklanır; istek anında hesaplanmaz (NFR-04).
-    Toplam puan değişmez. ``timings`` verilirse ``reliability_s`` (sn) yazılır."""
+    v1.12 (Model C; FR-11, NFR-06): skor yalnızca finansal bileşenlerden hesaplanır; metin
+    sinyalleri (ton, risk farkı) skora girmez, puansız ``text_view`` olarak skor kaydında
+    saklanır. v1.9: skorla aynı girdilerden ``reliability`` (yöntem belirsizliği + uyarılar +
+    kontrol listesi) hesaplanır. İkisi de istek anında hesaplanmaz (NFR-04); biri hata verirse
+    skor yine kaydedilir ve ilgili alan ``unavailable`` olur. ``timings`` verilirse
+    ``reliability_s`` (sn) yazılır."""
     facts = repo.load_facts(session, company_id)
     dynamic = repo.load_dynamic(session, company_id, facts)
-    signals = text_signals_for(repo.load_sentiment_sections(session, company_id),
-                               repo.load_risk(session, company_id))
-    ratios, score = score_company(facts, signals, dynamic=dynamic)
+    ratios, score = score_company(facts, None, dynamic=dynamic)
     company = repo.load_company_by_id(session, company_id) or {}
+    try:  # metin sinyalleri skora girmez; okuma / hesap hatası yalnızca text_view'i etkiler
+        risk = repo.load_risk(session, company_id)
+        signals = text_signals_for(repo.load_sentiment_sections(session, company_id), risk)
+        score["text_view"] = text_view_for(session, signals, risk)
+    except Exception as exc:  # metin görünümü skoru kaydetmeyi engellemez
+        log.warning("Metinsel risk görünümü hesaplanamadı (şirket %s): %s", company_id,
+                    type(exc).__name__, exc_info=True)
+        score["text_view"] = text_view.unavailable(
+            f"{text_view.REASON_TEXT_VIEW_ERROR_PREFIX}: {safe_error(exc)[:200]}")
     started = time.perf_counter()
     try:
-        score["reliability"] = reliability.assess(score, ratios, facts, signals, dynamic,
+        score["reliability"] = reliability.assess(score, ratios, facts, None, dynamic,
                                                   company.get("sic"))
     except Exception as exc:  # güvenilirlik ölçümü skoru kaydetmeyi engellemez
         log.warning("Skor güvenilirliği hesaplanamadı (şirket %s): %s", company_id,

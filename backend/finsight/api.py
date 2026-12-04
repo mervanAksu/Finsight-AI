@@ -222,7 +222,8 @@ def health(request: Request) -> dict:
 @router.get("/companies")
 def list_companies(session: Session = Depends(get_session)) -> list[dict]:
     return [views.company_list_item(e["company"], e["analyzed"], e["last_filing_date"],
-                                    e["score"]) for e in repo.list_companies(session)]
+                                    e["score"], e.get("last_periodic_filing_date"))
+            for e in repo.list_companies(session)]
 
 
 @router.get("/companies/search")

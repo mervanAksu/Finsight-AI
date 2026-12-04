@@ -110,9 +110,21 @@ def test_ingest_job_end_to_end_steps_progress_and_results(factory, monkeypatch, 
         assert score["total"] is not None
         # v1.9: güvenilirlik analiz sırasında hesaplanıp skorla kaydedilir
         assert score["reliability"]["status"] == "ok"
-        assert "fallback_tone_model" in {c["code"] for c in score["reliability"]["caveats"]}
-        text_tone = next(c for c in score["components"] if c["key"] == "text_tone")
-        assert text_tone["available"] is True
+        # v1.12: ton skora girmez → fallback_tone_model üretilmez; yedek model text_view'de
+        assert "fallback_tone_model" not in {c["code"] for c in score["reliability"]["caveats"]}
+        assert [c["code"] for c in score["reliability"]["checks"]] == [
+            "financial_sector", "low_coverage", "negative_equity_profitable",
+            "nonoperating_gain", "nonoperating_loss", "high_accruals", "small_revenue_base",
+            "large_asset_change", "restated_data", "near_band_edge"]
+        assert all(c["key"] != "text_tone" for c in score["components"])
+        text_view = score["text_view"]
+        assert text_view["status"] == "ok" and text_view["in_score"] is False
+        assert text_view["tone"]["model"] == "lexicon-fallback"
+        rc = text_view["risk_change"]
+        assert rc["old_filing"]["accession_no"] == ACC_K_OLD
+        assert rc["new_filing"]["accession_no"] == ACC_K_NEW
+        assert rc["counts"] == risk["counts"]
+        assert 0.0 < rc["section_similarity"] < 1.0  # filing_section.text'ten (SEC'e gidilmez)
         docs = s.scalars(select(FilingDocument)).all()
         assert len(docs) == 3 and all(d.sha256 and d.size_bytes for d in docs)
         assert all(d.local_path and d.local_path.startswith(str(tmp_path)) for d in docs)

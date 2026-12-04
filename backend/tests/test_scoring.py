@@ -1,4 +1,7 @@
-"""Skor motoru testleri (FR-11). Beklenen değerler skill §3'teki eşiklerden elle hesaplanmıştır."""
+"""Skor motoru testleri (FR-11). Beklenen değerler skill §3'teki eşiklerden elle hesaplanmıştır.
+
+v3 (sözleşme v1.12, Model C): yalnızca 5 finansal bileşen (toplam ağırlık 85); metin sinyalleri
+skora girmez. v2.2 ile eşitlik ayrıca tests/test_scoring_v3.py'de denetlenir."""
 
 from datetime import date
 
@@ -6,7 +9,8 @@ import pytest
 from conftest import load
 
 from finsight.ratios import compute_ratios
-from finsight.scoring import COMPONENTS, WEIGHTS_VERSION, band, compute_score, lin
+from finsight.scoring import (COMPONENTS, METHOD_VERSION, MIN_AVAILABLE_WEIGHT, WEIGHTS_VERSION,
+                              band, compute_score, is_financial_only, lin)
 from finsight.xbrl import extract_all
 
 FULL = load("companyfacts_full_example.json")
@@ -73,11 +77,16 @@ def test_band(total, expected):
 
 
 def test_components_definition():
+    """FR-11, sözleşme v1.12: 5 finansal bileşen, ağırlık değerleri değişmedi (toplam 85)."""
     assert [(c["key"], c["weight"]) for c in COMPONENTS] == [
         ("profitability", 25), ("leverage", 20), ("liquidity", 15), ("cash_quality", 15),
-        ("growth", 10), ("text_tone", 10), ("risk_change", 5)]
-    assert sum(c["weight"] for c in COMPONENTS) == 100
-    assert WEIGHTS_VERSION == "v1-2026-11"
+        ("growth", 10)]
+    assert sum(c["weight"] for c in COMPONENTS) == 85
+    assert WEIGHTS_VERSION == "v2-2026-12"
+    assert METHOD_VERSION == "v3-2026-12-ttm"
+    assert MIN_AVAILABLE_WEIGHT == 50
+    indicator_keys = {i[0] for c in COMPONENTS for i in c["indicators"]}
+    assert not indicator_keys & {"mdna_net_tone", "risk_net_tone", "risk_added"}
 
 
 # ---- tam veri (Haziran mali yılı) ----
@@ -94,22 +103,19 @@ def test_full_data_score():
     liquidity = (1.5 - 0.5) / 1.5 * 100
     cash = (100 + 100) / 2           # 1,32/1,1 = 1,2 → 100; FCF marjı %20 ≥ %15 → 100
     growth = (80 + 75) / 2           # gelir +%10 → 80; net kâr +%10 → 75
-    tone = (0.08 + 0.40) / 0.60 * 100
-    risk = (15 - 3) / 15 * 100
     expected = (25 * profitability + 20 * leverage + 15 * liquidity + 15 * cash
-                + 10 * growth + 10 * tone + 5 * risk) / 100
+                + 10 * growth) / 85
     assert r["total"] == round(expected, 1) == 79.9
     assert r["band"] == "Güçlü"
     assert r["as_of_period"] == date(2025, 6, 30)
-    assert r["weights_version"] == "v1-2026-11"
+    assert r["weights_version"] == "v2-2026-12"
+    assert (r["used_weight"], r["total_weight"], r["coverage"]) == (85, 85, 1.0)
     assert r["missing_components"] == []
     assert comp(r, "profitability")["score"] == round(profitability, 1)
     assert comp(r, "leverage")["score"] == round(leverage, 1)
     assert comp(r, "liquidity")["score"] == 66.7
     assert comp(r, "cash_quality")["score"] == 100.0
     assert comp(r, "growth")["score"] == 77.5
-    assert comp(r, "text_tone")["score"] == 80.0
-    assert comp(r, "risk_change")["score"] == 80.0
     g = comp(r, "growth")
     assert ind(g, "revenue_yoy")["value"] == pytest.approx(0.1)
     assert ind(g, "net_income_yoy")["value"] == pytest.approx(0.1)
@@ -123,7 +129,7 @@ def test_output_shape_and_explanations():
                       "data_through", "method_version", "basis_notes",
                       # v1.6 (docs/api-contract.md): kapsam
                       "coverage", "used_weight", "total_weight"}
-    assert r["basis"] == "annual" and r["method_version"] == "v2.2-2026-12-ttm"
+    assert r["basis"] == "annual" and r["method_version"] == "v3-2026-12-ttm"
     assert r["data_through"] == r["as_of_period"]
     assert [c["key"] for c in r["components"]] == [c["key"] for c in COMPONENTS]
     for c in r["components"]:
@@ -137,8 +143,10 @@ def test_output_shape_and_explanations():
     assert "Net kâr marjı %20,0 (eşik %0–%20 → 100 puan)" in p["explanation"]
     assert "bileşen puanı 86,9" in p["explanation"]
     assert ind(comp(r, "leverage"), "debt_to_equity")["display"] == "1,16x"
-    assert ind(comp(r, "text_tone"), "mdna_net_tone")["display"] == "0,08"
-    assert "Toplam skor" in r["explanation"] and "7 bileşen" in r["explanation"]
+    assert "Toplam skor" in r["explanation"] and "5 finansal bileşen" in r["explanation"]
+    assert "85/85" in r["explanation"]
+    # sözleşme v1.12: açıklama metin göstergelerinin skora girmediğini söyler
+    assert "Metin göstergeleri" in r["explanation"] and "skora girmez" in r["explanation"]
 
 
 # ---- eksik bileşen, yeniden oranlama ve < 50 ağırlık ----
@@ -152,35 +160,68 @@ def test_missing_components_reweighted():
     expected = (25 * profitability + 20 * leverage + 15 * liquidity + 15 * cash) / 75
     assert r["total"] == round(expected, 1) == 52.4
     assert r["band"] == "İzlenmeli"
-    assert r["missing_components"] == ["growth", "text_tone", "risk_change"]
+    assert r["missing_components"] == ["growth"]
     for key in r["missing_components"]:
         c = comp(r, key)
         assert c["available"] is False and c["score"] is None
         assert c["explanation"].startswith("Hesaplanamadı")
-    assert "75/100" in r["explanation"]
+    assert "75/85" in r["explanation"]
     roa = ind(comp(r, "profitability"), "roa")
     assert roa["value"] == pytest.approx(0.05)
 
 
 def test_total_none_when_available_weight_below_50():
-    r = score_for({}, SIGNALS)  # yalnızca metin tonu (10) + risk (5) = 15
+    r = score_for({}, SIGNALS)  # v3: metin sinyalleri ağırlık taşımaz → kullanılan ağırlık 0
     assert r["total"] is None and r["band"] is None
     assert r["as_of_period"] is None
-    assert comp(r, "text_tone")["available"] is True
     assert set(r["missing_components"]) == {"profitability", "leverage", "liquidity",
                                             "cash_quality", "growth"}
+    assert r["used_weight"] == 0
     assert "50" in r["explanation"]
 
 
 def test_weight_exactly_50_produces_total_and_45_does_not():
+    """MIN_AVAILABLE_WEIGHT mutlak (85'in oranı değil, 50 ağırlık puanı; sözleşme v1.12):
+    kârlılık 25 + kaldıraç 20 = 45 → None; kârlılık 25 + nakit 15 + büyüme 10 = 50 → toplam."""
+    base = dict(revenue=1000, operating_income=125, net_income=100, total_assets=2000,
+                total_liabilities=1200, stockholders_equity=800)
+    r = score_for(one_year(**base), NO_SIGNALS)  # 45
+    assert r["used_weight"] == 45 and r["total"] is None
+    # tam 50: kârlılık (25) + nakit akışı kalitesi (15) + büyüme (10); kaldıraç ve likidite yok
     facts = one_year(revenue=1000, operating_income=125, net_income=100, total_assets=2000,
-                     total_liabilities=1200, stockholders_equity=800)
-    r = score_for(facts, {"risk_added": 0})  # kârlılık 25 + kaldıraç 20 + risk 5 = 50
-    profitability = (50 + 50 + (0.05 / 0.15 * 100) + 50) / 4
-    expected = (25 * profitability + 20 * 55 + 5 * 100) / 50
-    assert r["total"] == round(expected, 1)
-    r = score_for(facts, {"risk_added": None})  # 45
-    assert r["total"] is None
+                     stockholders_equity=800, operating_cash_flow=90, capex=40)
+    facts["revenue"].append(fact("revenue", PREV, 800))
+    r = score_for(facts, NO_SIGNALS)
+    assert r["used_weight"] == 50 and r["total"] is not None
+    assert r["missing_components"] == ["leverage", "liquidity"]
+
+
+def test_text_signals_do_not_change_score():
+    """Sözleşme v1.12 (FR-11): metin sinyalleri (ton, risk farkı) skoru hiç etkilemez."""
+    facts = extract_all(FULL, years=4)
+    ratios = compute_ratios(facts, periods=3)
+    a = compute_score(ratios, facts, SIGNALS)
+    b = compute_score(ratios, facts, {"mdna_net_tone": -0.9, "risk_net_tone": -0.9,
+                                      "risk_added": 99})
+    c = compute_score(ratios, facts, None)
+    assert a == b == c
+    assert "text_tone" not in str(a) and "risk_added" not in str(a)
+
+
+def test_unknown_component_key_is_rejected():
+    """v3: metin bileşenleri skor yolunda yok; eski anahtar sessizce puanlanmaz."""
+    facts = one_year(**CLEAN)
+    spec = [*COMPONENTS, {"key": "text_tone", "label": "Metin tonu", "weight": 10,
+                          "indicators": [("mdna_net_tone", "MD&A", "decimal", -0.4, 0.2)]}]
+    with pytest.raises(ValueError, match="text_tone"):
+        compute_score(compute_ratios(facts), facts, SIGNALS, components_spec=spec)
+
+
+@pytest.mark.parametrize("version, expected", [
+    ("v3-2026-12-ttm", True), ("v3.1-2027-01-ttm", True), ("v2.2-2026-12-ttm", False),
+    ("v2-2026-11-ttm", False), ("v1-2026-11", False), (None, False), ("", False)])
+def test_is_financial_only(version, expected):
+    assert is_financial_only(version) is expected
 
 
 # ---- özel kurallar ----
@@ -235,17 +276,10 @@ def test_growth_net_income_decline():
     assert g["score"] == pytest.approx(20.0)
 
 
-def test_text_tone_falls_back_to_risk_section():
-    r = score_for({}, {"mdna_net_tone": None, "risk_net_tone": -0.5, "risk_added": 20})
-    t = comp(r, "text_tone")
-    assert [i["key"] for i in t["indicators"]] == ["risk_net_tone"]
-    assert t["score"] == pytest.approx(50.0)
-    assert comp(r, "risk_change")["score"] == 0.0  # 20 ≥ 15
-
-
 def test_text_signals_none_is_accepted():
     r = score_for(one_year(**CLEAN), None)
-    assert "text_tone" in r["missing_components"]
+    assert r["missing_components"] == ["growth"]
+    assert r["total"] == score_for(one_year(**CLEAN), SIGNALS)["total"]
 
 
 def test_growth_uses_tolerant_period_matching():

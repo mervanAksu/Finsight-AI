@@ -304,12 +304,13 @@ def test_e2e10_advice_question_is_refused(world):
 
 
 def test_e2e11_score_components_weights_and_explanations(world):
-    """FR-11: 100 puanlık skor; her bileşen ayrı puan, ağırlık ve gerekçeyle gösterilir."""
+    """FR-11: 100 puanlık finansal sağlık skoru; her bileşen ayrı puan, ağırlık ve gerekçeyle
+    gösterilir (v1.12: 5 finansal bileşen, ağırlıklar toplamı 85, pay olarak gösterilir)."""
     view = score_view(world["score"])
     assert view["total"] is not None and 0 <= view["total"] <= 100
     assert view["band"]
     comps = view["components"]
-    assert sum(c["weight"] for c in comps) == 100
+    assert sum(c["weight"] for c in comps) == 85
     for c in comps:
         assert c["explanation"]
         if c["available"]:
@@ -323,14 +324,21 @@ def test_e2e11_score_components_weights_and_explanations(world):
     assert view["disclaimer"] == DISCLAIMER
 
 
-def test_e2e11_text_signals_flow_into_score(world):
-    """FR-11: metin tonu bileşeni son 10-K'nın duygu özetinden ve risk farkından beslenir."""
+def test_e2e11_text_signals_flow_into_text_view_not_score(world):
+    """FR-11 (sözleşme v1.12, Model C): metin sinyalleri son 10-K'nın duygu özetinden ve risk
+    farkından beslenir, ama skora girmez; puansız text_view'de görünür."""
+    from finsight.text_view import build_text_view
+
     sig = world["signals"]
     assert sig["risk_added"] == world["risk"]["counts"]["added"] >= 1
     assert sig["mdna_net_tone"] is not None and sig["risk_net_tone"] is not None
     without_text = compute_score(world["ratios"], world["data"]["facts"], None)
-    keys = {c["key"] for c in without_text["components"] if not c["available"]}
-    assert keys, "metin sinyali yokken en az bir bileşen 'kullanılamaz' olmalı"
+    with_text = compute_score(world["ratios"], world["data"]["facts"], sig)
+    assert without_text == with_text
+    view = build_text_view(sig, world["risk"])
+    assert view["status"] == "ok" and view["in_score"] is False
+    assert view["tone"]["mdna_net_tone"] == sig["mdna_net_tone"]
+    assert view["risk_change"]["counts"]["added"] == sig["risk_added"]
 
 
 # --------------------------------------------------------------------------- FR-13, FR-14, FR-16

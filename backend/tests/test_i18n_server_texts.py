@@ -6,7 +6,8 @@ Türkçe metni sunucuda değişip i18n.ts'de güncellenmezse EN arayüzde Türk�
 kaymayı yakalar. Saf Python; ağa çıkmaz, kod çalıştırmaz (yalnızca modül sabitleri okunur).
 
 Kapsam: arayüzde gösterilen yanıtları üreten modüller (ratios, xbrl, views, scoring,
-reliability). Bilinçli olarak dışarıda bırakılanlar:
+reliability; sözleşme v1.12 ile text_view ve validation_summary). Bilinçli olarak dışarıda
+bırakılanlar:
 - ``finsight.pit`` (REASON_NO_PERIOD, REASON_PERIOD_MISMATCH): yalnızca geçmişe dönük
   (point-in-time) geri test betiklerinde kullanılır; API yanıtına girmez.
 - ``finsight.validation_stats`` (REASON_FEW_EVENTS): doğrulama istatistikleri raporu içindir;
@@ -24,15 +25,15 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 I18N = REPO / "frontend" / "src" / "i18n.ts"
 
 MODULES = ("finsight.ratios", "finsight.xbrl", "finsight.views", "finsight.scoring",
-           "finsight.reliability")
+           "finsight.reliability", "finsight.text_view", "finsight.validation_summary")
 
 # Sabit adı olmayan ama arayüze ulaşan literal nedenler: (modül, metin). Metnin hem sunucu
 # kaynağında hem i18n.ts'de geçmesi beklenir (sunucuda değişirse test kırılır).
+# v1.12: "MD&A tonu yok", "risk bölümü tonu yok", "karşılaştırılacak iki 10-K yok" artık
+# sunucuda üretilmiyor (metin bileşenleri skordan çıktı); eski (v2.x) kayıtlı skorlarda
+# göründükleri için i18n.ts çevirileri korunur, burada denetlenmez.
 LITERAL_REASONS = (
     ("scoring", "veri yok"),
-    ("scoring", "MD&A tonu yok"),
-    ("scoring", "risk bölümü tonu yok"),
-    ("scoring", "karşılaştırılacak iki 10-K yok"),
     ("scoring", "önceki yıl net kârı sıfır veya negatif; büyüme anlamlı değil"),
     ("scoring", "faaliyetlerden nakit akışı "),
     ("scoring", "pozitif değil"),

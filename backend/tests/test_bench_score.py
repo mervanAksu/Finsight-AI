@@ -11,8 +11,8 @@ from finsight.xbrl import extract_all
 FULL = load("companyfacts_full_example.json")
 
 
-def _inputs(signals):
-    facts = extract_all(FULL, years=4)
+def _inputs(signals, years=4):
+    facts = extract_all(FULL, years=years)
     return {"facts": facts, "dynamic": None, "signals": signals,
             "ratios": compute_ratios(facts, periods=3)}
 
@@ -29,7 +29,8 @@ def test_scenarios_change_exactly_one_thing_and_keep_original():
     sc = scenarios()
     n_ind = sum(len(c["indicators"]) for c in COMPONENTS)
     families = [s["family"] for s in sc]
-    # Ağırlığı 0'a düşüren adım (risk_change 5 → 0) atlanır: o bir çıkarma senaryosudur.
+    # Ağırlığı 0'a düşüren adım (ağırlık 5 olan bileşen; v3'te yok) atlanır: o bir çıkarma
+    # senaryosudur.
     zero_steps = sum(1 for c in COMPONENTS if c["weight"] - 5 <= 0)
     assert families.count("agirlik") == 2 * len(COMPONENTS) - zero_steps
     assert all(c["weight"] > 0 for s in sc if s["family"] == "agirlik" for c in s["spec"])
@@ -63,7 +64,7 @@ def test_equal_weight_scenario_keeps_total_weight_100_and_produces_scores():
 
 def test_analyze_base_matches_production_score_and_reports_families():
     inputs = {"FULL": _inputs({"mdna_net_tone": 0.08, "risk_net_tone": -0.5, "risk_added": 3}),
-              "NOTXT": _inputs({})}
+              "ONEYEAR": _inputs({}, years=1)}
     res = analyze(inputs)
     for t, inp in inputs.items():
         prod = compute_score(inp["ratios"], inp["facts"], inp["signals"])
@@ -72,9 +73,12 @@ def test_analyze_base_matches_production_score_and_reports_families():
     assert len(res["scenarios"]) == len(scenarios())
     for fam in res["families"].values():
         assert fam["max_abs_delta"] is not None and fam["max_abs_delta"] >= 0
-    # Metin sinyali olmayan şirkette text_tone çıkarmak skoru değiştirmez (zaten yok).
-    row = next(r for r in res["scenarios"] if r["name"] == "text_tone çıkarıldı")
-    assert row["totals"]["NOTXT"] == res["per_company"]["NOTXT"]["base_total"]
+    # Tek yıllık şirkette büyüme zaten yok: büyümeyi çıkarmak skoru değiştirmez.
+    row = next(r for r in res["scenarios"] if r["name"] == "growth çıkarıldı")
+    assert row["totals"]["ONEYEAR"] == res["per_company"]["ONEYEAR"]["base_total"]
+    # v3: metin bileşeni senaryosu yok (sözleşme v1.12)
+    assert not any("text_tone" in r["name"] or "risk_change" in r["name"]
+                   for r in res["scenarios"])
     text = report(res)
     assert "Skor duyarlılık analizi: 2 şirket" in text and "yatırım tavsiyesi değildir" in text
 
@@ -97,11 +101,11 @@ def test_threshold_moves_have_consistent_direction_for_normal_and_reversed_indic
 
 
 def test_no_effect_and_no_total_are_reported():
-    """Metin sinyali olmayan iki şirkette text_tone eşik senaryoları hiçbir şeyi etkilemez;
-    raporda 'etkisiz' olarak işaretlenir ve ortalamaya girmez."""
-    res = analyze({"A": _inputs({}), "B": _inputs({})})
+    """Büyümesi olmayan (tek yıllık) iki şirkette büyüme eşik senaryoları hiçbir şeyi
+    etkilemez; raporda 'etkisiz' olarak işaretlenir ve ortalamaya girmez."""
+    res = analyze({"A": _inputs({}, years=1), "B": _inputs({}, years=1)})
     idle = [r for r in res["scenarios"] if r["no_effect"]]
-    assert any(r["name"].startswith("mdna_net_tone eşikleri") for r in idle)
+    assert any(r["name"].startswith("revenue_yoy eşikleri") for r in idle)
     fam = res["families"]["esik"]
     assert fam["no_effect_scenarios"] == sum(1 for r in idle if r["family"] == "esik")
     assert fam["no_total"] == 0 and fam["company_scenarios"] == fam["scenarios"] * 2

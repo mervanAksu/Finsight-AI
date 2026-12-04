@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12 taslak)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -534,9 +534,9 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
   `python -m finsight.reliability`.
 
-## v1.12 — Model C: finansal sağlık skoru + ayrı metinsel risk görünümü (TASLAK, onay bekliyor)
+## v1.12 — Model C: finansal sağlık skoru + ayrı metinsel risk görünümü (onaylandı 4 Aralık 2026)
 
-Durum: **taslak**. Kod bu bölüm onaylanınca yazılır. Gerekçe:
+Durum: **uygulandı (backend)**. Gerekçe:
 `docs/geri-bildirim-arastirma-raporu.md` §1–§3.
 
 Özet:
@@ -573,6 +573,9 @@ Bu sürümde **değişmeyenler:**
 - `method_version`: `"v3-2026-12-ttm"`.
 - `weights_version`: `"v2-2026-12"`. Bileşen kümesi değişti, ağırlık değerleri değişmedi.
 - `reliability.method`: `"mc-v2"` (örnekleme kuralı aynı, yalnızca 5 bileşen üzerinde).
+  - Ad aynı kalsa da örneklenen bileşen kümesi 5'tir. Bu yüzden v3 aralıkları ve bant
+    kararlılığı v2.x kayıtlarıyla karşılaştırılmaz; ayrım `reliability.computed_with`
+    (skorun `method_version` / `weights_version` değeri) üzerinden yapılır.
 
 ### /score ve /overview.score
 
@@ -594,13 +597,13 @@ Yeni alanlar:
 {"computed_at": "2026-12-02T13:05:00Z",   // skorun hesaplandığı an (kayıt zamanı, UTC)
 
  "validation": {                          // tarihsel testin bu skora uygulanabilirliği
-   "applies": true,                       // false: eski (v2.x, metin bileşenli) kayıt
+   "applies": true,                       // false: eski kayıt, toplam yok veya finans sektörü (aşağıda)
    "reason": null,                        // applies=false ise Türkçe neden
    "tested_definition": "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm",
    "basis_tested": "annual",              // "annual" | "annual+ttm" (E3 sonrası)
    "basis_note": "Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test edilmedi.",  // skor basis'i test edilmediyse dolu, değilse null
    "sample": {"companies": 149, "firm_years": 887, "period": "FY2016–FY2023",
-              "note": "Rastgele seçilmiş 150 şirket; finans sektörü hariç; mikro ölçekli şirket ağırlıklı."},
+              "note": "150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü hariç; mikro ölçekli şirket ağırlıklı."},
    "outcomes": [
      {"key": "loss_next_year", "label": "Sonraki yıl zarar",
       "auc": 0.824, "auc_ci": [0.781, 0.863], "events_firm_years": 377, "events_companies": 97,
@@ -612,7 +615,7 @@ Yeni alanlar:
      {"key": "bankruptcy_24m", "label": "24 ay içinde iflas",
       "auc": 0.775, "auc_ci": [0.685, 0.850], "events_firm_years": 27, "events_companies": 16,
       "vs_roa": {"delta_auc": 0.070, "ci": [-0.008, 0.164], "verdict": "not_distinguishable"}}],
-   "summary": "Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor, ama tek başına ROA'dan üstün değil.",
+   "summary": "Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor. Sonraki yıl zararında tek başına ROA'dan zayıf; kârdan zarara geçiş ve iflasta ROA'dan ayırt edilemiyor (iflas sonucu 16 şirketteki 27 olaya dayanıyor).",
    "doc": "docs/olcumler/README.md §8"},
 
  "text_view": {                           // puansız; skora girmez
@@ -642,7 +645,18 @@ Yeni alanlar:
 - Sunucuda sabit bir özetten üretilir. Değerler `docs/olcumler/dogrulama-c.json` ile aynıdır;
   bir test bunu denetler.
 - İstek anında hesaplanmaz; deney sonuçları değişirse yalnızca bu özet güncellenir.
-- `applies` yalnızca finansal tanımlı (v3) skorlarda `true` olur.
+- `applies` yalnızca finansal tanımlı (v3) skorlarda `true` olur. `false` nedenleri, öncelik
+  sırasıyla:
+  1. eski (v2.x, metin bileşenli) kayıt: "Bu skor metin bileşenleri içeren eski yöntemle
+     hesaplandı; tarihsel test yalnızca finansal bileşenleri kapsar."
+  2. toplam hesaplanamadı (`total: null`) veya skor yok;
+  3. finans sektörü (SIC 6000–6799, `scoring.applicability` → `"limited"`): "Tarihsel test
+     finans, sigorta ve gayrimenkul şirketlerini (SIC 6000–6799) kapsamadı; sonuçlar bu
+     şirkete uygulanmaz." SIC bilinmiyorsa bu neden uygulanmaz.
+- `outcomes[].events_firm_years` sonuç düzeyindeki olay sayısıdır. Her AUC kendi kullanılabilir
+  örnekleminde (o göstergenin hesaplanabildiği firma-yıllarında) hesaplanır; bu yüzden olay sayısı
+  karşılaştırmaya göre biraz değişebilir (ör. `loss_next_year` için skor-ROA karşılaştırmasında
+  376 olay).
 - `verdict` kuralı: güven aralığı tamamen 0'ın üstündeyse `"better"`, tamamen altındaysa
   `"worse"`, 0'ı içeriyorsa `"not_distinguishable"`.
 - Altman Z″ ve Piotroski karşılaştırmaları yanıta girmez; ayrıntı `doc`'tadır. Bu karşılaştırmalar
@@ -683,6 +697,13 @@ Yeni alanlar:
 - `not_evaluated`: kuralın girdilerinden biri yok veya skorun dönemiyle eşleşmiyor (v1.9
   netleştirmesi: "o kural sessizce atlanır"). Artık sessiz değildir, listede görünür.
 - `restated_data` yıllık dayanakta değerlendirilemez ve `not_evaluated` olur.
+- `restated_data: "clear"` yalnızca "skorun TTM parçalarında yeniden düzenleme bulunmadı"
+  demektir. Çekirdek kalemlerden hiçbirinin TTM parçası (`derived_from`) incelenemediyse (TTM
+  kurulamamış veya yıllığa düşmüş kalemler) durum `not_evaluated` olur. Kısmi inceleme
+  (bazı kalemlerin parçaları) `clear` sayılabilir.
+- `low_coverage`: kapsam skorun kendi 85 ağırlığına göredir ve `COVERAGE_HIGH = 0.85` korunur.
+  Bu yüzden 15 ağırlıklı tek bir bileşenin eksikliği bile 70 / 85 ≈ 0,82 kapsam verir;
+  `low_coverage` önem derecesi `"high"`, `level` `"low"` olur.
 - `caveats` aynen kalır (tetiklenenlerin ayrıntısı); `checks` yalnızca kapsamı gösterir.
 - Eski kayıtlarda `checks` yoktur.
 
