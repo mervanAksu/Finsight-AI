@@ -278,7 +278,7 @@ MODEL_C = {
     "EXMP": {"computed_at": "2026-12-02T13:05:00Z", "tone_model": "ProsusAI/finbert", "similarity": 0.81,
              "not_evaluated": ["large_asset_change"]},
     "HRBR": {"computed_at": "2026-12-01T08:40:00Z", "tone_model": "lm-lexicon-v1", "similarity": 0.74,
-             "not_evaluated": []},
+             "not_evaluated": [], "missing": ["liquidity"]},  # kapsam 70/85 (coverage < 1)
     "QNTA": {"computed_at": "2026-11-30T17:20:00Z", "tone_model": "ProsusAI/finbert", "similarity": 0.88,
              "not_evaluated": ["restated_data", "large_asset_change"]},
     "CDRW": {"computed_at": "2026-12-03T10:15:00Z", "tone_model": "ProsusAI/finbert", "similarity": None,
@@ -312,13 +312,15 @@ def _v3_explanation(comps: list[dict], used: int, score: dict) -> str:
         text += (f" Veri dayanağı: {as_of} tarihinde biten son on iki ay (TTM){src}." if score.get("basis") == "ttm"
                  else f" Veri dayanağı: {as_of} tarihinde biten mali yıl{src}.")
     text += " " + TEXT_EXCLUDED_SENTENCE
-    text += (f" Ağırlıklar ve eşikler (sürüm {V3_WEIGHTS}) doğrulanmış bir model değil, başlangıç "
+    text += (f" Ağırlıklar ve eşikler (sürüm {V3_WEIGHTS}) optimize edilmiş bir model değil, başlangıç "
              "önerisidir; bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir.")
     return text
 
 
-def _v3_reliability(total: float, filing: dict | None, not_evaluated: list[str]) -> dict:
+def _v3_reliability(total: float, filing: dict | None, not_evaluated: list[str], used: int = 85,
+                    missing: list[str] | None = None) -> dict:
     """Kurgusal mc-v2 ölçümü: aralık, bant dağılımı, en yakın sınır, uyarılar ve kontroller."""
+    coverage, missing = used / 85, missing or []
     band = _band(total)
     low, high = round(total - 3.1, 1), round(total + 2.6, 1)
     edge = min(EDGES, key=lambda e: abs(total - e))
@@ -330,6 +332,13 @@ def _v3_reliability(total: float, filing: dict | None, not_evaluated: list[str])
                                     "uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı "
                                     "değiştirebilir."),
                         "evidence": {"total": total, "edge": edge, "distance": dist}, "source": filing})
+    if coverage < 1:
+        caveats.insert(0, {"code": "low_coverage", "severity": "high" if coverage < 0.85 else "medium",
+                           "message": (f"Skor eksik bileşenlerle hesaplandı (kullanılan ağırlık %{_dec(coverage * 100)}); "
+                                       "eksik bileşenlerin ağırlığı kalanlara dağıtıldı."),
+                           "evidence": {"coverage": round(coverage, 4), "used_weight": used, "total_weight": 85,
+                                        "missing_components": missing},
+                           "source": filing})
     triggered = {c["code"] for c in caveats}
     checks = [{"code": c, "status": "triggered" if c in triggered else
                "not_evaluated" if c in not_evaluated else "clear"} for c in CHECK_CODES]
@@ -341,7 +350,8 @@ def _v3_reliability(total: float, filing: dict | None, not_evaluated: list[str])
         i = BANDS.index(band)
         other = BANDS[i + 1] if total < edge and i < 3 else BANDS[max(0, i - 1)]
         distribution[other] = round(1 - stability, 3)
-    level = "low" if stability < 0.7 else ("high" if not caveats else "medium")
+    level = ("low" if stability < 0.7 or coverage < 0.85 or any(c["severity"] == "high" for c in caveats)
+             else ("high" if not caveats else "medium"))
     high_n = sum(c["severity"] == "high" for c in caveats)
     med_n = sum(c["severity"] == "medium" for c in caveats)
     skipped = sum(c["status"] == "not_evaluated" for c in checks)
@@ -401,6 +411,15 @@ def _to_v3(ticker: str, d: dict, score_key: str, overview_key: str) -> None:
     spec = MODEL_C[ticker]
     score, overview = d[score_key], d[overview_key]
     comps = [c for c in score["components"] if c["key"] in FINANCIAL_KEYS]
+    for c in comps:
+        if c["key"] in spec.get("missing", ()):
+            # Kapsamı eksik örnek: bileşen hesaplanamadı (göstergeler veri yok)
+            c.update({"available": False, "score": None,
+                      "explanation": "Hesaplanamadı: " + "; ".join(
+                          f"{i['label']} hesaplanamadı (veri yok)" for i in c["indicators"])
+                      + "; bileşen skora katılmadı."})
+            for i in c["indicators"]:
+                i.update({"value": None, "points": None, "display": "—", "reason": "veri yok"})
     avail = [c for c in comps if c["available"] and c["score"] is not None]
     used = sum(c["weight"] for c in avail)
     total = round(sum(c["weight"] * c["score"] for c in avail) / used, 1) if used >= 50 else None
@@ -414,7 +433,8 @@ def _to_v3(ticker: str, d: dict, score_key: str, overview_key: str) -> None:
         "validation": _validation(score, total is not None, None if total is not None else REASON_VALIDATION_NO_TOTAL),
         "text_view": _text_view(d, overview, spec),
     })
-    score["reliability"] = _v3_reliability(total, score.get("as_of_filing"), spec["not_evaluated"])
+    score["reliability"] = _v3_reliability(total, score.get("as_of_filing"), spec["not_evaluated"], used,
+                                           [c["key"] for c in comps if not c["available"]])
     if overview.get("score"):
         overview["score"].update({k: score[k] for k in ("total", "band", "coverage", "used_weight", "total_weight",
                                                          "computed_at", "validation", "text_view", "reliability")})

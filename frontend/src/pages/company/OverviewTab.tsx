@@ -317,8 +317,9 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
   const contrib = (c: ScoreComponent) => (c.available && c.score !== null && wsum > 0 ? (c.weight * c.score) / wsum : null);
   // Kaybedilen puan = ağırlık payı × (100 − puan). Toplamla tutarlı olsun diye (katkı + kayıp = pay ×
   // 100) pay, hesaplanabilen bileşenlerin ağırlığına göre alınır; tam kapsamda w / total_weight ile aynıdır.
+  // Toplam üretilmediyse (kullanılan ağırlık < 50) kayıp anlamsızdır: gösterilmez.
   const lost = (c: ScoreComponent) =>
-    c.available && c.score !== null && wsum > 0 ? (c.weight / wsum) * (100 - c.score) : null;
+    data.total !== null && c.available && c.score !== null && wsum > 0 ? (c.weight / wsum) * (100 - c.score) : null;
   const losses = comps.map((c) => ({ c, v: lost(c) })).filter((x): x is { c: ScoreComponent; v: number } => x.v !== null);
   const maxLoss = losses.reduce<{ c: ScoreComponent; v: number } | null>((m, x) => (x.v > 0.05 && (!m || x.v > m.v) ? x : m), null);
   const labelToKey = new Map(comps.map((c) => [c.label, c.key]));
@@ -441,6 +442,9 @@ function ScoreBreakdown({ data, analyzed }: { data: ScoreResponse; analyzed: boo
         </tfoot>
       </table>
       </div>
+      {data.total !== null && data.coverage != null && data.coverage < 1 && (
+        <p className="panel-foot loss-foot">{t("overview.lostRedistributed")}</p>
+      )}
       {maxLoss && (
         <p className="panel-foot loss-foot">
           {t("overview.maxLossNote", { c: componentLabel(lang, maxLoss.c.key, maxLoss.c.label), p: fmtPoints(maxLoss.v) })}

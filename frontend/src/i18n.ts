@@ -345,6 +345,7 @@ const tr = {
   "home.colLastFilingLegacy": "Son başvuru",
   "home.noScore": "Skor yok",
   "home.noScoreHint": "Analiz yapıldı ama toplam skor üretilmedi (kullanılabilen bileşen ağırlığı yetersiz).",
+  "home.noScoreStored": "Bu şirket için kayıtlı skor yok.",
   "home.colText": "Metin analizi",
   "home.textYes": "Yapıldı",
   "home.textNo": "Yapılmadı",
@@ -391,6 +392,7 @@ const tr = {
   "overview.colWeightHint": "Ağırlık payı: bileşen ağırlığı / toplam ağırlık ({total})",
   "overview.lostHint": "Kaybedilen puan = ağırlık payı × (100 − puan); hesaplanamayan bileşenin ağırlığı kalanlara dağıtılmış olarak.",
   "overview.maxLoss": "en çok",
+  "overview.lostRedistributed": "Kaybedilen puan, hesaplanabilen bileşenlerin ağırlığına göredir; eksik bileşenin ağırlığı kalanlara dağıtıldı.",
   "overview.maxLossNote": "En çok puan kaybettiren bileşen: {c} ({p} puan).",
   "overview.total": "Toplam",
   "overview.showCalc": "Hesap",
@@ -826,6 +828,7 @@ const en: Record<MsgKey, string> = {
   "home.colLastFilingLegacy": "Last filing",
   "home.noScore": "No score",
   "home.noScoreHint": "Analyzed, but no total score was produced (not enough component weight available).",
+  "home.noScoreStored": "No score is stored for this company.",
   "home.colText": "Text analysis",
   "home.textYes": "Done",
   "home.textNo": "Not run",
@@ -872,6 +875,7 @@ const en: Record<MsgKey, string> = {
   "overview.colWeightHint": "Weight share: component weight / total weight ({total})",
   "overview.lostHint": "Points lost = weight share × (100 − points), with the weight of components that could not be computed redistributed to the rest.",
   "overview.maxLoss": "most",
+  "overview.lostRedistributed": "Points lost are relative to the weight of the components that could be computed; the missing component's weight was redistributed.",
   "overview.maxLossNote": "Component losing the most points: {c} ({p} points).",
   "overview.total": "Total",
   "overview.showCalc": "Calculation",
@@ -1715,9 +1719,16 @@ export function scoreExplanation(
         "Text indicators (MD&A and risk section tone, risk change) do not enter the score; they are described separately in the unscored textual risk view. ",
     ],
     [
+      // Eski kayıtlar (v1.12 öncesi cümle): "doğrulanmış"
       /^Ağırlıklar ve eşikler \(sürüm ([^)]+)\) doğrulanmış bir model değil, başlangıç önerisidir; bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir\.\s*/,
       (m) =>
         `The weights and thresholds (version ${m[1]}) are a starting proposal, not a validated model; the band is for display only and is not a rating or investment advice. `,
+    ],
+    [
+      // Yeni kayıtlar: "optimize edilmiş"
+      /^Ağırlıklar ve eşikler \(sürüm ([^)]+)\) optimize edilmiş bir model değil, başlangıç önerisidir; bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir\.\s*/,
+      (m) =>
+        `Weights and thresholds (version ${m[1]}) are not an optimized model but a starting proposal; the band is for display only and is not a rating or investment advice. `,
     ],
   ];
   let rest = text.trim();

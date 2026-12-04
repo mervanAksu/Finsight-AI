@@ -288,10 +288,15 @@ def compute_and_save_score(session: Session, company_id: int, *,
     dynamic = repo.load_dynamic(session, company_id, facts)
     ratios, score = score_company(facts, None, dynamic=dynamic)
     company = repo.load_company_by_id(session, company_id) or {}
-    try:  # metin sinyalleri skora girmez; okuma / hesap hatası yalnızca text_view'i etkiler
-        risk = repo.load_risk(session, company_id)
-        signals = text_signals_for(repo.load_sentiment_sections(session, company_id), risk)
-        score["text_view"] = text_view_for(session, signals, risk)
+    # Metin sinyalleri skora girmez; okuma / hesap hatası yalnızca text_view'i etkiler. Okumalar
+    # bir savepoint içinde yapılır: SQL hatasında yalnızca savepoint geri alınır, dış işlem
+    # kullanılabilir kalır (PostgreSQL'de "current transaction is aborted" önlenir) ve skor
+    # yine kaydedilir.
+    try:
+        with session.begin_nested():
+            risk = repo.load_risk(session, company_id)
+            signals = text_signals_for(repo.load_sentiment_sections(session, company_id), risk)
+            score["text_view"] = text_view_for(session, signals, risk)
     except Exception as exc:  # metin görünümü skoru kaydetmeyi engellemez
         log.warning("Metinsel risk görünümü hesaplanamadı (şirket %s): %s", company_id,
                     type(exc).__name__, exc_info=True)

@@ -446,7 +446,7 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
                         f" Veri dayanağı: {_iso_text(as_of)} tarihinde biten mali yıl"
                         f"{source}.")
     explanation += " " + NOTE_TEXT_EXCLUDED
-    explanation += (f" Ağırlıklar ve eşikler (sürüm {WEIGHTS_VERSION}) doğrulanmış bir model "
+    explanation += (f" Ağırlıklar ve eşikler (sürüm {WEIGHTS_VERSION}) optimize edilmiş bir model "
                     "değil, başlangıç önerisidir; bant gösterim içindir, derecelendirme "
                     "veya yatırım tavsiyesi değildir.")
 

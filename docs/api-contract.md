@@ -740,9 +740,15 @@ Yeni alanlar:
 
 **Skor kartı.**
 - Başlık: "Finansal sağlık skoru" / "Financial health score".
-- Bileşen tablosunda ağırlık pay olarak gösterilir.
-- Yeni "kaybedilen puan" sütunu: ağırlık payı × (100 − puan). En çok puan kaybettiren bileşen
-  vurgulanır.
+- Ağırlık sütunu = `w / total_weight` (ör. 25 / 85 = %29,4).
+- Yeni "kaybedilen puan" sütunu = `w / used_weight × (100 − puan)`; böylece bileşen katkıları
+  ile kayıpların toplamı 100 olur. En çok puan kaybettiren bileşen vurgulanır.
+- Kapsam < 1 iken kartta görünür not: kayıp hesaplanabilen ağırlığa göredir; eksik bileşenin
+  ağırlığı kalanlara dağıtıldı.
+- Toplam üretilmediyse (`total: null`) kayıp sütunu ve "en çok kaybettiren" vurgusu gösterilmez.
+- Toplam açıklamasının son cümlesi v3'te "Ağırlıklar ve eşikler (sürüm …) optimize edilmiş bir
+  model değil, başlangıç önerisidir; bant gösterim içindir, derecelendirme veya yatırım tavsiyesi
+  değildir." olur (eski kayıtlardaki "doğrulanmış bir model değil" cümlesi olduğu gibi kalır).
 
 **Tarihler satırı** (skor kartının üstünde):
 - Finansal dönem: `as_of_period` + `basis`, kaynak `as_of_filing.form` ve `filing_date`.
@@ -751,7 +757,7 @@ Yeni alanlar:
 
 **"Bu skor nasıl test edildi?"** (`validation`):
 - Tek satır özet ve açılır tablo: 3 sonuç, AUC ve ROA karşılaştırması.
-- `basis_note` varsa görünür.
+- `validation.basis_note` doluysa `applies` değerinden bağımsız gösterilir.
 
 **Metinsel risk görünümü** (skor kartının yanında ayrı kart, puansız):
 - Başlık: "Metinsel risk görünümü — skora dahil değil".

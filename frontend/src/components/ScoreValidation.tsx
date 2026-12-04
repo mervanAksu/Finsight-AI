@@ -45,7 +45,7 @@ export function ScoreValidation({ validation: v }: { validation: Validation | nu
           </span>
         </p>
       )}
-      {v.applies && v.basis_note && <p className="val-note">{serverReason(lang, v.basis_note)}</p>}
+      {v.basis_note && <p className="val-note">{serverReason(lang, v.basis_note)}</p>}
 
       <button
         type="button"

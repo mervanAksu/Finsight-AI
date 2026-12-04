@@ -217,3 +217,13 @@ def test_v22_reference_not_mutated_by_v3_spec():
     spec = copy.deepcopy(legacy.COMPONENTS[:5])
     assert compute_score(ratios, facts, None, components_spec=spec) == \
         compute_score(ratios, facts, None)
+
+
+def test_explanation_says_not_optimized_rather_than_not_validated():
+    """v3 açıklaması: "optimize edilmiş bir model değil" (aynı kartta tarihsel test sonuçları
+    gösterildiği için "doğrulanmış değil" çelişkili okunurdu). Eski v2.2 cümlesi değişmez."""
+    v3, v22 = _both(*CASES["full_june_fy"]())
+    tail = ("optimize edilmiş bir model değil, başlangıç önerisidir; bant gösterim içindir, "
+            "derecelendirme veya yatırım tavsiyesi değildir.")
+    assert tail in v3["explanation"] and "doğrulanmış bir model" not in v3["explanation"]
+    assert "doğrulanmış bir model değil" in v22["explanation"]

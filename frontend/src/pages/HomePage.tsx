@@ -170,7 +170,10 @@ function CompanyRow({ company }: { company: CompanyListItem }) {
           <ScoreMini total={company.score.total} band={company.score.band} />
         ) : company.analyzed ? (
           // Analiz edildi ama toplam skor yok (kullanılabilen ağırlık yetersiz): durum metinle söylenir.
-          <span className="muted no-score" title={t("home.noScoreHint")}>
+          <span
+            className="muted no-score"
+            title={company.score && company.score.total === null ? t("home.noScoreHint") : t("home.noScoreStored")}
+          >
             {t("home.noScore")}
           </span>
         ) : (

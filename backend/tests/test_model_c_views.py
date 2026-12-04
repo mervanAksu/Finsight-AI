@@ -287,3 +287,39 @@ def test_compute_and_save_score_survives_text_signals_error(monkeypatch):
     assert stored["text_view"]["status"] == "unavailable"
     assert stored["text_view"]["reason"].startswith(tv.REASON_TEXT_VIEW_ERROR_PREFIX + ": ")
     assert stored["reliability"]["status"] == "ok"
+
+
+def test_compute_and_save_score_rolls_back_savepoint_on_sql_error(monkeypatch):
+    """Metin okumasında gerçek SQL hatası: yalnızca savepoint geri alınır, dış işlem kullanılabilir
+    kalır ve skor kaydedilir (PostgreSQL'de "current transaction is aborted" riskine karşı)."""
+    pytest.importorskip("sqlalchemy")
+    from integration_support import memory_session_factory
+    from sqlalchemy import text
+    from sqlalchemy.exc import OperationalError
+
+    from finsight import jobs
+    from finsight import repository as repo
+
+    def broken_load_risk(session, company_id):
+        # savepoint içindeki yazma geri alınmalı; ardından gerçek bir SQL hatası
+        session.execute(text("UPDATE company SET name = 'Degisti' WHERE id = :i"),
+                        {"i": company_id})
+        session.execute(text("SELECT * FROM no_such_table"))
+        raise AssertionError("buraya ulaşılmamalı")
+
+    monkeypatch.setattr(jobs.repo, "load_risk", broken_load_risk)
+    factory = memory_session_factory()
+    cid = _seed(factory)
+    with factory() as s:
+        score = jobs.compute_and_save_score(s, cid)
+    with factory() as s:
+        stored = repo.load_latest_score(s, cid)
+        name = s.execute(text("SELECT name FROM company WHERE id = :i"), {"i": cid}).scalar()
+    assert score["total"] is not None and stored["total"] == score["total"]
+    assert stored["text_view"]["status"] == "unavailable"
+    assert stored["text_view"]["reason"].startswith(tv.REASON_TEXT_VIEW_ERROR_PREFIX + ": ")
+    assert stored["reliability"]["status"] == "ok"
+    assert name == "Example Corp"  # savepoint geri alındı
+    with pytest.raises(OperationalError):  # hata gerçekten SQL katmanından geliyor
+        with factory() as s:
+            s.execute(text("SELECT * FROM no_such_table"))
