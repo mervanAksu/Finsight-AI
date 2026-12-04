@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.11)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12 taslak)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -533,6 +533,244 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   aynıdır. Daha önce `"v2-2026-11-ttm"` ile kaydedilmiş skorlar olduğu gibi döner;
   `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
   `python -m finsight.reliability`.
+
+## v1.12 — Model C: finansal sağlık skoru + ayrı metinsel risk görünümü (TASLAK, onay bekliyor)
+
+Durum: **taslak**. Kod bu bölüm onaylanınca yazılır. Gerekçe:
+`docs/geri-bildirim-arastirma-raporu.md` §1–§3.
+
+Özet:
+- Toplam skor yalnızca finansal bileşenlerden hesaplanır. Bu tanım, tarihsel olarak test edilen
+  skordur (`docs/olcumler/README.md` §8; metin bileşenleri hariç).
+- Metin tonu ve risk değişimi skordan çıkar. Ayrı, puansız bir `text_view` alanında betimleyici
+  olarak döner.
+- Kullanıcı arayüzündeki "güvenilirlik" dili, ölçülen şeyi (yöntem seçimine duyarlılık)
+  söyleyecek biçimde değişir. Alan adları değişmez.
+
+Bu sürümde **değişmeyenler:**
+- finansal bileşenlerin göstergeleri, eşikleri ve ağırlıkları (25 / 20 / 15 / 15 / 10)
+- `lin` eşlemesi
+- bant sınırları (45 / 60 / 75)
+- kural tabanlı puanlar
+- TTM dayanağı (v2.2 kuralları)
+- `MIN_AVAILABLE_WEIGHT = 50` (mutlak; doğrulanan hesapla aynı)
+
+### Gerekçe ve FR eşlemesi
+
+- **FR-11** ("bileşenleri ve ağırlıkları görünür 100 puanlık finansal sağlık ve risk skoru"):
+  - Finansal sağlık bölümü 100 puanlık skor olarak kalır.
+  - Risk bölümü puansız metinsel risk görünümüne taşınır.
+  - Kabul ölçütü ("her alt bileşen ayrı puan ve gerekçeyle") skor bileşenleri için aynen geçerlidir.
+- Aşama 1 tasarım tablosundaki 7 bileşenli ağırlık dağılımından **bilinçli sapmadır**:
+  - Risk değişimi göstergesi yerel 10 şirketin 8'inde tabana (0 puan) yığılıyor.
+  - Metin bileşenleri finansal sonuçlara karşı doğrulanmadı.
+  - Ayrıntı: araştırma raporu §1.2 ve §2.1.
+- FR-08 (duygu analizi) ve FR-09 (risk karşılaştırması) değişmez. Sonuçları `text_view`'de ve
+  kendi sekmelerinde gösterilmeye devam eder.
+
+### Sürümler
+
+- `method_version`: `"v3-2026-12-ttm"`.
+- `weights_version`: `"v2-2026-12"`. Bileşen kümesi değişti, ağırlık değerleri değişmedi.
+- `reliability.method`: `"mc-v2"` (örnekleme kuralı aynı, yalnızca 5 bileşen üzerinde).
+
+### /score ve /overview.score
+
+- `components` yalnızca 5 bileşen içerir: `profitability`, `leverage`, `liquidity`,
+  `cash_quality`, `growth`.
+- `text_tone` ve `risk_change` bileşenleri ile `mdna_net_tone`, `risk_net_tone`, `risk_added`
+  göstergeleri v3 skorlarında **yoktur**.
+- `total_weight`: `85`. `used_weight`: hesaplanabilen bileşenlerin ham ağırlık toplamı.
+  `coverage = used_weight / 85`.
+  - Arayüz ağırlığı pay olarak gösterir: 25 / 85 = %29,4.
+  - Ağırlıklar 100'e yeniden ölçeklenip yuvarlanmaz. Yuvarlama, doğrulanan hesaptan küçük
+    sapmalar üretirdi.
+- `explanation`: toplamın 5 finansal bileşenden geldiğini ve metin göstergelerinin skora
+  girmediğini söyler.
+
+Yeni alanlar:
+
+```jsonc
+{"computed_at": "2026-12-02T13:05:00Z",   // skorun hesaplandığı an (kayıt zamanı, UTC)
+
+ "validation": {                          // tarihsel testin bu skora uygulanabilirliği
+   "applies": true,                       // false: eski (v2.x, metin bileşenli) kayıt
+   "reason": null,                        // applies=false ise Türkçe neden
+   "tested_definition": "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm",
+   "basis_tested": "annual",              // "annual" | "annual+ttm" (E3 sonrası)
+   "basis_note": "Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test edilmedi.",  // skor basis'i test edilmediyse dolu, değilse null
+   "sample": {"companies": 149, "firm_years": 887, "period": "FY2016–FY2023",
+              "note": "Rastgele seçilmiş 150 şirket; finans sektörü hariç; mikro ölçekli şirket ağırlıklı."},
+   "outcomes": [
+     {"key": "loss_next_year", "label": "Sonraki yıl zarar",
+      "auc": 0.824, "auc_ci": [0.781, 0.863], "events_firm_years": 377, "events_companies": 97,
+      "vs_roa": {"delta_auc": -0.059, "ci": [-0.094, -0.028],
+                 "verdict": "worse"}},         // "better" | "worse" | "not_distinguishable"
+     {"key": "profit_to_loss", "label": "Kârdan zarara geçiş",
+      "auc": 0.645, "auc_ci": [0.550, 0.728], "events_firm_years": 69, "events_companies": 54,
+      "vs_roa": {"delta_auc": 0.046, "ci": [-0.051, 0.138], "verdict": "not_distinguishable"}},
+     {"key": "bankruptcy_24m", "label": "24 ay içinde iflas",
+      "auc": 0.775, "auc_ci": [0.685, 0.850], "events_firm_years": 27, "events_companies": 16,
+      "vs_roa": {"delta_auc": 0.070, "ci": [-0.008, 0.164], "verdict": "not_distinguishable"}}],
+   "summary": "Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor, ama tek başına ROA'dan üstün değil.",
+   "doc": "docs/olcumler/README.md §8"},
+
+ "text_view": {                           // puansız; skora girmez
+   "status": "ok",                        // "ok" | "unavailable"
+   "reason": null,                        // unavailable ise Türkçe neden
+   "in_score": false,                     // her zaman false (v3)
+   "validated": false,                    // metin göstergeleri finansal sonuçlara karşı test edilmedi
+   "note": "Metin göstergeleri skora dahil değildir. Rapor dilini betimler; riskin arttığını veya azaldığını tek başına göstermez.",
+   "tone": {                              // yoksa null
+     "model": "ProsusAI/finbert",
+     "mdna_net_tone": 0.08, "mdna_filing": {"form": "10-Q", "accession_no": "…", "filing_date": "2026-10-28"},
+     "risk_net_tone": -0.52, "risk_filing": {"form": "10-K", "accession_no": "…", "filing_date": "2026-07-30"}},
+   "risk_change": {                       // iki 10-K yoksa null
+     "old_filing": {"form": "10-K", "accession_no": "…", "filing_date": "2025-07-30"},
+     "new_filing": {"form": "10-K", "accession_no": "…", "filing_date": "2026-07-30"},
+     "counts": {"added": 24, "removed": 6, "modified": 43, "unchanged": 64},
+     "new_paragraphs": 131,               // added + modified + unchanged
+     "old_paragraphs": 113,               // removed + modified + unchanged
+     "shares": {"added": 0.183,           // added / new_paragraphs
+                "modified": 0.328,        // modified / new_paragraphs
+                "removed": 0.053},        // removed / old_paragraphs
+     "section_similarity": 0.81,          // iki risk bölümünün bütün olarak benzerliği (0–1); hesaplanamadıysa null
+     "similarity_method": "tfidf-cosine-v1"}}}
+```
+
+`validation`:
+- Sunucuda sabit bir özetten üretilir. Değerler `docs/olcumler/dogrulama-c.json` ile aynıdır;
+  bir test bunu denetler.
+- İstek anında hesaplanmaz; deney sonuçları değişirse yalnızca bu özet güncellenir.
+- `applies` yalnızca finansal tanımlı (v3) skorlarda `true` olur.
+- `verdict` kuralı: güven aralığı tamamen 0'ın üstündeyse `"better"`, tamamen altındaysa
+  `"worse"`, 0'ı içeriyorsa `"not_distinguishable"`.
+- Altman Z″ ve Piotroski karşılaştırmaları yanıta girmez; ayrıntı `doc`'tadır. Bu karşılaştırmalar
+  keşifseldir ve çoklu karşılaştırma için düzeltilmedi.
+
+`text_view.risk_change.section_similarity`:
+- Eski ve yeni risk bölümleri, `risk_diff`'teki belirteçleme ile (1–2 gram TF-IDF, L2) tek
+  vektöre çevrilir; değer iki vektörün kosinüs benzerliğidir.
+- 1'e yakın değer metnin büyük ölçüde aynı kaldığını gösterir. Değer riskin yönünü göstermez.
+- Kaynak: Cohen, Malloy ve Nguyen (2020) benzerlik ölçüsü yaklaşımı (künye doğrulanacak).
+- Bölüm metinleri veritabanında (`filing_section.text`) saklandığı için SEC'e gitmeden hesaplanır.
+
+`text_view` analizde skorla birlikte hesaplanır ve skor kaydında saklanır (v1.9'daki
+`reliability` gibi, NFR-04).
+
+### /score.reliability (v1.9 alanları; değişiklikler)
+
+- Monte Carlo yalnızca 5 finansal bileşen üzerinde çalışır.
+- `fallback_tone_model` uyarısı v3 skorlarında üretilmez, çünkü ton skora girmez. Yedek modelle
+  ölçüldüğü `text_view.tone.model`'den görülür.
+- Yeni alan `checks`: tanımlı uyarı kontrollerinin tamamı, sabit sırayla.
+
+```jsonc
+{"checks": [
+  {"code": "financial_sector", "status": "clear"},          // "triggered" | "clear" | "not_evaluated"
+  {"code": "low_coverage", "status": "clear"},
+  {"code": "negative_equity_profitable", "status": "clear"},
+  {"code": "nonoperating_gain", "status": "clear"},
+  {"code": "nonoperating_loss", "status": "clear"},
+  {"code": "high_accruals", "status": "clear"},
+  {"code": "small_revenue_base", "status": "clear"},
+  {"code": "large_asset_change", "status": "not_evaluated"},  // girdisi yok / dönemi tutmuyor
+  {"code": "restated_data", "status": "clear"},
+  {"code": "near_band_edge", "status": "clear"}]}
+```
+
+`checks` kuralları:
+- `not_evaluated`: kuralın girdilerinden biri yok veya skorun dönemiyle eşleşmiyor (v1.9
+  netleştirmesi: "o kural sessizce atlanır"). Artık sessiz değildir, listede görünür.
+- `restated_data` yıllık dayanakta değerlendirilemez ve `not_evaluated` olur.
+- `caveats` aynen kalır (tetiklenenlerin ayrıntısı); `checks` yalnızca kapsamı gösterir.
+- Eski kayıtlarda `checks` yoktur.
+
+`level` kuralı ve alan adı değişmez. Değişen yalnızca arayüz metinleridir (aşağıda).
+
+### GET /api/companies — ek alan
+
+```jsonc
+{"last_periodic_filing_date": "2026-10-31"}   // en son 10-K / 10-Q (değişiklik başvuruları hariç); yoksa null
+```
+
+`last_filing_date` aynen kalır (8-K dahil en son başvuru).
+
+### /freshness — anlam netleştirmesi (şekil aynı)
+
+"Güncel" (`stale: false`), "analiz edilen en son 10-K/10-Q'dan yeni bir 10-K/10-Q yok" demektir.
+8-K'lar skoru etkilemez ve `stale` yapmaz (v1.4 kuralı). Arayüz bunu böyle yazar.
+
+### Eski skor kayıtları
+
+- v2.x yöntemiyle kaydedilmiş skorlar olduğu gibi döner (7 bileşen, `text_view: null`,
+  `validation.applies: false`). Neden: "Bu skor metin bileşenleri içeren eski yöntemle
+  hesaplandı; tarihsel test yalnızca finansal bileşenleri kapsar."
+- `/compare.score_notes` mevcut sürüm farkı notunu verir.
+- Yeniden hesaplama SEC'e gitmeden yapılır: `python -m finsight.reliability [TICKER …]`.
+  Veritabanındaki veriden v3 skor, `text_view` ve güvenilirlik hesaplanır; yeni kayıt yazılır.
+  Hugging Face paketi hazırlanmadan önce bu komut çalıştırılır.
+
+### /export.csv
+
+`section = score` satırları yalnızca 5 bileşeni içerir. `text_view` CSV'ye bu sürümde girmez.
+
+### Arayüz (TR / EN metinleri; alan adları değişmez)
+
+**Skor kartı.**
+- Başlık: "Finansal sağlık skoru" / "Financial health score".
+- Bileşen tablosunda ağırlık pay olarak gösterilir.
+- Yeni "kaybedilen puan" sütunu: ağırlık payı × (100 − puan). En çok puan kaybettiren bileşen
+  vurgulanır.
+
+**Tarihler satırı** (skor kartının üstünde):
+- Finansal dönem: `as_of_period` + `basis`, kaynak `as_of_filing.form` ve `filing_date`.
+- Hesaplandı: `computed_at`.
+- SEC'teki son periyodik rapor: freshness `sec_latest`. 8-K'lar için "skoru etkilemez" notu.
+
+**"Bu skor nasıl test edildi?"** (`validation`):
+- Tek satır özet ve açılır tablo: 3 sonuç, AUC ve ROA karşılaştırması.
+- `basis_note` varsa görünür.
+
+**Metinsel risk görünümü** (skor kartının yanında ayrı kart, puansız):
+- Başlık: "Metinsel risk görünümü — skora dahil değil".
+- `note` her zaman görünür.
+- Ton değerleri ve risk değişimi payları gösterilir; bant veya renkli iyi/kötü yorumu yoktur.
+
+**Yöntem duyarlılığı kartı** (eski "Skor güvenilirliği"):
+
+| Anahtar | TR | EN |
+| --- | --- | --- |
+| `rel.title` | Skorun yöntem seçimine duyarlılığı | Sensitivity to method choices |
+| `rel.lead` | Ağırlıklar ve eşikler farklı seçilseydi skor ne kadar değişirdi? Skorun doğru olma olasılığını göstermez. | How much would the score change under other weights and thresholds? This is not the probability that the score is correct. |
+| `rel.level` | Kararlılık ve kapsam | Stability and coverage |
+| `rel.interval` | Duyarlılık aralığı | Sensitivity range |
+| `rel.intervalNote` | {n} alternatif ağırlık / eşik seçiminin %{pct}'ı bu aralıkta; güven aralığı değildir | {pct}% of {n} alternative weight/threshold choices fall here; not a confidence interval |
+| `rel.stabilityNote` | alternatif seçimlerde bant '{band}' olarak kaldı | of alternative choices kept the '{band}' band |
+| `rel.caveats` | Tanımlı uyarı kontrolleri | Defined warning checks |
+| `rel.noCaveats` | Tanımlı {n} kontrolün hiçbiri tetiklenmedi ({m} kontrol veri yetersizliğinden değerlendirilemedi). Bu, skorun yanıltıcı olamayacağı anlamına gelmez: sektör, değerleme ve iş modeli farkları kontrol edilmez. | None of the {n} defined checks was triggered ({m} could not be evaluated for lack of data). This does not mean the score cannot mislead: sector, valuation and business-model differences are not checked. |
+
+- `rel.howNot` (güven aralığı değildir) kapalı bölümden çıkar ve kartın üstünde her zaman görünür.
+- Kontrol listesi açılır biçimde gösterilir: her kod için tek satır tanım ve durum.
+- `({m} …)` kısmı yalnızca m > 0 iken yazılır.
+- Sunucudaki `reliability.explanation` metni de "güven aralığı değildir" cümlesiyle başlar.
+
+### Kabul ölçütleri (uygulama için)
+
+1. **Doğrulanan hesapla birebir eşitlik.** Aynı girdiyle, v3 toplamı ile v2.2 `compute_score`'un
+   metin sinyalleri olmadan ürettiği toplam eşittir. Test, sentetik veriyle ve yerel
+   veritabanındaki 10 şirketle (salt okunur) yapılır.
+2. **Backtest çıktıları değişmez.** `backtest` / `bench_validity` kodu v3 bileşen listesiyle
+   aynı skoru üretir (§8 JSON'ları yeniden üretilmez; örnek firma-yıllarında eşitlik testi).
+3. `text_view`, metin analizi yoksa `status: "unavailable"` ve neden döner; iki 10-K yoksa
+   `risk_change: null`. `section_similarity` sentetik metinlerde: aynı metin 1,0, ortak kelimesi
+   olmayan metin 0.
+4. `validation` değerleri `dogrulama-c.json` ile eşittir (test). `verdict` kuralı testlidir.
+5. `checks` 10 kodu sabit sırayla içerir. Girdisi olmayan kural `not_evaluated` olur (test).
+6. Eski (v2.x) kayıt: 7 bileşen aynen, `text_view: null`, `validation.applies: false` (test).
+7. `ruff` temiz, tüm testler geçer. Yeni i18n metinleri `test_i18n_server_texts` kapsamında.
+   Arayüz ekran görüntüsüyle kontrol edilir (TR ve EN).
+8. İki bağımsız `code-reviewer` turu (finansal hesap, CLAUDE.md).
 
 ## v1.11 — Getirme ve "bulunamadı" (M-03 bulguları; davranış, yanıt şekli aynı)
 
