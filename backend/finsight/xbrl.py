@@ -336,6 +336,10 @@ REASON_TTM_NO_ANNUAL = "yıllık değer (A) yok"
 REASON_TTM_NO_YTD_CUR = "mali yıl başından bugüne (YTD) değeri yok"
 REASON_TTM_NO_YTD_PRIOR = "önceki yılın aynı YTD dönemi yok"
 REASON_TTM_NO_BALANCE = "10-Q bilanço değeri yok"
+# extract_ttm genel nedenleri (``result["reason"]``); metinler API'de görünür, değiştirilmez.
+REASON_TTM_NO_ANNUAL_DATA = "yıllık veri yok"
+REASON_TTM_NO_QUARTER = "son 10-K'dan sonra yayımlanmış 10-Q verisi yok"
+REASON_TTM_PARTS_MISSING = "TTM parçaları eksik"
 
 
 def _iso_date(value: str | None) -> date | None:
@@ -628,11 +632,11 @@ def extract_ttm(companyfacts: dict, annual: dict[str, list[dict]] | None = None,
     result: dict = {"annual_period": e_a, "as_of_period": None, "facts": {}, "reasons": {},
                     "reason": None}
     if e_a is None:
-        result["reason"] = "yıllık veri yok"
+        result["reason"] = REASON_TTM_NO_ANNUAL_DATA
         return result
     e_q = latest_quarter_end(companyfacts, e_a, unit)
     if e_q is None:
-        result["reason"] = "son 10-K'dan sonra yayımlanmış 10-Q verisi yok"
+        result["reason"] = REASON_TTM_NO_QUARTER
         return result
 
     us_gaap = companyfacts.get("facts", {}).get("us-gaap", {})
@@ -665,7 +669,7 @@ def extract_ttm(companyfacts: dict, annual: dict[str, list[dict]] | None = None,
     _derive_ttm_total_liabilities(us_gaap, out, reasons, unit)
 
     if not out:
-        result["reason"] = "TTM parçaları eksik"
+        result["reason"] = REASON_TTM_PARTS_MISSING
         result["reasons"] = reasons
         return result
     result.update(as_of_period=e_q, facts=out, reasons=reasons)
@@ -758,7 +762,7 @@ def build_dynamic(annual: dict[str, list[dict]], ttm: dict[str, list[dict]] | No
             if e_q is None or a_last is None:
                 reasons.pop(metric, None)  # hiç veri yok: "yıllığa düşüldü" denmez
             else:
-                why = reasons.get(metric) or "TTM parçaları eksik"
+                why = reasons.get(metric) or REASON_TTM_PARTS_MISSING
                 if stale:
                     reasons[metric] = reason_stale_annual(why, e_a, a_last["period_end"])
                 else:
