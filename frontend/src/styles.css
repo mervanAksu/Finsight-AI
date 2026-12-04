@@ -2094,6 +2094,40 @@ table {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
+/* v1.13 (FR-10, NFR-07): aranan kapsam. Bulunamadı iken belirgin, diğer modlarda dipnot. */
+.searched {
+  margin-top: 14px;
+  max-width: 900px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.searched p + p {
+  margin-top: 2px;
+}
+.searched-label {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.searched-item {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.searched.is-prominent {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--warning);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.searched.is-prominent .searched-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+.searched.is-prominent .searched-chunks {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
 .msg-meta {
   margin-top: 10px;
   color: var(--ink-3);
@@ -2439,6 +2473,76 @@ table {
   margin-top: 6px;
   color: var(--ink-3);
   font-size: 12.5px;
+}
+/* v1.13 (FR-15): yedi aşamalı ilerleme listesi; durum işaret + metinle de verilir. */
+.ingest-stages {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+.ingest-stage {
+  display: grid;
+  grid-template-columns: 18px minmax(0, max-content) minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+  color: var(--ink-2);
+}
+.ingest-stage-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  align-self: center;
+}
+.ingest-stage-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.ingest-stage-mark .pulse-dot {
+  display: inline-block;
+}
+.ingest-stage-detail {
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.ingest-stage.is-done .ingest-stage-mark {
+  color: var(--positive);
+}
+.ingest-stage.is-current {
+  color: var(--ink);
+}
+.ingest-stage.is-current .ingest-stage-name {
+  font-weight: 600;
+}
+.ingest-stage.is-current .ingest-stage-detail {
+  color: var(--ink-2);
+}
+.ingest-stage.is-pending {
+  color: var(--ink-3);
+}
+.ingest-stage.is-pending .ingest-stage-mark {
+  color: var(--rule-ctl);
+}
+.ingest-stage.is-skipped {
+  color: var(--ink-3);
+}
+.ingest-stage.is-skipped .ingest-stage-detail {
+  font-style: italic;
+}
+.ingest-stage.is-error {
+  color: var(--negative);
+}
+.ingest-stage.is-error .ingest-stage-name {
+  font-weight: 600;
+}
+.ingest-stage.is-error .ingest-stage-detail {
+  color: var(--negative);
 }
 .ingest-warnings {
   display: grid;

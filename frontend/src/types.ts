@@ -145,7 +145,28 @@ export interface Job {
   request_count: number;
   /** İşi durdurmayan adım uyarıları (sözleşmeye ek alan). */
   warnings?: string[];
+  /**
+   * v1.13: sabit aşama anahtarı (queued, sec_fetch, financials, documents, text_analysis, risk,
+   * score, done). Hata durumunda hatanın oluştuğu aşamada kalır. Eski işlerde null / yok.
+   */
+  stage?: JobStage | null;
+  /** v1.13: işin gerçek analyze değeri (çalışan iş döndürüldüyse istekten farklı olabilir). */
+  analyze?: boolean;
+  /** v1.13: yalnızca status="done" iken dolu; iş boyunca hiç girilmemiş aşamalar. */
+  skipped_stages?: string[];
 }
+
+/** v1.13: /jobs/{id}.stage değerleri; bilinmeyen anahtar gelirse string olarak kalır. */
+export type JobStage =
+  | "queued"
+  | "sec_fetch"
+  | "financials"
+  | "documents"
+  | "text_analysis"
+  | "risk"
+  | "score"
+  | "done"
+  | (string & {});
 
 // GET /api/companies/{ticker}/freshness (v1.4, Aşama 4 §4)
 export interface FilingBrief {
@@ -538,6 +559,20 @@ export interface AskResponse {
   advice_refused: boolean;
   /** Ör. farklı gömme modeli (yeniden analiz), LLM cevabı alınamadı / kesildi, günlük sınır. */
   warning?: string | null;
+  /** v1.13: aranan kapsam (bölümler, belgeler, parça sayısı); eski sunucuda yok. */
+  searched?: AskSearched | null;
+}
+
+/** v1.13 (FR-10, NFR-07): /ask yanıtında aranan bölümler ve belgeler. */
+export interface AskSearched {
+  /** Sabit sıra: 1A, 7, 2; bilinmeyen kod sonda. */
+  sections: { code: string; title: string | null }[];
+  /** Parçaları aranan başvurular, yeniden eskiye. */
+  documents: FilingBrief[];
+  /** Aranan (gömme modeliyle uyumlu) parça sayısı. */
+  chunks: number;
+  /** Soruya en yakın kaç parçanın getirildiği. */
+  top_k: number;
 }
 
 // GET /api/compare

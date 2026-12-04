@@ -3,14 +3,22 @@
 // (satır içi onay olarak kullanılır).
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { LuCheck, LuCircleAlert, LuPlay, LuRefreshCw, LuTriangleAlert, LuX } from "react-icons/lu";
+import { LuCheck, LuCircle, LuCircleAlert, LuMinus, LuPlay, LuRefreshCw, LuTriangleAlert, LuX } from "react-icons/lu";
 import { fmtNumber, fmtPercent } from "../format";
-import { useI18n } from "../i18n";
+import { serverReason, useI18n } from "../i18n";
+import type { MsgKey } from "../i18n";
 import type { Job } from "../types";
 import { ApiError, api } from "../api";
 import { cx, errorHint, errorMessage, errorTitle } from "./ui";
 
 const POLL_MS = 900;
+
+// v1.13 (FR-15): /jobs/{id}.stage sırası; "queued" listede satır değildir (hiçbiri başlamadı).
+const STAGES = ["sec_fetch", "financials", "documents", "text_analysis", "risk", "score", "done"] as const;
+type StageKey = (typeof STAGES)[number];
+/** Sunucu analyze=false iken kesin atlanan aşamalar. */
+const TEXT_STAGES: readonly StageKey[] = ["documents", "text_analysis", "risk"];
+type StageState = "done" | "current" | "error" | "pending" | "skipped";
 
 type Phase =
   | { kind: "idle" }
@@ -18,6 +26,13 @@ type Phase =
   | { kind: "polling"; job: Job | null; jobId: number }
   | { kind: "done"; job: Job }
   | { kind: "error"; message: string; job: Job | null; title?: string; hint?: string | null; retryAt?: number | null };
+
+const STAGE_STATE_KEY: Record<Exclude<StageState, "skipped">, MsgKey> = {
+  done: "ingest.stageStateDone",
+  current: "ingest.stageStateCurrent",
+  error: "ingest.stageStateError",
+  pending: "ingest.stageStatePending",
+};
 
 export function IngestPanel({
   ticker,
@@ -51,7 +66,7 @@ export function IngestPanel({
   startLabel?: string;
   className?: string;
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const onDoneRef = useRef(onDone);
   onDoneRef.current = onDone;
@@ -144,6 +159,27 @@ export function IngestPanel({
 
   const warnings = job?.warnings ?? [];
 
+  // v1.13: "Atlandı" yalnızca sunucunun `skipped_stages` listesindekiler (arayüz tahmin etmez).
+  // Mevcut aşamadan öncekiler, yoklamada görülmemiş olsalar da tamamlanmış sayılır.
+  const stage = job?.stage ?? null;
+  const stageIdx = stage ? STAGES.indexOf(stage as StageKey) : -1;
+  const skipped = new Set(job?.skipped_stages ?? []);
+  // Kuyrukta (veya bilinmeyen aşamada) hata: liste gösterilmez, yalnızca hata metni (Ö2).
+  const queuedError = phase.kind === "error" && stageIdx < 0;
+  const showStages = job !== null && stage !== null && (stage === "queued" || stageIdx >= 0) && !queuedError;
+  const stageState = (key: StageKey, i: number): StageState => {
+    const finished = phase.kind === "done" || job?.status === "done";
+    // Done: `skipped_stages` kesin kaynak.
+    if (finished) return skipped.has(key) ? "skipped" : "done";
+    // Sürerken: sunucunun analyze=false değeri metin aşamalarının atlanacağını kesin söyler
+    // (panel prop'u değil). Skor belirsiz kalır; aşağıdaki genel kurala uyar.
+    if (job?.analyze === false && TEXT_STAGES.includes(key)) return "skipped";
+    if (skipped.has(key)) return "skipped";
+    if (i < stageIdx) return "done";
+    if (i === stageIdx) return phase.kind === "error" ? "error" : "current";
+    return "pending";
+  };
+
   return (
     <div className={cx("ingest", phase.kind !== "idle" && "is-active", className)}>
       <div className="ingest-head">
@@ -213,8 +249,48 @@ export function IngestPanel({
               style={{ width: `${Math.max(2, progress * 100)}%` }}
             />
           </div>
+          {showStages && (
+            <ol className="ingest-stages" aria-label={t("ingest.stagesLabel")}>
+              {STAGES.map((key, i) => {
+                const st = stageState(key, i);
+                const detail =
+                  st === "error"
+                    ? phase.kind === "error"
+                      ? serverReason(lang, phase.message)
+                      : null
+                    : st === "current" && job?.step
+                      ? serverReason(lang, job.step)
+                      : null;
+                return (
+                  <li
+                    key={key}
+                    className={cx("ingest-stage", `is-${st}`)}
+                    aria-current={st === "current" ? "step" : undefined}
+                  >
+                    <span className="ingest-stage-mark" aria-hidden="true">
+                      {st === "done" && <LuCheck />}
+                      {st === "error" && <LuCircleAlert />}
+                      {st === "current" && <span className="pulse-dot" />}
+                      {st === "pending" && <LuCircle />}
+                      {st === "skipped" && <LuMinus />}
+                    </span>
+                    <span className="ingest-stage-name">{t(`ingest.stage.${key}` as MsgKey)}</span>
+                    {st === "skipped" ? (
+                      <span className="ingest-stage-detail">{t("ingest.stageSkipped")}</span>
+                    ) : (
+                      <span className="sr-only">{t(STAGE_STATE_KEY[st])}</span>
+                    )}
+                    {detail && <span className="ingest-stage-detail">{detail}</span>}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
           <div className="ingest-meta">
-            <span>{phase.kind === "error" ? phase.message : (job?.step ?? "…")}</span>
+            {/* Aşama listesi varken step / hata metni ilgili satırda gösterilir. */}
+            <span>
+              {showStages ? "" : phase.kind === "error" ? serverReason(lang, phase.message) : (job?.step ?? "…")}
+            </span>
             {job && job.request_count > 0 && <span>{t("ingest.requests", { n: fmtNumber(job.request_count) })}</span>}
           </div>
           {phase.kind === "error" && phase.hint && <p className="state-hint ingest-hint">{phase.hint}</p>}

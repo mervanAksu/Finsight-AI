@@ -41,9 +41,16 @@ ağırlık 85, `computed_at`, `validation`, `text_view`, `reliability.checks`; E
 `validation.applies: false`, `reliability.checks` yok. `/companies` `last_periodic_filing_date`
 döner. `--no-score NVLT,…`: analiz edilmiş ama toplam skoru üretilmemiş şirket ("Skor yok").
 
-Soru-Cevap: soruda "bulunamadı"/"kripto" → `not_found`, "alıntı" → `extractive`, "gömme" →
+Soru-Cevap: soruda "bulunamadı"/"kripto"/"crypto" → `not_found`, "alıntı" → `extractive`, "gömme" →
 `warning` alanı; "almalı mıyım" gibi tavsiye soruları → `advice_refused: true` ve cevabın başında
 sabit ret cümlesi. Metin analizi yapılmamış şirkette her soru `not_found` döner.
+v1.13: her /ask yanıtında `searched` (aranan bölümler / belgeler; metin analizi yoksa veya "gömme"
+sorusunda boş kapsam); bulunamadı cümlesi kapsamlıdır. /jobs yanıtında `stage` (queued → sec_fetch →
+financials → documents → text_analysis → risk → score → done; analyze=false işte metin aşamaları
+atlanır; LMNR / ORVB / PLSD / EXMR işi `sec_fetch` aşamasında hata ile biter). İş yanıtında
+`analyze` ve `skipped_stages` (yalnızca done iken; analiz edilmemiş şirkette analyze=false işi
+`score`'a da girmez). Parça yoksa bulunamadı yerine "aranabilecek ... metin yok" cümlesi.
+Senaryolar: `--job-analyze-false CDRW` ("atlandı" listesi), `--queued-error CDRW` (kuyrukta hata).
 """
 
 from __future__ import annotations
@@ -117,17 +124,55 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# v1.13: iş aşamaları (/jobs/{id}.stage) ve her aşamadaki step metni (backend jobs.py sırası).
+ANALYZE_PLAN = (
+    ("sec_fetch", "Şirket bilgileri alınıyor (submissions)"),
+    ("sec_fetch", "XBRL finansal verileri çekiliyor (companyfacts)"),
+    ("financials", "Finansal veriler kaydediliyor; oranlar hesaplanıyor"),
+    ("documents", "10-K belgeleri indiriliyor"),
+    ("text_analysis", "Bölümler ayıklanıyor (Item 1A, Item 7)"),
+    ("text_analysis", "Duygu analizi (10-K 2025)"),
+    ("text_analysis", "Gömme vektörleri oluşturuluyor"),
+    ("risk", "Risk bölümleri karşılaştırılıyor"),
+    ("score", "Skor hesaplanıyor"),
+)
+# analyze=false: documents, text_analysis, risk atlanır; şirket analiz edilmemişse score da.
+FINANCIAL_PLAN = (
+    ("sec_fetch", "Şirket bilgileri alınıyor (submissions)"),
+    ("sec_fetch", "XBRL finansal verileri çekiliyor (companyfacts)"),
+    ("financials", "Finansal veriler kaydediliyor; oranlar hesaplanıyor"),
+    ("score", "Skor hesaplanıyor"),
+)
+PLAN_STAGES = ("sec_fetch", "financials", "documents", "text_analysis", "risk", "score")
+# Senaryo bayrakları (main): --job-analyze-false, --queued-error
+JOB_ANALYZE_FALSE: set[str] = set()
+QUEUED_ERROR: set[str] = set()
+SHUTDOWN_JOB_ERROR = "Sunucu kapatıldığı için iş başlamadan iptal edildi; tekrar başlatın."
+
+
+def job_plan(job: dict) -> tuple:
+    if job["analyze"]:
+        return ANALYZE_PLAN
+    return FINANCIAL_PLAN if job.get("was_full") else FINANCIAL_PLAN[:-1]
+
+
 def job_view(job: dict) -> dict:
-    """İşin anlık durumunu geçen süreye göre hesaplar."""
+    """İşin anlık durumunu geçen süreye göre hesaplar (v1.13: `stage` dahil)."""
     elapsed = time.time() - job["t0"]
     ticker = job["ticker"]
-    steps = META["ingest_steps"] if job["analyze"] else META["financial_steps"]
+    plan = job_plan(job)
     has_data = ticker in DATA
-    view = {"id": job["id"], "ticker": ticker, "status": "running", "step": None,
+    view = {"id": job["id"], "ticker": ticker, "status": "running", "stage": None, "step": None,
             "progress": 0.0, "error": None, "started_at": job["started_at"], "finished_at": None,
-            "request_count": 0, "warnings": []}
-    if elapsed < 0.8:
-        view.update(status="queued", step="Sırada bekliyor", progress=0.0)
+            "request_count": 0, "warnings": [], "analyze": job["analyze"], "skipped_stages": []}
+    if ticker in QUEUED_ERROR and elapsed >= 1.5:
+        # Ö2: iş kuyruktayken kapatıldı (sunucu kapanışı); stage queued kalır
+        job.setdefault("finished_at", now_iso())
+        view.update(status="error", stage="queued", step="Sırada bekliyor", progress=0.0,
+                    error=SHUTDOWN_JOB_ERROR, finished_at=job["finished_at"])
+        return view
+    if elapsed < 0.8 or ticker in QUEUED_ERROR:
+        view.update(status="queued", stage="queued", step="Sırada bekliyor", progress=0.0)
         return view
     frac = min(1.0, (elapsed - 0.8) / JOB_SECONDS)
     if frac >= 0.5:
@@ -138,7 +183,9 @@ def job_view(job: dict) -> dict:
             if STATE.get(ticker, "none") == "none":
                 STATE[ticker] = "empty"
         job.setdefault("finished_at", now_iso())
-        view.update(status="error", step=steps[min(2, len(steps) - 1)], progress=0.34,
+        # Hata aşaması korunur (sözleşme v1.13): XBRL verisi çekilirken (sec_fetch)
+        stage, step = plan[1]
+        view.update(status="error", stage=stage, step=step, progress=0.34,
                     error="Demo modunda bu şirket için örnek veri yok; SEC'e bağlanılmadı.",
                     finished_at=job["finished_at"], request_count=6)
         return view
@@ -150,12 +197,44 @@ def job_view(job: dict) -> dict:
             elif STATE.get(ticker) != "full":
                 STATE[ticker] = "fin"
         job.setdefault("finished_at", now_iso())
-        view.update(status="done", step="Tamamlandı", progress=1.0, finished_at=job["finished_at"],
-                    request_count=27 if job["analyze"] else 9)
+        entered = {st for st, _ in plan}
+        view.update(status="done", stage="done", step="Tamamlandı", progress=1.0,
+                    finished_at=job["finished_at"], request_count=27 if job["analyze"] else 9,
+                    skipped_stages=[st for st in PLAN_STAGES if st not in entered])
         return view
-    idx = min(len(steps) - 1, int(frac * len(steps)))
-    view.update(step=steps[idx], progress=round(frac, 3), request_count=int(3 + frac * 24))
+    idx = min(len(plan) - 1, int(frac * len(plan)))
+    stage, step = plan[idx]
+    view.update(stage=stage, step=step, progress=round(frac, 3), request_count=int(3 + frac * 24))
     return view
+
+
+ADVICE_NOT_FOUND_ANSWER = ("FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili bilgi, aranan "
+                           "bölümlerde soruya en yakın bulunan pasajlarda yer almıyor.")
+NO_TEXT_ANSWER = "Bu şirket için aranabilecek analiz edilmiş rapor metni yok."
+ADVICE_NO_TEXT_ANSWER = ("FinSight AI yatırım tavsiyesi vermez. Bu şirket için aranabilecek analiz "
+                         "edilmiş rapor metni yok.")
+ASK_TOP_K = 5
+
+
+def searched_scope(ticker: str, compatible: bool = True) -> dict:
+    """v1.13 `/ask.searched`: aranan bölümler (1A, 7, 2) ve 10-K / 10-Q belgeleri (yeniden eskiye).
+
+    Metin analizi yoksa veya parçalar uyumsuz gömme modeliyle oluşturulmuşsa kapsam boştur.
+    """
+    d = DATA.get(ticker)
+    if not compatible or d is None or state_of(ticker) != "full":
+        return {"sections": [], "documents": [], "chunks": 0, "top_k": ASK_TOP_K}
+    hidden = pending_of(ticker)
+    docs = [f for f in d["filings"] if f["form"] in ("10-K", "10-Q") and f["accession_no"] not in hidden]
+    docs.sort(key=lambda f: f["filing_date"], reverse=True)
+    sections = [{"code": "1A", "title": "Risk Faktörleri"},
+                {"code": "7", "title": "Yönetimin Değerlendirmesi (MD&A)"}]
+    if any(f["form"] == "10-Q" for f in docs):
+        sections.append({"code": "2", "title": "Yönetimin Değerlendirmesi (MD&A)"})
+    return {"sections": sections,
+            "documents": [{k: f[k] for k in ("form", "filing_date", "report_date", "accession_no")}
+                          for f in docs],
+            "chunks": 140 * len(docs) + 12 * len(ticker), "top_k": ASK_TOP_K}
 
 
 def search_index() -> list[dict]:
@@ -618,8 +697,13 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                 jid = NEXT_JOB[0]
                 NEXT_JOB[0] += 1
+                if ticker in JOB_ANALYZE_FALSE:
+                    # Senaryo: sunucu analyze=false işi döndürür (çalışan iş istekten farklı olabilir)
+                    analyze, force = False, False
                 JOBS[jid] = {"id": jid, "ticker": ticker, "t0": time.time(), "started_at": now_iso(),
-                             "analyze": analyze, "force": force}
+                             "analyze": analyze, "force": force,
+                             # analiz edilmemiş şirkette analyze=false işi skor aşamasına girmez
+                             "was_full": STATE.get(ticker, "none") == "full"}
             self._json({"job_id": jid, "status": "queued"}, 202)
             return
         if len(parts) == 4 and parts[:2] == ["api", "companies"] and parts[3] == "ask":
@@ -830,13 +914,20 @@ class Handler(SimpleHTTPRequestHandler):
         emb_model = META["health"]["models"]["embedding"]
 
         def reply(answer: str, found: bool, sources: list, mode: str, model, extra_ms: int = 0,
-                  warning: str | None = None) -> None:
-            if advice:
-                answer = f"{META['advice_refusal']}\n\n{answer}"
+                  warning: str | None = None, compatible: bool = True) -> None:
+            scope = searched_scope(ticker, compatible)
+            if mode == "not_found" and scope["chunks"] == 0:
+                # v1.13 (Ö1): hiç parça aranmadıysa kapsam iddiası yok
+                answer = ADVICE_NO_TEXT_ANSWER if advice else NO_TEXT_ANSWER
+            elif advice:
+                # v1.13: tavsiye niyetli + bulunamadı → tek sabit cümle (ret + kapsamlı bulunamadı)
+                answer = (ADVICE_NOT_FOUND_ANSWER if mode == "not_found"
+                          else f"{META['advice_refusal']}\n\n{answer}")
             out = {"question": question, "answer": answer, "found": found, "sources": sources,
                    "mode": mode, "model": model,
                    "latency_ms": int((time.time() - t0) * 1000) + extra_ms,
-                   "advice_refused": advice, "disclaimer": DISCLAIMER}
+                   "advice_refused": advice, "disclaimer": DISCLAIMER,
+                   "searched": scope}
             if warning:
                 out["warning"] = warning
             self._json(out)
@@ -847,9 +938,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if "gömme" in low:
             reply(META["not_found_answer"], False, [], "not_found", emb_model,
-                  warning=META["embedding_mismatch_warning"])
+                  warning=META["embedding_mismatch_warning"], compatible=False)
             return
-        if "bulunamadı" in low or "kripto" in low:
+        if "bulunamadı" in low or "kripto" in low or "crypto" in low:
             reply(META["not_found_answer"], False, [], "not_found", emb_model)
             return
         entries = DATA[ticker]["ask"]
@@ -911,10 +1002,16 @@ def main() -> None:
                     help="/freshness uç noktası yokmuş gibi davran (v1.3 öncesi sunucu)")
     ap.add_argument("--reject", default="",
                     help="v1.5 hata yanıtları: ingest-429, ingest-503, ask-429, post-403 (virgülle)")
+    ap.add_argument("--job-analyze-false", default="",
+                    help="v1.13: bu tickerların işi analyze=false çalışır (\"atlandı\" senaryosu; virgülle)")
+    ap.add_argument("--queued-error", default="",
+                    help="v1.13: bu tickerların işi kuyruktayken hata ile kapanır (Ö2; virgülle)")
     ap.add_argument("--no-score", default="",
                     help="v1.12: bu şirketler analiz edilmiş ama toplam skoru yok gibi döner (virgülle)")
     args = ap.parse_args()
     NO_SCORE.update(x.strip().upper() for x in args.no_score.split(",") if x.strip())
+    JOB_ANALYZE_FALSE.update(x.strip().upper() for x in args.job_analyze_false.split(",") if x.strip())
+    QUEUED_ERROR.update(x.strip().upper() for x in args.queued_error.split(",") if x.strip())
     Handler.reject = frozenset(x.strip() for x in args.reject.split(",") if x.strip())
     Handler.no_freshness = args.no_freshness
     Handler.search_reason = args.search_local

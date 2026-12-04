@@ -485,6 +485,26 @@ const tr = {
   "tv.noTone": "Ton ölçümü yok.",
   "tv.unavailableTitle": "Metinsel risk görünümü yok",
   "tv.source": "{form}, {date}",
+  // v1.13 (FR-10, NFR-07): Soru-Cevap aranan kapsam
+  "ask.searchedLabel": "Aranan kapsam",
+  "ask.searchedSections": "Aranan bölümler",
+  "ask.searchedDocs": "Aranan belgeler",
+  "ask.searchedMore": "+{n} belge daha",
+  "ask.searchedChunks": "{n} parça arasında soruya en yakın {k} parça",
+  // v1.13 (FR-15): iş aşamaları
+  "ingest.stagesLabel": "Analiz aşamaları",
+  "ingest.stage.sec_fetch": "SEC verisi",
+  "ingest.stage.financials": "Finansallar",
+  "ingest.stage.documents": "Belgeler",
+  "ingest.stage.text_analysis": "Metin analizi",
+  "ingest.stage.risk": "Risk karşılaştırması",
+  "ingest.stage.score": "Skor",
+  "ingest.stage.done": "Tamamlandı",
+  "ingest.stageSkipped": "atlandı",
+  "ingest.stageStateDone": "tamamlandı",
+  "ingest.stageStateCurrent": "sürüyor",
+  "ingest.stageStateError": "hata",
+  "ingest.stageStatePending": "bekliyor",
 } as const;
 
 export type MsgKey = keyof typeof tr;
@@ -967,6 +987,24 @@ const en: Record<MsgKey, string> = {
   "tv.noTone": "No tone measurement.",
   "tv.unavailableTitle": "No textual risk view",
   "tv.source": "{form}, {date}",
+  "ask.searchedLabel": "Search scope",
+  "ask.searchedSections": "Searched sections",
+  "ask.searchedDocs": "Searched filings",
+  "ask.searchedMore": "+{n} more filings",
+  "ask.searchedChunks": "the {k} passages closest to the question out of {n}",
+  "ingest.stagesLabel": "Analysis stages",
+  "ingest.stage.sec_fetch": "SEC data",
+  "ingest.stage.financials": "Financials",
+  "ingest.stage.documents": "Filings",
+  "ingest.stage.text_analysis": "Text analysis",
+  "ingest.stage.risk": "Risk comparison",
+  "ingest.stage.score": "Score",
+  "ingest.stage.done": "Complete",
+  "ingest.stageSkipped": "skipped",
+  "ingest.stageStateDone": "done",
+  "ingest.stageStateCurrent": "in progress",
+  "ingest.stageStateError": "error",
+  "ingest.stageStatePending": "pending",
 };
 
 const DICTS: Record<Lang, Record<MsgKey, string>> = { tr, en };
@@ -1083,6 +1121,17 @@ export function bandLabel(lang: Lang, band: string | null | undefined): string {
 }
 export function sectionLabel(lang: Lang, code: string, fallback: string): string {
   return lang === "en" ? (SECTION_EN[code] ?? fallback) : fallback;
+}
+
+/**
+ * v1.13: "Aranan bölümler" satırı için kısa bölüm adı. Item 7 (10-K) ve Item 2 (10-Q) MD&A'dır
+ * ve tek "MD&A" olarak gösterilir; diğerleri `sectionLabel` ile.
+ */
+export function sectionShortLabel(lang: Lang, code: string, fallback: string | null): string {
+  if (code === "7" || code === "2") return "MD&A";
+  if (code === "1A") return lang === "en" ? "Risk Factors" : "Risk Faktörleri";
+  // Başlık yoksa (bilinmeyen kod, başlıksız parça) kod gösterilir.
+  return sectionLabel(lang, code, fallback ?? `Item ${code}`);
 }
 
 // ---- Oran formülleri (sunucu RATIO_DEFS.formula Türkçe; anahtar bazında EN karşılık) ----
@@ -1337,6 +1386,27 @@ const SERVER_TEXT_EN: Record<string, string> = {
     "This score was computed with the older method that includes text components; the historical test covers only the financial components.",
   "Toplam skor üretilmedi; tarihsel test sonuçları bu şirkete uygulanmaz.":
     "No total score was produced; the historical test results do not apply to this company.",
+  // rag.py (v1.13): kapsamlı "bulunamadı" cümleleri (sözleşme v1.13; tam eşleşme)
+  "Bu bilgi, aranan bölümlerde soruya en yakın bulunan pasajlarda yer almıyor. Raporun diğer bölümlerinde olmadığı anlamına gelmez.":
+    "This information is not in the passages closest to the question in the searched sections. This does not mean it is absent from other parts of the report.",
+  "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili bilgi, aranan bölümlerde soruya en yakın bulunan pasajlarda yer almıyor.":
+    "FinSight AI does not give investment advice. Information related to this question is not in the passages closest to the question in the searched sections.",
+  // Aranabilecek uyumlu parça yok (searched.chunks == 0; inceleme bulgusu Ö1)
+  "Bu şirket için aranabilecek analiz edilmiş rapor metni yok.":
+    "There is no analyzed report text to search for this company.",
+  "FinSight AI yatırım tavsiyesi vermez. Bu şirket için aranabilecek analiz edilmiş rapor metni yok.":
+    "FinSight AI does not give investment advice. There is no analyzed report text to search for this company.",
+  // repository.py: iş hata metinleri (kuyrukta / yarıda kapatılan iş)
+  "İş yarıda kaldı (sunucu yeniden başlatılmış olabilir); tekrar başlatın.":
+    "The job was interrupted (the server may have been restarted); start it again.",
+  "Sunucu kapatıldığı için iş başlamadan iptal edildi; tekrar başlatın.":
+    "The job was cancelled before it started because the server was shut down; start it again.",
+  // rag.py v1.13 öncesi cümleler: eski kayıtlarda / eski sunucuda görünür; çevirileri korunur.
+  "Bu bilgi işlenen raporlarda bulunamadı.": "This information was not found in the processed filings.",
+  "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili işlenen raporlarda bilgi bulunamadı.":
+    "FinSight AI does not give investment advice. No information related to this question was found in the processed filings.",
+  "FinSight AI yatırım tavsiyesi vermez; aşağıda yalnızca raporlarda yer alan bilgiler özetlenmiştir.":
+    "FinSight AI does not give investment advice; only information contained in the filings is summarized below.",
 };
 
 // text_view.REASON_TEXT_VIEW_ERROR_PREFIX: hesaplama hatasında "<önek>: <hata özeti>".

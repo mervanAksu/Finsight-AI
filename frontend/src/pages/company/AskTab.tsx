@@ -15,8 +15,8 @@ import {
 import { api } from "../../api";
 import { Disclaimer, Panel, cx, errorHint, errorMessage, errorTitle } from "../../components/ui";
 import { fmtDate, fmtNumber, fmtPercent } from "../../format";
-import { sectionLabel, useI18n } from "../../i18n";
-import type { AskResponse, AskSource } from "../../types";
+import { sectionLabel, sectionShortLabel, serverReason, useI18n } from "../../i18n";
+import type { AskResponse, AskSearched, AskSource } from "../../types";
 
 const MAX_LEN = 500;
 
@@ -188,7 +188,7 @@ export function AskTab({ ticker, analyzed }: { ticker: string; analyzed: boolean
 }
 
 function Answer({ response, turnId }: { response: AskResponse; turnId: number }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [highlight, setHighlight] = useState<number | null>(null);
   const sourceIds = new Set(response.sources.map((s) => s.n));
   const anchor = (n: number) => `src-${turnId}-${n}`;
@@ -259,13 +259,20 @@ function Answer({ response, turnId }: { response: AskResponse; turnId: number })
         <div className="notfound">
           <LuSearchX aria-hidden="true" />
           <div>
-            <p className="notfound-title">{response.answer}</p>
+            <p className="notfound-title">
+              {/* Sabit sunucu cümleleri (v1.13); tavsiye reddi ayrı paragraf olabilir. */}
+              {response.answer
+                .split(PARA)
+                .map((p) => serverReason(lang, p))
+                .join(PARA)}
+            </p>
             <p className="muted">{t("ask.notFoundNote")}</p>
           </div>
         </div>
       ) : (
         <p className={cx("answer", response.mode === "extractive" && "is-extractive")}>{parts}</p>
       )}
+      {notFound && response.searched && <SearchedScope searched={response.searched} prominent />}
       {response.sources.length > 0 && (
         <div className="sources">
           <p className="sub-title">{t("ask.sources")}</p>
@@ -276,8 +283,65 @@ function Answer({ response, turnId }: { response: AskResponse; turnId: number })
           </ol>
         </div>
       )}
+      {!notFound && response.searched && <SearchedScope searched={response.searched} />}
       <p className="msg-meta">
         {response.model ?? response.mode} · {t("ask.latency", { sec: fmtNumber(response.latency_ms / 1000, 1) })}
+      </p>
+    </div>
+  );
+}
+
+const MAX_DOCS = 4;
+/** Sunucu cevabındaki paragraf ayırıcı (tavsiye reddi + cevap). */
+const PARA = "\n\n";
+
+/**
+ * v1.13 (FR-10, NFR-07): aranan bölümler ve belgeler. `prominent` (bulunamadı) iken cevabın hemen
+ * altında belirgin bir satır; diğer modlarda kaynak listesinin altında sakin bir dipnot.
+ */
+function SearchedScope({ searched, prominent = false }: { searched: AskSearched; prominent?: boolean }) {
+  const { t, lang } = useI18n();
+  // Hiç parça aranmadıysa cevap cümlesi bunu zaten söyler ("aranabilecek ... metin yok");
+  // kapsam satırı gösterilmez (Ö1: yanlış kapsam iddiası olmasın).
+  if (searched.chunks <= 0) return null;
+  // Aynı kısa ad (Item 7 ve Item 2 → MD&A) tek gösterilir; sunucu sırası korunur. Boş ad atlanır.
+  const sections = [
+    ...new Set(searched.sections.map((s) => sectionShortLabel(lang, s.code, s.title)).filter((x) => x.trim() !== "")),
+  ];
+  const docs = searched.documents.slice(0, MAX_DOCS);
+  const more = searched.documents.length - docs.length;
+  const shown = Math.min(searched.top_k, searched.chunks);
+  const docParts = docs.map((d) => ({ key: d.accession_no, title: d.accession_no, text: `${d.form} ${fmtDate(d.filing_date)}` }));
+  if (more > 0) docParts.push({ key: "more", title: "", text: t("ask.searchedMore", { n: more }) });
+  return (
+    <div className={cx("searched", prominent && "is-prominent")} role="note" aria-label={t("ask.searchedLabel")}>
+      {(sections.length > 0 || docParts.length > 0) && (
+        <p>
+          {sections.length > 0 && (
+            <span className="searched-item">
+              <span className="searched-label">{t("ask.searchedSections")}:</span> {sections.join(", ")}
+            </span>
+          )}
+          {sections.length > 0 && docParts.length > 0 && (
+            <span className="searched-sep" aria-hidden="true">
+              {" · "}
+            </span>
+          )}
+          {docParts.length > 0 && (
+            <span className="searched-item">
+              <span className="searched-label">{t("ask.searchedDocs")}:</span>{" "}
+              {docParts.map((d, i) => (
+                <span key={d.key} title={d.title || undefined}>
+                  {i > 0 && ", "}
+                  {d.text}
+                </span>
+              ))}
+            </span>
+          )}
+        </p>
+      )}
+      <p className="searched-chunks">
+        {t("ask.searchedChunks", { n: fmtNumber(searched.chunks), k: fmtNumber(shown) })}
       </p>
     </div>
   );
