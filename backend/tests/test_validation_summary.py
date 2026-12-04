@@ -46,9 +46,22 @@ def test_constants_match_dogrulama_c_json(results):
             const["key"]
     assert vs.SAMPLE["companies"] == main["companies"] == 149
     assert vs.SAMPLE["firm_years"] == main["firm_years"] == 887
-    # test edilen tanım: JSON'daki yöntem sürümü ve yıllık dayanak
+    # test edilen tanım: JSON'daki yöntem sürümü (yıllık dayanak, §8)
     assert results["method_version"] in vs.NOTE_VALIDATION_TESTED_DEFINITION
-    assert vs.BASIS_TESTED == "annual"
+
+
+def test_basis_tested_follows_e3_decision():
+    """E3 ön kayıtlı birincil kararı (docs/dogrulama-plani-e3.md §4) ile BASIS_TESTED aynı;
+    karar yalnızca tam ve geçerli çalıştırmadan alınır (Sapma 12; FR-11, NFR-06)."""
+    e3 = json.loads((REPO / "docs" / "olcumler" / "dogrulama-e3.json").read_text(encoding="utf-8"))
+    dec = e3["decision"]
+    assert dec["valid_for_decision"] is True
+    assert e3["incomplete"] is False and e3["limited_run"] is False
+    assert vs.BASIS_TESTED == dec["basis_tested"] == "annual+ttm"
+    assert dec["decision"] == "ttm_validated"
+    assert dec["auc_score_ttm"]["ci_low"] > 0.5
+    assert dec["delta_auc_score_ttm_minus_score_ann"]["ci_low"] > -0.05
+    assert e3["method_version"] in vs.NOTE_VALIDATION_TESTED_DEFINITION
 
 
 def test_sample_period_and_values_match_readme():
@@ -87,9 +100,8 @@ def test_validation_view_shape_for_v3_annual():
                          "sample", "outcomes", "summary", "doc"}
     assert view["applies"] is True and view["reason"] is None
     assert view["basis_note"] is None  # yıllık dayanak test edilen dayanakla aynı
-    assert view["tested_definition"] == ("Finansal bileşenler; yıllık dayanak; yöntem "
-                                         "v2.1-2026-12-ttm")
-    assert view["basis_tested"] == "annual"
+    assert view["tested_definition"] == vs.NOTE_VALIDATION_TESTED_DEFINITION
+    assert view["basis_tested"] == "annual+ttm"
     assert view["sample"] == {"companies": 149, "firm_years": 887, "period": "FY2016–FY2023",
                               "note": vs.NOTE_VALIDATION_SAMPLE}
     assert [o["key"] for o in view["outcomes"]] == ["loss_next_year", "profit_to_loss",
@@ -98,14 +110,22 @@ def test_validation_view_shape_for_v3_annual():
     assert o1 == {"key": "loss_next_year", "label": "Sonraki yıl zarar", "auc": 0.824,
                   "auc_ci": [0.781, 0.863], "events_firm_years": 377, "events_companies": 97,
                   "vs_roa": {"delta_auc": -0.059, "ci": [-0.094, -0.028], "verdict": "worse"}}
-    assert view["doc"] == "docs/olcumler/README.md §8"
+    assert view["doc"] == "docs/olcumler/README.md §8, §12"
     assert view["summary"] == vs.NOTE_VALIDATION_SUMMARY
     # Altman Z″ / Piotroski yanıta girmez
     assert "z2" not in json.dumps(view) and "piotroski" not in json.dumps(view).lower()
     json.dumps(view)
 
 
-def test_basis_note_only_for_ttm():
+def test_basis_note_absent_after_ttm_validated():
+    """E3 TTM'i doğruladı: TTM dayanaklı skorda da basis_note yok (ön kayıt §4)."""
+    assert vs.validation_view(_v3(basis="ttm"))["basis_note"] is None
+    assert vs.validation_view(_v3(basis="annual"))["basis_note"] is None
+
+
+def test_basis_note_for_ttm_when_only_annual_tested(monkeypatch):
+    """Dayanak yalnızca yıllık test edilmiş olsaydı TTM skorda not dolu olurdu (kural korunur)."""
+    monkeypatch.setattr(vs, "BASIS_TESTED", "annual")
     assert vs.validation_view(_v3(basis="ttm"))["basis_note"] == vs.NOTE_VALIDATION_BASIS_TTM
     assert vs.validation_view(_v3(basis="annual"))["basis_note"] is None
 

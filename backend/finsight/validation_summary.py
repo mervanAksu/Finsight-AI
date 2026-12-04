@@ -6,7 +6,8 @@ eşitliği denetler. İstek anında hesaplanmaz; deney sonuçları değişirse y
 güncellenir. Altman Z″ ve Piotroski karşılaştırmaları yanıta girmez (keşifsel; çoklu
 karşılaştırma için düzeltilmedi; ayrıntı ``doc``'ta).
 
-Test metin bileşenleri HARİÇ finansal skorla, yıllık 10-K verisiyle yapıldı; bu yüzden özet
+Test metin bileşenleri HARİÇ finansal skorla yapıldı: §8 yıllık 10-K verisiyle, §12 (E3) aynı
+skorun TTM dayanağıyla firma-çeyrek düzeyinde. Bu yüzden özet
 yalnızca v3 (yalnızca finansal bileşenli) skorlara uygulanır. Eski (v1 / v2.x, metin
 bileşenli) kayıtlarda ``applies: false`` + neden döner.
 
@@ -21,10 +22,15 @@ import copy
 from .scoring import applicability, is_financial_only
 from .xbrl import BASIS_TTM
 
-DOC = "docs/olcumler/README.md §8"
-BASIS_TESTED = "annual"  # "annual" | "annual+ttm" (E3 sonrası)
+DOC = "docs/olcumler/README.md §8, §12"
+# E3 (ön kayıt docs/dogrulama-plani-e3.md; sonuç docs/olcumler/dogrulama-e3.json, README §12)
+# birincil kararı "ttm_validated" verdi: Q1 AUC(S_ttm) 0,799 [0,758; 0,838],
+# ΔAUC(S_ttm − S_ann) 0,015 [0,001; 0,030]. Bu yüzden TTM dayanaklı skorlarda basis_note yok.
+BASIS_TESTED = "annual+ttm"  # "annual" | "annual+ttm"
 
-NOTE_VALIDATION_TESTED_DEFINITION = "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm"
+NOTE_VALIDATION_TESTED_DEFINITION = ("Finansal bileşenler; tablodaki sonuçlar yıllık dayanakla "
+                                     "(yöntem v2.1-2026-12-ttm); TTM dayanağı ayrı bir çeyreklik "
+                                     "testte doğrulandı (yöntem v3-2026-12-ttm)")
 NOTE_VALIDATION_SAMPLE = ("150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü "
                           "hariç; mikro ölçekli şirket ağırlıklı.")
 NOTE_VALIDATION_SUMMARY = ("Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi "

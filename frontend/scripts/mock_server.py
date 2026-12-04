@@ -245,8 +245,9 @@ CHECK_CODES = ("financial_sector", "low_coverage", "negative_equity_profitable",
                "nonoperating_loss", "high_accruals", "small_revenue_base", "large_asset_change",
                "restated_data", "near_band_edge")
 VALIDATION_BASE = {
-    "tested_definition": "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm",
-    "basis_tested": "annual",
+    "tested_definition": ("Finansal bileşenler; tablodaki sonuçlar yıllık dayanakla (yöntem v2.1-2026-12-ttm); "
+                          "TTM dayanağı ayrı bir çeyreklik testte doğrulandı (yöntem v3-2026-12-ttm)"),
+    "basis_tested": "annual+ttm",
     "sample": {"companies": 149, "firm_years": 887, "period": "FY2016–FY2023",
                "note": ("150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü hariç; mikro ölçekli "
                         "şirket ağırlıklı.")},
@@ -263,7 +264,7 @@ VALIDATION_BASE = {
     "summary": ("Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor. Sonraki "
                 "yıl zararında tek başına ROA'dan zayıf; kârdan zarara geçiş ve iflasta ROA'dan ayırt "
                 "edilemiyor (iflas sonucu 16 şirketteki 27 olaya dayanıyor)."),
-    "doc": "docs/olcumler/README.md §8",
+    "doc": "docs/olcumler/README.md §8, §12",
 }
 BASIS_NOTE_TTM = ("Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test "
                   "edilmedi.")
@@ -403,7 +404,9 @@ def _text_view(d: dict, overview: dict, spec: dict) -> dict:
 
 def _validation(score: dict, applies: bool, reason: str | None) -> dict:
     return {**VALIDATION_BASE, "applies": applies, "reason": reason,
-            "basis_note": BASIS_NOTE_TTM if score.get("basis") == "ttm" else None}
+            # E3 TTM'i doğruladı (basis_tested annual+ttm): TTM skorda da not yok.
+            "basis_note": (BASIS_NOTE_TTM if score.get("basis") == "ttm"
+                           and VALIDATION_BASE["basis_tested"] != "annual+ttm" else None)}
 
 
 def _to_v3(ticker: str, d: dict, score_key: str, overview_key: str) -> None:

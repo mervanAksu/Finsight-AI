@@ -86,8 +86,12 @@ def test_overview_score_carries_same_v112_fields():
         assert ov["score"][key] == body[key], key
 
 
-def test_validation_basis_note_for_ttm_score():
+def test_validation_basis_note_for_ttm_score(monkeypatch):
+    """E3 sonrası (basis_tested annual+ttm) TTM skorda not yok; yalnızca yıllık test edilmiş
+    olsaydı not dolu olurdu."""
     stored = {**_v3_stored(), "basis": "ttm"}
+    assert score_view(stored)["validation"]["basis_note"] is None
+    monkeypatch.setattr(vs, "BASIS_TESTED", "annual")
     assert score_view(stored)["validation"]["basis_note"] == vs.NOTE_VALIDATION_BASIS_TTM
 
 

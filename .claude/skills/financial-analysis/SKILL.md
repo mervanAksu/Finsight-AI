@@ -129,8 +129,9 @@ bilinmeyen bileşen anahtarı (`text_tone`, `risk_change`) `ValueError` verir.
 **Tarihsel test özeti (`validation`, `finsight.validation_summary`).** `dogrulama-c.json` ana
 evren değerleriyle aynı sabit özet (AUC, GA, olay sayıları, ROA'ya göre ΔAUC); `verdict`: GA
 tamamen > 0 → `better`, tamamen < 0 → `worse`, 0'ı içeriyorsa `not_distinguishable`.
-`applies` yalnızca v3 ve toplamı olan skorlarda true; `basis_note` skor TTM dayanaklıysa dolu
-(test yıllık veriyle yapıldı).
+`applies` yalnızca v3 ve toplamı olan skorlarda true. `basis_tested = "annual+ttm"`: §8 yıllık
+dayanağı, E3 (`docs/olcumler/README.md` §12) TTM dayanağını doğruladı; bu yüzden `basis_note`
+artık null (yalnızca `basis_tested = "annual"` iken TTM skorda dolardı).
 
 Net ton = (olumlu cümle − olumsuz cümle) / toplam cümle (yalnızca `text_view`).
 

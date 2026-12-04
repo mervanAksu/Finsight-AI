@@ -599,9 +599,9 @@ Yeni alanlar:
  "validation": {                          // tarihsel testin bu skora uygulanabilirliği
    "applies": true,                       // false: eski kayıt, toplam yok veya finans sektörü (aşağıda)
    "reason": null,                        // applies=false ise Türkçe neden
-   "tested_definition": "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm",
-   "basis_tested": "annual",              // "annual" | "annual+ttm" (E3 sonrası)
-   "basis_note": "Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test edilmedi.",  // skor basis'i test edilmediyse dolu, değilse null
+   "tested_definition": "Finansal bileşenler; tablodaki sonuçlar yıllık dayanakla (yöntem v2.1-2026-12-ttm); TTM dayanağı ayrı bir çeyreklik testte doğrulandı (yöntem v3-2026-12-ttm)",
+   "basis_tested": "annual+ttm",          // "annual" | "annual+ttm"; E3 (4 Ara 2026, README §12) TTM'i doğruladı
+   "basis_note": null,                    // skor basis'i test edilmediyse dolu ("Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test edilmedi."); E3 sonrası her iki dayanakta null
    "sample": {"companies": 149, "firm_years": 887, "period": "FY2016–FY2023",
               "note": "150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü hariç; mikro ölçekli şirket ağırlıklı."},
    "outcomes": [
@@ -616,7 +616,7 @@ Yeni alanlar:
       "auc": 0.775, "auc_ci": [0.685, 0.850], "events_firm_years": 27, "events_companies": 16,
       "vs_roa": {"delta_auc": 0.070, "ci": [-0.008, 0.164], "verdict": "not_distinguishable"}}],
    "summary": "Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor. Sonraki yıl zararında tek başına ROA'dan zayıf; kârdan zarara geçiş ve iflasta ROA'dan ayırt edilemiyor (iflas sonucu 16 şirketteki 27 olaya dayanıyor).",
-   "doc": "docs/olcumler/README.md §8"},
+   "doc": "docs/olcumler/README.md §8, §12"},
 
  "text_view": {                           // puansız; skora girmez
    "status": "ok",                        // "ok" | "unavailable"

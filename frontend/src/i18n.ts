@@ -1323,6 +1323,8 @@ const SERVER_TEXT_EN: Record<string, string> = {
   // validation_summary.py (v1.12)
   "Finansal bileşenler; yıllık dayanak; yöntem v2.1-2026-12-ttm":
     "Financial components; annual basis; method v2.1-2026-12-ttm",
+  "Finansal bileşenler; tablodaki sonuçlar yıllık dayanakla (yöntem v2.1-2026-12-ttm); TTM dayanağı ayrı bir çeyreklik testte doğrulandı (yöntem v3-2026-12-ttm)":
+    "Financial components; the results in the table use the annual basis (method v2.1-2026-12-ttm); the TTM basis was confirmed in a separate quarterly test (method v3-2026-12-ttm)",
   "150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü hariç; mikro ölçekli şirket ağırlıklı.":
     "150 companies were selected at random, 149 of which have observations; financial sector excluded; mostly micro-cap companies.",
   "Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor. Sonraki yıl zararında tek başına ROA'dan zayıf; kârdan zarara geçiş ve iflasta ROA'dan ayırt edilemiyor (iflas sonucu 16 şirketteki 27 olaya dayanıyor).":
