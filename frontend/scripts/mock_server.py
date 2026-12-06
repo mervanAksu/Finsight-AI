@@ -51,6 +51,10 @@ atlanır; LMNR / ORVB / PLSD / EXMR işi `sec_fetch` aşamasında hata ile biter
 `analyze` ve `skipped_stages` (yalnızca done iken; analiz edilmemiş şirkette analyze=false işi
 `score`'a da girmez). Parça yoksa bulunamadı yerine "aranabilecek ... metin yok" cümlesi.
 Senaryolar: `--job-analyze-false CDRW` ("atlandı" listesi), `--queued-error CDRW` (kuyrukta hata).
+v1.14 (yabancı özel ihraççı): kurgusal FMSC (20-F + 6-K), MPLR (40-F + 6-K) ve KSTL (yalnızca 6-K)
+arama listesindedir; işleri `sec_fetch` aşamasında `status: "error"`, `error_code: "foreign_filer"`
+ve `error_info` ile biter, şirket kaydı oluşmaz. `--foreign-filer LMNR,…`: listedeki başka bir
+şirketi de 20-F + 6-K veren yabancı ihraççı gibi bitirir. Diğer işlerde `error_code`/`error_info` null.
 """
 
 from __future__ import annotations
@@ -147,6 +151,17 @@ PLAN_STAGES = ("sec_fetch", "financials", "documents", "text_analysis", "risk", 
 # Senaryo bayrakları (main): --job-analyze-false, --queued-error
 JOB_ANALYZE_FALSE: set[str] = set()
 QUEUED_ERROR: set[str] = set()
+# v1.14: yabancı özel ihraççılar (kurgusal); ticker → (annual_form, forms)
+FOREIGN_FILERS: dict[str, tuple[str | None, list[str]]] = {
+    "FMSC": ("20-F", ["20-F", "6-K"]),
+    "MPLR": ("40-F", ["40-F", "6-K"]),
+    "KSTL": (None, ["6-K"]),
+}
+FOREIGN_INDEX = [
+    {"ticker": "FMSC", "cik": "0009990011", "name": "FORMOSA CHIP FOUNDRY CO LTD", "state": "none"},
+    {"ticker": "MPLR", "cik": "0009990012", "name": "MAPLE RIDGE RESOURCES LTD", "state": "none"},
+    {"ticker": "KSTL", "cik": "0009990013", "name": "KESTREL HOLDINGS PLC", "state": "none"},
+]
 SHUTDOWN_JOB_ERROR = "Sunucu kapatıldığı için iş başlamadan iptal edildi; tekrar başlatın."
 
 
@@ -154,6 +169,18 @@ def job_plan(job: dict) -> tuple:
     if job["analyze"]:
         return ANALYZE_PLAN
     return FINANCIAL_PLAN if job.get("was_full") else FINANCIAL_PLAN[:-1]
+
+
+def foreign_filer_error(name: str, annual: str | None, forms: list[str]) -> str:
+    """Backend'in Türkçe yedek `error` metni (sözleşme v1.14; yeni arayüz göstermez)."""
+    if annual and "6-K" in forms:
+        how = f"yıllık rapor {annual}, ara dönem ve olay bildirimleri 6-K"
+    elif annual:
+        how = f"yıllık rapor {annual}"
+    else:
+        how = "ara dönem ve olay bildirimleri 6-K"
+    return (f"{name}, SEC'e yabancı özel ihraççı olarak rapor veriyor ({how}). FinSight yalnızca "
+            "10-K, 10-Q ve 8-K veren şirketleri analiz edebiliyor.")
 
 
 def job_view(job: dict) -> dict:
@@ -164,7 +191,8 @@ def job_view(job: dict) -> dict:
     has_data = ticker in DATA
     view = {"id": job["id"], "ticker": ticker, "status": "running", "stage": None, "step": None,
             "progress": 0.0, "error": None, "started_at": job["started_at"], "finished_at": None,
-            "request_count": 0, "warnings": [], "analyze": job["analyze"], "skipped_stages": []}
+            "request_count": 0, "warnings": [], "analyze": job["analyze"], "skipped_stages": [],
+            "error_code": None, "error_info": None}
     if ticker in QUEUED_ERROR and elapsed >= 1.5:
         # Ö2: iş kuyruktayken kapatıldı (sunucu kapanışı); stage queued kalır
         job.setdefault("finished_at", now_iso())
@@ -173,6 +201,18 @@ def job_view(job: dict) -> dict:
         return view
     if elapsed < 0.8 or ticker in QUEUED_ERROR:
         view.update(status="queued", stage="queued", step="Sırada bekliyor", progress=0.0)
+        return view
+    if ticker in FOREIGN_FILERS and elapsed >= 1.6:
+        # v1.14: submissions taranınca yabancı özel ihraççı anlaşılır; companyfacts istenmez,
+        # veritabanına hiçbir şey yazılmaz (STATE değişmez).
+        annual, forms = FOREIGN_FILERS[ticker]
+        rec = company_record(ticker) or {"cik": "", "name": ticker}
+        job.setdefault("finished_at", now_iso())
+        view.update(status="error", stage="sec_fetch", step=ANALYZE_PLAN[0][1], progress=0.02,
+                    error=foreign_filer_error(rec["name"], annual, forms), finished_at=job["finished_at"],
+                    request_count=1, error_code="foreign_filer",
+                    error_info={"cik": rec["cik"], "name": rec["name"], "annual_form": annual,
+                                "forms": list(forms)})
         return view
     frac = min(1.0, (elapsed - 0.8) / JOB_SECONDS)
     if frac >= 0.5:
@@ -238,7 +278,7 @@ def searched_scope(ticker: str, compatible: bool = True) -> dict:
 
 
 def search_index() -> list[dict]:
-    return META["search_index"]
+    return META["search_index"] + FOREIGN_INDEX
 
 
 def company_record(ticker: str) -> dict | None:
@@ -1006,11 +1046,15 @@ def main() -> None:
                     help="v1.13: bu tickerların işi analyze=false çalışır (\"atlandı\" senaryosu; virgülle)")
     ap.add_argument("--queued-error", default="",
                     help="v1.13: bu tickerların işi kuyruktayken hata ile kapanır (Ö2; virgülle)")
+    ap.add_argument("--foreign-filer", default="",
+                    help="v1.14: listedeki ticker'ların işi foreign_filer (20-F + 6-K) ile biter (virgülle)")
     ap.add_argument("--no-score", default="",
                     help="v1.12: bu şirketler analiz edilmiş ama toplam skoru yok gibi döner (virgülle)")
     args = ap.parse_args()
     NO_SCORE.update(x.strip().upper() for x in args.no_score.split(",") if x.strip())
     JOB_ANALYZE_FALSE.update(x.strip().upper() for x in args.job_analyze_false.split(",") if x.strip())
+    for tk in (x.strip().upper() for x in args.foreign_filer.split(",") if x.strip()):
+        FOREIGN_FILERS[tk] = ("20-F", ["20-F", "6-K"])
     QUEUED_ERROR.update(x.strip().upper() for x in args.queued_error.split(",") if x.strip())
     Handler.reject = frozenset(x.strip() for x in args.reject.split(",") if x.strip())
     Handler.no_freshness = args.no_freshness

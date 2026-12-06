@@ -349,6 +349,45 @@ def load_ttm_facts(session: Session, company_id: int) -> dict[str, list[dict]]:
     return out
 
 
+# v1.14: şirkete doğrudan bağlı (company_id yabancı anahtarlı) tablolar. Bölüm, duygu, parça,
+# gömme ve belge kayıtları başvuruya (Filing) bağlıdır; başvuru yoksa onlar da yoktur.
+_COMPANY_CHILD_MODELS = (Filing, FinancialFact, CompanyScore, RiskComparison, QALog)
+
+
+def _has_quarterly_data(text: str | None) -> bool:
+    """Saklanan çeyreklik JSON'da en az bir çeyrek veya kalem var mı (boş sonuç veri değildir)."""
+    value = loads(text, None)
+    if not isinstance(value, dict):
+        return False
+    return bool(value.get("quarters") or value.get("metrics"))
+
+
+def is_company_empty(session: Session, company: Company) -> bool:
+    """Şirket satırı hiç veri taşımıyor mu (v1.14): başvuru, finansal kalem, skor, risk
+    karşılaştırması, soru günlüğü ve çeyreklik veri yok. ``ttm_reasons`` yalnızca neden
+    metinleridir, veri sayılmaz."""
+    for model in _COMPANY_CHILD_MODELS:
+        if session.scalar(select(model.id).where(model.company_id == company.id).limit(1)) \
+                is not None:
+            return False
+    return not _has_quarterly_data(company.quarterly)
+
+
+def delete_company_if_empty(session: Session, cik: str) -> bool:
+    """v1.14: v1.14 öncesinden kalan boş şirket satırını (yabancı özel ihraççı) siler.
+
+    Yalnızca aynı CIK'li satır varsa ve ``is_company_empty`` doğruysa silinir ve commit edilir;
+    veri taşıyan kayda dokunulmaz. Silindiyse True. Şirketin ticker'ları ayrı bir tabloda
+    değil, satırın kendi ``tickers`` sütunundadır; ``job_lock`` şirkete yabancı anahtarla
+    bağlı değildir (iş bitince ``update_job`` serbest bırakır)."""
+    company = session.scalar(select(Company).where(Company.cik == pad_cik(cik)))
+    if company is None or not is_company_empty(session, company):
+        return False
+    session.delete(company)
+    session.commit()
+    return True
+
+
 def load_quarterly(session: Session, company_id: int) -> dict | None:
     """FR-05: saklanan çeyreklik seri (xbrl.extract_quarterly çıktısı, tarihler ISO metin);
     v1.7 öncesinde çekilmiş şirkette None."""
@@ -830,6 +869,9 @@ def job_dict(row: IngestionJob) -> dict:
         "step": row.step,
         "progress": float(row.progress or 0.0),
         "error": row.error,
+        # v1.14: makine tarafından okunan hata türü ve ayrıntısı; diğer hatalarda / eski işte None
+        "error_code": row.error_code,
+        "error_info": _job_error_info(row.error_info),
         "request_count": int(row.request_count or 0),
         "analyze": bool(row.analyze),
         "warnings": loads(row.warnings, []) or [],
@@ -838,6 +880,12 @@ def job_dict(row: IngestionJob) -> dict:
         "finished_at": row.finished_at,
         "updated_at": row.updated_at,
     }
+
+
+def _job_error_info(text: str | None) -> dict | None:
+    """``error_info`` JSON metni → dict; boş, bozuk veya nesne olmayan değer None."""
+    value = loads(text, None)
+    return value if isinstance(value, dict) else None
 
 
 def create_job(session: Session, ticker: str, analyze: bool = True) -> dict:
@@ -850,8 +898,8 @@ def create_job(session: Session, ticker: str, analyze: bool = True) -> dict:
     return job_dict(row)
 
 
-_JOB_FIELDS = {"status", "stage", "step", "progress", "error", "request_count", "started_at",
-               "finished_at"}
+_JOB_FIELDS = {"status", "stage", "step", "progress", "error", "error_code", "error_info",
+               "request_count", "started_at", "finished_at"}
 
 
 def claim_job(session: Session, job_id: int) -> bool:
@@ -881,6 +929,8 @@ def update_job(session: Session, job_id: int, **fields) -> dict | None:
             if value is None:
                 continue
             value = min(1.0, max(0.0, float(value))) if key == "progress" else int(value)
+        elif key == "error_info" and value is not None and not isinstance(value, str):
+            value = dumps(value)  # v1.14: dict → JSON metni
         setattr(row, key, value)
         if key == "stage" and value and row.stages_reached is not None:
             # v1.13: girilen aşamalar `stages_reached`'te birikir (skipped_stages için). Sütundan

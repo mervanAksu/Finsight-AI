@@ -36,7 +36,7 @@ from .analyze import (RISK_CODE, TIMING_STEPS, analyze_sections, compare_risk,
 from .config import (ConfigError, analyze_quarterly_enabled, get_cache_dir,
                      get_documents_dir, get_max_concurrent_jobs, get_max_queued_jobs,
                      get_max_rps, get_sec_json_ttl, get_user_agent)
-from .edgar import build_ticker_map
+from .edgar import UnsupportedFilerError, build_ticker_map
 from .embeddings import DEFAULT_ST_MODEL, HASHING_NAME, Embedder, get_embedder
 from .llm import LLMClient, LLMError, get_llm_client
 from .models import utcnow
@@ -670,12 +670,27 @@ def run_ingest_job(job_id: int, ticker: str, analyze: bool = True, *,
             update(status="done", stage=STAGE_DONE, step="Tamamlandı", progress=1.0,
                    finished_at=utcnow())
         except Exception as exc:
-            log.error("İş %s (%s) başarısız: %s", job_id, ticker, type(exc).__name__,
-                      exc_info=True)
             session.rollback()
+            fields: dict = {"status": "error", "error": safe_error(exc), "finished_at": utcnow()}
+            if isinstance(exc, UnsupportedFilerError):
+                # v1.14: sistem arızası değil, kapsam dışı şirket; yığın izi yazılmaz.
+                log.info("İş %s (%s) kapsam dışı: %s", job_id, ticker, exc.code)
+                fields.update(error_code=exc.code, error_info=exc.info)
+                # v1.14: eski sürümün bıraktığı boş şirket satırı silinir (veri taşıyana dokunulmaz).
+                # Silme başarısız olsa da iş foreign_filer ile kapanır.
+                try:
+                    if repo.delete_company_if_empty(session, exc.info.get("cik") or ""):
+                        log.info("İş %s: boş şirket kaydı silindi (CIK %s)", job_id,
+                                 exc.info.get("cik"))
+                except Exception:
+                    session.rollback()
+                    log.exception("İş %s: boş şirket kaydı silinemedi", job_id)
+            else:
+                log.error("İş %s (%s) başarısız: %s", job_id, ticker, type(exc).__name__,
+                          exc_info=True)
             try:
                 # v1.13: stage verilmez; hatanın oluştuğu aşamada kalır (progress gibi).
-                update(status="error", error=safe_error(exc), finished_at=utcnow())
+                update(**fields)
             except Exception:  # pragma: no cover - veritabanı tamamen erişilemezse
                 log.exception("İş durumu yazılamadı: %s", job_id)
 

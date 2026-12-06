@@ -678,12 +678,16 @@ def job_view(job: dict) -> dict:
     """GET /jobs/{id}. `warnings`: işi durdurmayan adım hataları (sözleşmeye ek alan).
     v1.13 (FR-15): `stage` sabit aşama anahtarı (sütundan önceki işlerde None); `analyze` işin
     gerçek değeri; `skipped_stages` bitmiş işte girilmemiş aşamalar (`stages_reached` iç alandır,
-    yanıta girmez)."""
+    yanıta girmez). v1.14: `error_code` / `error_info` (yalnızca error_code doluyken dolu)."""
     return json_safe({
         "id": job.get("id"), "ticker": job.get("ticker"), "status": job.get("status"),
         "stage": job.get("stage"),  # v1.13; eski işte None
         "step": job.get("step"), "progress": float(job.get("progress") or 0.0),
-        "error": job.get("error"), "started_at": job.get("started_at"),
+        "error": job.get("error"),
+        # v1.14: makine tarafından okunan hata türü ("foreign_filer") ve ayrıntısı; aksi hâlde None
+        "error_code": job.get("error_code"),
+        "error_info": job.get("error_info") if job.get("error_code") else None,
+        "started_at": job.get("started_at"),
         "finished_at": job.get("finished_at"), "request_count": int(job.get("request_count") or 0),
         "warnings": list(job.get("warnings") or []),
         "analyze": bool(job.get("analyze", True)),

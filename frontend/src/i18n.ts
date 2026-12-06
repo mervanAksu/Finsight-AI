@@ -32,6 +32,8 @@ const tr = {
   "home.title": "Şirket raporlarını, her sayının kaynağıyla okuyun",
   "home.searchLabel": "Şirket ara",
   "home.searchHint": "Ticker, şirket adı veya CIK yazın. İşlenmemiş bir şirketin analizi birkaç dakika sürebilir.",
+  "home.scopeNote":
+    "FinSight, SEC'e 10-K ve 10-Q veren şirketleri analiz eder. Yıllık raporunu 20-F veya 40-F ile veren yabancı şirketler (ör. TSMC, ASML, Toyota) şu an kapsam dışıdır.",
   "home.analyzed": "Analiz edilen şirketler",
   "home.analyzedCount": "{n} şirket",
   "home.textNotAnalyzed": "Metin analizi yok",
@@ -81,6 +83,22 @@ const tr = {
     "Başvurular SEC EDGAR'dan çekilir, oranlar ve metin analizleri hesaplanır. SEC sınırına uymak için saniyede en fazla 8 istek yapılır.",
   "ingest.progressLabel": "Analiz ilerlemesi",
   "ingest.warnings": "Uyarılar",
+  // v1.14: yabancı özel ihraççı (error_code = "foreign_filer"); metin error_info'dan kurulur.
+  "ingest.foreign.title": "Bu şirket FinSight'ın kapsamı dışında",
+  "ingest.foreign.formsAnnualInterim":
+    "{name}, SEC'e yabancı şirket (yabancı özel ihraççı) olarak rapor veriyor. Yıllık raporunu 10-K yerine {annual}, ara dönem ve önemli olay bildirimlerini 6-K olarak yayımlıyor.",
+  "ingest.foreign.formsAnnualOnly":
+    "{name}, SEC'e yabancı şirket (yabancı özel ihraççı) olarak rapor veriyor. Yıllık raporunu 10-K yerine {annual} olarak yayımlıyor.",
+  "ingest.foreign.formsInterimOnly":
+    "{name}, SEC'e yabancı şirket (yabancı özel ihraççı) olarak rapor veriyor. Ara dönem ve önemli olay bildirimlerini 6-K olarak yayımlıyor.",
+  "ingest.foreign.scope":
+    "FinSight şu an yalnızca ABD şirketlerinin kullandığı 10-K, 10-Q ve 8-K raporlarını ve ABD muhasebe standartlarıyla (US GAAP) verilen finansal verileri okuyabiliyor.",
+  "ingest.foreign.notAnError":
+    "Yani şirketin raporları yayımlanıyor; analiz edilememesinin nedeni veride bir hata değil, FinSight'ın kapsamı.",
+  "ingest.foreign.edgarLink": "Şirketin SEC başvurularını EDGAR'da görüntüle",
+  "ingest.foreign.newTab": "(yeni sekmede açılır)",
+  "ingest.foreign.thisCompany": "Bu şirket",
+  "ingest.foreign.keptData": "Daha önce kaydedilmiş veriler sayfada gösterilmeye devam ediyor.",
 
   "state.loading": "Yükleniyor",
   "state.errorTitle": "Veri alınamadı",
@@ -119,6 +137,7 @@ const tr = {
   "company.tabsLabel": "Şirket bölümleri",
   "company.invalidTicker": "\"{ticker}\" geçerli bir ticker değil. Ticker yalnızca harf, rakam, nokta ve tire içerebilir (en fazla 10 karakter).",
   "company.notIngestedTitle": "Bu şirket henüz işlenmedi",
+  "company.outOfScopeTitle": "Bu şirket analiz edilemiyor",
   "company.notIngestedBody":
     "{ticker} için FinSight AI veritabanında henüz veri yok. Başvurular ve XBRL finansal verileri SEC EDGAR'dan çekilip analiz edilebilir; işlem birkaç dakika sürebilir.",
   "company.fetchAndAnalyze": "SEC'ten verileri çek ve analiz et",
@@ -583,6 +602,8 @@ const en: Record<MsgKey, string> = {
   "home.title": "Read company filings with the source behind every figure",
   "home.searchLabel": "Search for a company",
   "home.searchHint": "Type a ticker, company name or CIK. Analyzing a new company can take a few minutes.",
+  "home.scopeNote":
+    "FinSight analyzes companies that file 10-K and 10-Q reports with the SEC. Foreign companies that file their annual report on Form 20-F or 40-F (e.g. TSMC, ASML, Toyota) are currently out of scope.",
   "home.analyzed": "Analyzed companies",
   "home.analyzedCount": "{n} companies",
   "home.textNotAnalyzed": "No text analysis",
@@ -632,6 +653,21 @@ const en: Record<MsgKey, string> = {
     "Filings are fetched from SEC EDGAR, then ratios and text analyses are computed. At most 8 requests per second are made to respect the SEC limit.",
   "ingest.progressLabel": "Analysis progress",
   "ingest.warnings": "Warnings",
+  "ingest.foreign.title": "This company is outside FinSight's scope",
+  "ingest.foreign.formsAnnualInterim":
+    "{name} reports to the SEC as a foreign company (a foreign private issuer). It publishes its annual report on Form {annual} instead of 10-K, and its interim and material event reports on Form 6-K.",
+  "ingest.foreign.formsAnnualOnly":
+    "{name} reports to the SEC as a foreign company (a foreign private issuer). It publishes its annual report on Form {annual} instead of 10-K.",
+  "ingest.foreign.formsInterimOnly":
+    "{name} reports to the SEC as a foreign company (a foreign private issuer). It publishes its interim and material event reports on Form 6-K.",
+  "ingest.foreign.scope":
+    "FinSight can currently read only the 10-K, 10-Q and 8-K reports used by US companies, and financial data reported under US accounting standards (US GAAP).",
+  "ingest.foreign.notAnError":
+    "In other words, the company's reports are published; it cannot be analyzed because of FinSight's scope, not because of an error in the data.",
+  "ingest.foreign.edgarLink": "View the company's SEC filings on EDGAR",
+  "ingest.foreign.newTab": "(opens in a new tab)",
+  "ingest.foreign.thisCompany": "This company",
+  "ingest.foreign.keptData": "Data saved earlier continues to be shown on this page.",
 
   "state.loading": "Loading",
   "state.errorTitle": "Could not load data",
@@ -670,6 +706,7 @@ const en: Record<MsgKey, string> = {
   "company.tabsLabel": "Company sections",
   "company.invalidTicker": "\"{ticker}\" is not a valid ticker. A ticker may contain only letters, digits, dots and hyphens (at most 10 characters).",
   "company.notIngestedTitle": "This company has not been processed yet",
+  "company.outOfScopeTitle": "This company cannot be analyzed",
   "company.notIngestedBody":
     "There is no data for {ticker} in the FinSight AI database yet. Its filings and XBRL financial data can be fetched from SEC EDGAR and analyzed; this may take a few minutes.",
   "company.fetchAndAnalyze": "Fetch from the SEC and analyze",

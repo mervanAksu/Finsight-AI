@@ -154,6 +154,25 @@ export interface Job {
   analyze?: boolean;
   /** v1.13: yalnızca status="done" iken dolu; iş boyunca hiç girilmemiş aşamalar. */
   skipped_stages?: string[];
+  /**
+   * v1.14: makine tarafından okunan hata türü; şu an tek değer "foreign_filer" (yabancı özel
+   * ihraççı: 20-F / 40-F / 6-K). Diğer hatalarda, hata olmayan işlerde ve eski sunucuda null / yok.
+   */
+  error_code?: string | null;
+  /** v1.14: yalnızca error_code doluyken dolu. */
+  error_info?: JobErrorInfo | null;
+}
+
+/** v1.14: `error_code = "foreign_filer"` ayrıntısı (sözleşmedeki alanlar). */
+export interface JobErrorInfo {
+  /** 10 haneli CIK. */
+  cik: string;
+  /** SEC'teki şirket adı (submissions `name`); SEC adı vermezse null. */
+  name: string | null;
+  /** Pencerede bulunan yıllık yabancı form; yalnızca 6-K varsa null. */
+  annual_form: "20-F" | "40-F" | null;
+  /** Yabancı formların taban adları, tekrarsız, sabit sıra: 20-F, 40-F, 6-K. */
+  forms: string[];
 }
 
 /** v1.13: /jobs/{id}.stage değerleri; bilinmeyen anahtar gelirse string olarak kalır. */

@@ -42,6 +42,8 @@ export function HomePage() {
           <div className="intro-search">
             <CompanySearch size="large" label={t("home.searchLabel")} onSelect={onSelect} clearOnSelect={false} autoFocus={false} />
             <p className="intro-hint">{t("home.searchHint")}</p>
+            {/* v1.14: kapsam notu (20-F / 40-F veren yabancı şirketler analiz edilmez). */}
+            <p className="intro-scope">{t("home.scopeNote")}</p>
           </div>
           {pending && (
             <IngestPanel

@@ -288,6 +288,10 @@ class IngestionJob(Base):
     step: Mapped[str | None] = mapped_column(String(255))
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     error: Mapped[str | None] = mapped_column(Text)
+    # v1.14: makine tarafından okunan hata türü ("foreign_filer") ve ayrıntısı (JSON nesne).
+    # Diğer hatalarda ve eski işlerde NULL (db.upgrade_schema mevcut veritabanına ekler).
+    error_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error_info: Mapped[str | None] = mapped_column(Text, nullable=True)
     request_count: Mapped[int] = mapped_column(Integer, default=0)
     analyze: Mapped[bool] = mapped_column(Boolean, default=True)
     warnings: Mapped[str | None] = mapped_column(Text)  # JSON liste: işi durdurmayan hatalar

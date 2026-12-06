@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12; v1.13)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12; v1.13; v1.14)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -533,6 +533,117 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   aynıdır. Daha önce `"v2-2026-11-ttm"` ile kaydedilmiş skorlar olduğu gibi döner;
   `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
   `python -m finsight.reliability`.
+
+## v1.14 — Yabancı özel ihraççı: açık "kapsam dışı" sonucu (yalnızca ekleme + bir davranış değişikliği)
+
+Durum: **uygulandı (7 Aralık 2026; bağımsız inceleme, bulgular kapatıldı)**. Gerekçe: TSM (TSMC) analiz edilmek istendiğinde iş `done`
+oluyor, iki genel uyarı ("Analiz edilecek 10-K / 10-Q başvurusu bulunamadı.") veriyor ve boş
+bir şirket kaydı bırakıyordu. Kullanıcı bunun bir hata mı, şirketin rapor yayımlamaması mı
+olduğunu anlayamıyor. Gerçek neden: TSMC SEC'e **yabancı özel ihraççı** (foreign private
+issuer) olarak rapor verir. Yıllık raporu 20-F, ara dönem ve olay bildirimleri 6-K'dır. XBRL
+verisi `ifrs-full` taksonomisindedir. FinSight yalnızca 10-K / 10-Q / 8-K ve `us-gaap` işler.
+
+### Tespit kuralı (FR-01, FR-02)
+
+`collect` başvuru listesini (`recent` + pencereye giren eski dosyalar, aynı `since` penceresi)
+taradıktan sonra:
+
+- Pencerede hiç `10-K`, `10-Q` (veya `/A` değişikliği) **yoksa** ve
+- pencerede en az bir `20-F`, `40-F` veya `6-K` (veya `/A` değişikliği) **varsa**
+
+şirket **yabancı özel ihraççı** sayılır ve `UnsupportedFilerError` (ValueError alt sınıfı)
+yükseltilir. Bu, `companyfacts` isteğinden **önce** olur (gereksiz SEC isteği yok) ve
+veritabanına **hiçbir şey yazılmaz** (boş şirket kaydı oluşmaz). Pencerede en az bir 10-K veya
+10-Q varsa (ör. 20-F'den 10-K'ya geçmiş şirket) davranış değişmez.
+
+**v1.14 öncesinden kalan boş kayıtlar:** eski sürüm yabancı ihraççı için başvurusu ve finansal
+verisi olmayan boş bir şirket satırı bırakmış olabilir. `foreign_filer` tespit edilince aynı
+CIK'li şirket satırı **yalnızca hiç başvurusu, finansal kalemi ve skoru yoksa** silinir (veri
+taşıyan kayda dokunulmaz). Böylece şirket aramada "işlenmiş" görünmez ve sayfası
+`NotIngested` görünümüne döner.
+
+Arayüz, verisi olan bir şirket sayfasındaki (yeniden analiz / boş durum) panellerde de
+`foreign_filer` sonucunu bilgi bloğuyla gösterir; veri varsa bloğa "Daha önce kaydedilmiş
+veriler sayfada gösterilmeye devam ediyor." cümlesi eklenir ve `onCancel` olmayan panelde
+bir Kapat düğmesi bulunur.
+
+Pencerede ne ABD ne yabancı form yoksa (ör. yalnızca S-1 vermiş şirket) davranış v1.2'deki
+gibidir (`done` + uyarı). Bu sürümün kapsamı dışındadır.
+
+### `/jobs/{id}`: `error_code`, `error_info`
+
+```jsonc
+{"id": 12, "ticker": "TSM", "status": "error", "stage": "sec_fetch", "progress": 0.02,
+ "error": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD, SEC'e yabancı özel ihraççı olarak rapor veriyor (yıllık rapor 20-F, ara dönem ve olay bildirimleri 6-K). FinSight yalnızca 10-K, 10-Q ve 8-K veren şirketleri analiz edebiliyor.",
+ "error_code": "foreign_filer",
+ "error_info": {"cik": "0001046179", "name": "TAIWAN SEMICONDUCTOR MANUFACTURING CO LTD",
+                "annual_form": "20-F", "forms": ["20-F", "6-K"]},
+ "warnings": [], ...}
+```
+
+- `error_code` (string | null): makine tarafından okunan hata türü. Şu an tek değer
+  `"foreign_filer"`. Diğer bütün hatalarda ve hata olmayan işlerde `null`.
+- `error_info` (object | null): yalnızca `error_code` doluyken dolu.
+  - `cik`: 10 haneli CIK. `name`: SEC'teki şirket adı (submissions `name`); SEC adı vermezse
+    `null` (arayüz o zaman ticker'ı, o da yoksa "Bu şirket" / "This company" kullanır).
+  - `annual_form`: pencerede bulunan yıllık yabancı form, `"20-F"` veya `"40-F"`. İkisi de
+    yoksa (yalnızca 6-K) `null`.
+  - `forms`: pencerede bulunan yabancı formların taban adları (`/A` atılmış), tekrarsız,
+    sabit sırada: `20-F`, `40-F`, `6-K`.
+- `error` Türkçe yedek metindir (eski arayüz için). Yeni arayüz `error_code` doluysa kendi
+  çevrilmiş metnini `error_info`'dan kurar. `error`'u göstermez.
+- `stage` `sec_fetch` kalır (hata o aşamada oluştu). `status = "error"`.
+- Veritabanı: `ingestion_job.error_code` (String(32)) ve `ingestion_job.error_info` (Text, JSON),
+  ikisi de nullable. Mevcut veritabanına başlangıçta otomatik eklenir. Eski işlerde ikisi `null`.
+- CLI (`python -m finsight.ingest TSM`): Türkçe açıklama yazılır, şirket atlanır, çıkış kodu
+  diğer hatalardaki gibi sıfırdan farklıdır. Diğer ticker'lar işlenmeye devam eder.
+
+### Arayüz (TR / EN)
+
+**IngestPanel**, `job.error_code === "foreign_filer"` iken (kırmızı hata kartı değil, sakin
+bilgi bloğu; bu bir sistem arızası değildir):
+
+- Aşama listesi ve ilerleme çubuğu gösterilmez. **Yeniden dene düğmesi gösterilmez** (tekrar
+  denemek sonucu değiştirmez).
+- Başlık: "Bu şirket FinSight'ın kapsamı dışında" / "This company is outside FinSight's scope".
+- Gövde (adım adım, sade dil; `{name}`, `{annual}` `error_info`'dan; `annual_form` null ise
+  yıllık cümlesi yazılmaz):
+  1. "{name}, SEC'e yabancı şirket (yabancı özel ihraççı) olarak rapor veriyor. Yıllık
+     raporunu 10-K yerine {annual}, ara dönem ve önemli olay bildirimlerini 6-K olarak yayımlıyor."
+  2. "FinSight şu an yalnızca ABD şirketlerinin kullandığı 10-K, 10-Q ve 8-K raporlarını ve
+     ABD muhasebe standartlarıyla (US GAAP) verilen finansal verileri okuyabiliyor."
+  3. "Yani şirketin raporları yayımlanıyor; analiz edilememesinin nedeni veride bir hata
+     değil, FinSight'ın kapsamı."
+- Dış bağlantı: "Şirketin SEC başvurularını EDGAR'da görüntüle" →
+  `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={cik}&type=20-F` (yeni sekme,
+  `rel="noopener noreferrer"`). `annual_form` `40-F` ise `type=40-F`, null ise `type=6-K`.
+- EN metinleri anlam olarak birebir (EN'de "Form 20-F" / "Form 6-K" yazılır).
+- Birinci cümle `forms`'a göre kurulur: 6-K yoksa yalnızca yıllık rapor cümlesi ("Yıllık
+  raporunu 10-K yerine {annual} olarak yayımlıyor."), `annual_form` null ise yalnızca 6-K
+  cümlesi. Sunucunun TR `error` metni de aynı kurala uyar (parantezde yalnızca bulunan formlar).
+- Pencerede hem 20-F hem 40-F varsa `annual_form` en son verilen yıllık formdur.
+- Şirket sayfasındaki "henüz işlenmedi" görünümünde (`NotIngested`), sonuç `foreign_filer` ise
+  sayfa başlığı "Bu şirket analiz edilemiyor" / "This company cannot be analyzed" olur ve
+  "veriler çekilip analiz edilebilir" cümlesi gizlenir (bilgi bloğuyla çelişmesin).
+
+**Ana sayfa** arama ipucunun altına kapsam notu (TR / EN):
+"FinSight, SEC'e 10-K ve 10-Q veren şirketleri analiz eder. Yıllık raporunu 20-F veya 40-F ile
+veren yabancı şirketler (ör. TSMC, ASML, Toyota) şu an kapsam dışıdır."
+
+### Kabul ölçütleri
+
+1. Sahte submissions ile: yalnızca 20-F + 6-K → `UnsupportedFilerError`; `companyfacts`
+   çağrılmaz; veritabanında şirket satırı yok; iş `error`, `error_code="foreign_filer"`,
+   `error_info` doğru (`annual_form`, `forms` sırası). Yalnızca 6-K → `annual_form` null.
+   40-F → `annual_form="40-F"`.
+2. 10-K + 20-F karışık pencere → eski davranış (hata yok).
+3. Ne ABD ne yabancı form → eski davranış (`done` + uyarı).
+4. Diğer hatalarda `error_code`/`error_info` `null`; eski işte `null` (test).
+5. CLI: TSM benzeri sahte durumda açıklama yazılır, çıkış kodu ≠ 0, sonraki ticker işlenir.
+6. Arayüz: bilgi bloğu TR / EN, yeniden dene yok, aşama listesi yok, EDGAR bağlantısı doğru;
+   ana sayfa kapsam notu. Ekran görüntüsü.
+7. Gerçek SEC ile yerelde: TSM işi `foreign_filer` ile biter (kullanıcının bilgisayarında
+   doğrulanır).
 
 ## v1.13 — Kapsamlı "bulunamadı", aranan kapsam ve iş aşaması (P0, yalnızca ekleme + bir metin değişikliği)
 
