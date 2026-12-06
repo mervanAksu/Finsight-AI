@@ -23,17 +23,12 @@ import type { MsgKey } from "../i18n";
 import type { Job } from "../types";
 import { edgarFilingsUrl, foreignFilerInfo, foreignFilerParagraphs, foreignFilerSubject } from "../lib/foreignFiler";
 import type { ForeignFilerInfo } from "../lib/foreignFiler";
+import { STAGES, ingestStageView } from "../lib/ingestStages";
+import type { StageState } from "../lib/ingestStages";
 import { ApiError, api } from "../api";
 import { cx, errorHint, errorMessage, errorTitle } from "./ui";
 
 const POLL_MS = 900;
-
-// v1.13 (FR-15): /jobs/{id}.stage sırası; "queued" listede satır değildir (hiçbiri başlamadı).
-const STAGES = ["sec_fetch", "financials", "documents", "text_analysis", "risk", "score", "done"] as const;
-type StageKey = (typeof STAGES)[number];
-/** Sunucu analyze=false iken kesin atlanan aşamalar. */
-const TEXT_STAGES: readonly StageKey[] = ["documents", "text_analysis", "risk"];
-type StageState = "done" | "current" | "error" | "pending" | "skipped";
 
 type Phase =
   | { kind: "idle" }
@@ -197,26 +192,8 @@ export function IngestPanel({
     if (isForeign) onOutOfScopeRef.current?.();
   }, [isForeign]);
 
-  // v1.13: "Atlandı" yalnızca sunucunun `skipped_stages` listesindekiler (arayüz tahmin etmez).
-  // Mevcut aşamadan öncekiler, yoklamada görülmemiş olsalar da tamamlanmış sayılır.
-  const stage = job?.stage ?? null;
-  const stageIdx = stage ? STAGES.indexOf(stage as StageKey) : -1;
-  const skipped = new Set(job?.skipped_stages ?? []);
-  // Kuyrukta (veya bilinmeyen aşamada) hata: liste gösterilmez, yalnızca hata metni (Ö2).
-  const queuedError = phase.kind === "error" && stageIdx < 0;
-  const showStages = job !== null && stage !== null && (stage === "queued" || stageIdx >= 0) && !queuedError;
-  const stageState = (key: StageKey, i: number): StageState => {
-    const finished = phase.kind === "done" || job?.status === "done";
-    // Done: `skipped_stages` kesin kaynak.
-    if (finished) return skipped.has(key) ? "skipped" : "done";
-    // Sürerken: sunucunun analyze=false değeri metin aşamalarının atlanacağını kesin söyler
-    // (panel prop'u değil). Skor belirsiz kalır; aşağıdaki genel kurala uyar.
-    if (job?.analyze === false && TEXT_STAGES.includes(key)) return "skipped";
-    if (skipped.has(key)) return "skipped";
-    if (i < stageIdx) return "done";
-    if (i === stageIdx) return phase.kind === "error" ? "error" : "current";
-    return "pending";
-  };
+  // v1.13 (FR-15): aşama listesi mantığı saf modülde (lib/ingestStages.ts, birim testli).
+  const { showStages, stateOf: stageState } = ingestStageView(phase.kind, job, isForeign);
 
   return (
     <div className={cx("ingest", phase.kind !== "idle" && "is-active", className)}>
