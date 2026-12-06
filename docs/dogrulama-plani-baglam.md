@@ -96,6 +96,14 @@ bilinçlidir.
 - Duyarlılık (yalnızca raporlanır, uygulamayı değiştirmez): Q10 ve faiz karşılama ≥ 12,5
   (Damodaran 2017 küçük şirket tablosu AAA sınırı) ile tetiklenen şirketler.
 
-## 7. Sapmalar
+## 7. Sapmalar ve uygulama notları
 
-(yok)
+- **7 Aralık 2026, Q20 hesabı (uygulama notu, eşik etkisi yok):**
+  - "10-K'lardan" ifadesi üretim ve E2 kuralıyla aynı biçimde uygulandı: `xbrl.ANNUAL_FORMS`
+    (10-K ve 10-K/A), yalnızca `t_fy` tarihine kadar verilmiş olanlar.
+  - Projedeki `scoring.FINANCIAL_SIC_RANGE` 6000–6799'dur. Bu çalışma ön kayıttaki 6000–6999'u
+    ayrı bir sabitle (`CONTEXT_FINANCIAL_SIC_RANGE`) uygular. E2 evreninde 6800–6999 aralığında
+    şirket olmadığı için Q20 sonucu etkilenmez. K0 uygulanırken de 6000–6999 kullanılır.
+  - SIC, EDGAR'ın güncel değeridir (geçmiş SIC tutulmaz; E2'den gelen bilinen sınırlılık).
+- **Sonuç:** Q20 = 0,276, Q10 = 0,200 (694 firma-yılı, 130 firma;
+  `docs/olcumler/baglam-esik.json`). Uyarı kodu bu değerle yazılır.
