@@ -208,8 +208,12 @@ def test_prefetch_overlaps_download_with_inference(jobs, monkeypatch, tmp_path):
     ordered = sorted(downloads, key=lambda e: e[2])
     assert all(a[3] <= b[2] + 1e-3 for a, b in zip(ordered, ordered[1:]))  # tek SEC isteği
     assert any(d[2] < s[3] and s[2] < d[3] for d in downloads for s in inference)
-    # Sıralı olsaydı ≥ (3 indirme + çıkarım sayısı) × delay; örtüşme en az bir delay kazandırır
-    assert elapsed < (3 + len(inference)) * delay - 0.15, elapsed
+    # Örtüşme gerçek bir kazanç sağlar: aynı anda geçen toplam süre en az yarım delay. Duvar
+    # saati sınırı yerine zaman çizelgesinden ölçülür (yük altında duvar saati sınırı örtüşme
+    # varken de aşılabiliyordu; bkz. test_jobs.py aynı ölçüm).
+    overlap = sum(max(0.0, min(d[3], s[3]) - max(d[2], s[2]))
+                  for d in downloads for s in inference)
+    assert overlap >= 0.5 * delay, (overlap, elapsed)
     # Session / repository yalnızca çağıran iş parçacığında kullanıldı
     assert not any(t.startswith("sec-prefetch") for t in repo.threads)
     assert summary["sentiment_device"] == "CPU (test)"

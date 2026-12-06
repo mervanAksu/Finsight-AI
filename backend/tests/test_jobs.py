@@ -589,8 +589,13 @@ def test_download_overlaps_inference_same_summary_and_score(tmp_path, monkeypatc
     assert all(a[3] <= b[2] + 1e-3 for a, b in zip(ordered, ordered[1:]))
     # En az bir indirme bir çıkarımla örtüşür
     assert any(d[2] < s[3] and s[2] < d[3] for d in downloads for s in inference)
-    # Sıralı olsaydı ≥ (3 indirme + çıkarım sayısı) × delay; örtüşme en az bir delay kazandırır
-    assert elapsed < (3 + len(inference)) * delay - 0.15, elapsed
+    # Örtüşme gerçek bir kazanç sağlar: indirme ve çıkarımın aynı anda geçen toplam süresi en az
+    # yarım delay. Duvar saati sınırı (elapsed < sıralı süre) yerine zaman çizelgesinden ölçülür:
+    # makine yükteyken uykular dışındaki iş (ayrıştırma, veritabanı) uzar ve duvar saati sınırı
+    # örtüşme varken bile aşılabiliyordu; örtüşen süre bu yükten etkilenmez.
+    overlap = sum(max(0.0, min(d[3], s[3]) - max(d[2], s[2]))
+                  for d in downloads for s in inference)
+    assert overlap >= 0.5 * delay, (overlap, elapsed)
 
 
 def test_ingest_cli_uses_shared_limiter_and_prints_device(monkeypatch, tmp_path, capsys):
