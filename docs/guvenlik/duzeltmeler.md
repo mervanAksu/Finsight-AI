@@ -16,15 +16,16 @@
 | `cd backend && python -m pytest -q` (bulut) | 659 passed, 9 skipped, 50 xfailed | 1. tur: 780 passed, 10 skipped, 8 xfailed · **2. tur (§7): 878 passed, 13 skipped, 1 xfailed** |
 | `ruff check backend/finsight backend/tests` | temiz | temiz |
 
-Buluttaki 8 `xfail`: CSV-DID (6 parametre), SEC-11 (1), SEC-15 kilit dosyası (1) — bu ajanın
-dosya sahipliği dışında (bkz. §4). Kullanıcının bilgisayarında bunlara SEC-01/A03 (1, bilinçli)
-eklenir; bulutta atlanan HTTP dosyasındadır.
+1. turdaki 8 `xfail` (CSV-DID 6 parametre, SEC-11 1, SEC-15 kilit dosyası 1) sonradan
+kapatıldı: SEC-11 `c83a571`, CSV-DID `5351069`, SEC-15 kilit dosyası 30 Kasım 2026 (bkz. §4).
+Kalan tek `xfail` SEC-01/A03'tür (bilinçli; bulutta atlanan HTTP dosyasındadır; §7).
 
 Bulgu bazında: **19 denetim bulgusu + 2 kırmızı takım varyantı (RT-01, RT-02) + CSV-DID.**
 Kapatılan: SEC-01 (A03 hariç), 02, 03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 17, 18, 19,
-RT-01, RT-02; SEC-15 kısmen. Açık: SEC-11 (arayüz ajanında), SEC-15'in kilit dosyası kısmı,
-CSV-DID (`views.py` sahipliği dışında), SEC-16 (zaten Aşama 4 koduyla kapalıydı; kullanıcıda
-doğrulanacak).
+RT-01, RT-02; sonradan SEC-11 (`c83a571`), CSV-DID (`5351069`) ve SEC-15'in arayüz kilit dosyası
+kısmı (30 Kasım 2026). Açık: SEC-01/A03 (bilinçli), SEC-15'in Python bağımlılık sürüm kilidi
+(öneri; `requirements.txt` hâlâ `>=` aralıkları), SEC-16 (zaten Aşama 4 koduyla kapalıydı;
+kullanıcıda doğrulanacak).
 
 ## 2. Önce / sonra özeti (öğrenci raporu için)
 
@@ -346,9 +347,9 @@ v1.4 `latest` alanı API yanıtına girer. Test: `tests/test_api_facts_latest.py
 | Bulgu | Test (xfail kalır) | Gerekçe / öneri |
 | --- | --- | --- |
 | SEC-01 / A03 | `test_sec01_bodiless_ingest_requires_json` | Bilinçli: Origin'siz gövdesiz POST = curl; sözleşmede geçerli. Tarayıcı CSRF'i Origin denetimiyle kapalı (§3). |
-| SEC-11 | `test_sec11_malformed_hash_does_not_crash_router` | `frontend/` arayüz ajanında. Öneri aşağıda. |
+| ~~SEC-11~~ | ~~`test_sec11_malformed_hash_does_not_crash_router`~~ | Kapatıldı: `c83a571` (güvenli yönlendirme ve hata sınırı; xfail işareti kaldırıldı). Aşağıdaki öneri tarihsel kayıttır. |
 | ~~SEC-15 (kilit)~~ | ~~`test_sec15_frontend_lockfile_and_npm_ci`~~ | 30 Kasım 2026'da kapatıldı (kilit dosyası + `npm ci`; bkz. SEC-15 bölümü). |
-| CSV-DID | `test_csv_formula_injection_neutralized[6]` | `views.py` bu ajanın dosya sahipliği dışında. Bugün sömürülebilir değil (serbest metin dışa aktarılmıyor). Öneri: `views.export_csv` içinde yalnızca **str** hücreler `= + - @ \t \r` ile başlıyorsa `"'" + değer`; sayılar (`-1250.0`) dokunulmadan (`test_csv_negative_numbers_not_mangled`). |
+| ~~CSV-DID~~ | ~~`test_csv_formula_injection_neutralized[6]`~~ | Kapatıldı: `5351069` (`views.py` CSV formül enjeksiyonu savunması; xfail işareti kaldırıldı). Kapatılmadan önceki not: Bugün sömürülebilir değil (serbest metin dışa aktarılmıyor). Öneri: `views.export_csv` içinde yalnızca **str** hücreler `= + - @ \t \r` ile başlıyorsa `"'" + değer`; sayılar (`-1250.0`) dokunulmadan (`test_csv_negative_numbers_not_mangled`). |
 
 **SEC-11 önerisi (arayüz ajanı için, `frontend/src/router.ts`):**
 

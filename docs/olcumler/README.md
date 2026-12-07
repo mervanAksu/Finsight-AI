@@ -7,7 +7,14 @@ Kod sürümü: `fix/p0-dogruluk` dalı (`5eb2b8e`). Ham çıktılar bu klasörde
 
 ## 1. Fonksiyonel testler ve kapsam (`pytest --cov`)
 
-2 Aralık 2026'da (dal `fix/dis-inceleme`) yenilendi; 30 Kasım değeri %94,9 idi (1024 test).
+**Güncel (7 Aralık 2026, dal `feat/model-c-finansal-skor`, v1.16 commit `dcfd123` sonrası):**
+`python -m pytest -q -p no:randomly --cov=finsight` → 2075 test: 2074 geçti, 1 beklenen hata
+(xfail: SEC-01/A03), atlanan yok. Satır kapsamı **%95,0** (10.017 satırdan 502'si kapsanmadı).
+Arayüz saf modül birim testleri (`npm test`, Node test koşucusu): 68/68. Dosya başına kapsam
+bu koşu için ayrıca kaydedilmedi.
+
+Aşağıdaki değerler önceki ölçümdür: 2 Aralık 2026'da (dal `fix/dis-inceleme`, v1.10) yenilendi;
+30 Kasım değeri %94,9 idi (1024 test).
 
 - 1500 test geçti, 1 beklenen hata (xfail: SEC-01/A03, bilinçli açık), atlanan test yok
   (kapsamsız koşu). Zamanlama sınırı dar bir test (`test_prefetch_overlaps_download_with_inference`,
