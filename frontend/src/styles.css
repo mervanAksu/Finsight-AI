@@ -2094,6 +2094,45 @@ table {
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
+/* v1.13 (FR-10, NFR-07): aranan kapsam. Bulunamadı iken belirgin, diğer modlarda dipnot. */
+.searched {
+  margin-top: 14px;
+  max-width: 900px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.searched p + p {
+  margin-top: 2px;
+}
+.searched-label {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.searched-item {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.searched.is-prominent {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--warning);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+.searched.is-prominent .searched-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+.searched.is-prominent .searched-chunks {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+/* v1.15: cevaptaki yokluk iddiasının kapsam notu; cevap metninin hemen altında, kaynaklardan önce. */
+.msg-note.absence-note {
+  margin: 10px 0 0;
+  max-width: 72ch;
+}
 .msg-meta {
   margin-top: 10px;
   color: var(--ink-3);
@@ -2440,6 +2479,76 @@ table {
   color: var(--ink-3);
   font-size: 12.5px;
 }
+/* v1.13 (FR-15): yedi aşamalı ilerleme listesi; durum işaret + metinle de verilir. */
+.ingest-stages {
+  display: grid;
+  gap: 2px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+.ingest-stage {
+  display: grid;
+  grid-template-columns: 18px minmax(0, max-content) minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: baseline;
+  padding: 3px 0;
+  color: var(--ink-2);
+}
+.ingest-stage-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  align-self: center;
+}
+.ingest-stage-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.ingest-stage-mark .pulse-dot {
+  display: inline-block;
+}
+.ingest-stage-detail {
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.ingest-stage.is-done .ingest-stage-mark {
+  color: var(--positive);
+}
+.ingest-stage.is-current {
+  color: var(--ink);
+}
+.ingest-stage.is-current .ingest-stage-name {
+  font-weight: 600;
+}
+.ingest-stage.is-current .ingest-stage-detail {
+  color: var(--ink-2);
+}
+.ingest-stage.is-pending {
+  color: var(--ink-3);
+}
+.ingest-stage.is-pending .ingest-stage-mark {
+  color: var(--rule-ctl);
+}
+.ingest-stage.is-skipped {
+  color: var(--ink-3);
+}
+.ingest-stage.is-skipped .ingest-stage-detail {
+  font-style: italic;
+}
+.ingest-stage.is-error {
+  color: var(--negative);
+}
+.ingest-stage.is-error .ingest-stage-name {
+  font-weight: 600;
+}
+.ingest-stage.is-error .ingest-stage-detail {
+  color: var(--negative);
+}
 .ingest-warnings {
   display: grid;
   gap: 4px;
@@ -2456,6 +2565,55 @@ table {
   width: 14px;
   height: 14px;
   margin-top: 3px;
+}
+
+/* v1.14: kapsam dışı (yabancı özel ihraççı) bilgisi. Hata değil: kırmızı yok, sakin petrol çizgi. */
+.scope-note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 14px 16px;
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  border-radius: 2px;
+}
+.scope-note-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.scope-note-body {
+  min-width: 0;
+  max-width: 72ch;
+}
+.scope-note-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.scope-note-body p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+.scope-note-body p.scope-note-link {
+  margin-top: 12px;
+}
+.scope-note-link a {
+  font-weight: 500;
+}
+.scope-note-link svg {
+  width: 14px;
+  height: 14px;
+  margin-left: 5px;
+  vertical-align: -2px;
 }
 
 /* İşlenmemiş şirket */
@@ -2521,6 +2679,12 @@ table {
   margin-top: 8px;
   color: var(--ink-3);
   font-size: 13px;
+}
+.intro-scope {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .intro-steps {
   align-self: end;
@@ -3142,6 +3306,10 @@ table {
   gap: 8px;
   flex-wrap: wrap;
 }
+/* Düğmeler başlık sütunuyla genişlemez; satırın sağına yaslanır (`.ingest-head > div` kuralını geçersiz kılar). */
+.ingest-head > .ingest-actions {
+  flex: 0 1 auto;
+}
 .reanalyze .ingest-explain {
   max-width: 72ch;
 }
@@ -3281,6 +3449,11 @@ table {
   font-size: 14px;
   line-height: 1.5;
 }
+.rel-caveat-info {
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
 .rel-caveat-ev {
   margin-top: 4px;
   color: var(--ink-2);
@@ -3357,6 +3530,744 @@ table {
   .rel-facts {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
+  }
+}
+
+/* ------------------------------------------------------------------ v1.12 (Model C) */
+/* Tarihler satırı: skor kartının üstünde, kutusuz (kenar bölümü dili). */
+.score-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 32px;
+  margin: 0;
+  padding: 8px 0 2px;
+  border-top: 2px solid var(--rule-strong);
+}
+.dates-item {
+  min-width: 0;
+}
+.dates-item dt {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.dates-item dd {
+  margin: 0;
+}
+.dates-val {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.dates-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 1px !important;
+}
+.dates-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.dates-status svg {
+  width: 14px;
+  height: 14px;
+}
+.dates-sub {
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+/* Skor bileşenleri: kaybedilen puan; en çok kaybettiren satır metinle ("en çok") + fosfor. */
+.comp-table .comp-score-col {
+  width: 30%;
+}
+.comp-lost {
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.loss-mark {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--mark);
+  color: var(--mark-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+.comp-row.is-max-loss .loss-num {
+  color: var(--ink);
+  font-weight: 600;
+}
+.comp-row.is-max-loss th[scope="row"] {
+  box-shadow: inset 3px 0 0 var(--mark);
+}
+.comp-row.is-max-loss th[scope="row"] .comp-toggle {
+  padding-left: 6px;
+}
+.score-expl {
+  max-width: 72ch;
+  line-height: 1.5;
+}
+
+/* "Bu skor nasıl test edildi?" — sade anlatım önce, teknik tablo katlanır. */
+.val {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.val-title {
+  margin-bottom: 8px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.val-lead {
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.val-note {
+  margin-top: 8px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.val-na {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-width: 72ch;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border-left: 3px solid var(--rule-ctl);
+  border-radius: 2px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.val-na svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 3px;
+  color: var(--ink-3);
+}
+.val-na-tag {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-ctl);
+  border-radius: 2px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.val-results {
+  display: grid;
+  gap: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.val-res {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.val-res:last-child {
+  padding-bottom: 4px;
+}
+.val-res-title {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.val-plain {
+  margin-top: 4px;
+  max-width: 72ch;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.val-scale {
+  max-width: 520px;
+  margin-top: 6px;
+}
+.val-scale svg {
+  display: block;
+  overflow: visible;
+}
+.val-track {
+  stroke: var(--rule-ctl);
+  stroke-width: 1;
+}
+.val-chance {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.val-ci-bar {
+  stroke: var(--chart-2);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.val-dot {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.val-dot-label {
+  fill: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.val-scale.is-na .val-dot {
+  fill: var(--ink-3);
+}
+.val-scale.is-na .val-ci-bar {
+  stroke: var(--neutral-seg);
+}
+.val-roa {
+  margin-top: 4px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.val-small {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  max-width: 72ch;
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 3px solid var(--warning-rule);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.val-small svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  color: var(--ink-3);
+}
+.val-results-wrap.is-na .val-res-title,
+.val-results-wrap.is-na .val-plain,
+.val-results-wrap.is-na .val-roa,
+.val-results-wrap.is-na .val-small {
+  color: var(--ink-3);
+}
+.val-meaning {
+  margin-top: 10px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.val-meaning strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.val .rel-how-toggle {
+  margin-top: 10px;
+}
+.val-body {
+  margin-top: 8px;
+}
+.val-body > .val-note:first-child {
+  margin: 0 0 10px;
+}
+.val-table {
+  font-size: 13.5px;
+}
+.val-table th[scope="row"] {
+  font-weight: 500;
+}
+.val-auc,
+.val-verdict {
+  display: block;
+  font-weight: 600;
+}
+.val-ci {
+  display: block;
+  color: var(--ink-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.val-events {
+  color: var(--ink-2);
+}
+.val-cite {
+  margin-top: 10px;
+}
+.val-table.is-na td,
+.val-table.is-na th[scope="row"] {
+  color: var(--ink-3);
+}
+
+/* Metinsel risk görünümü: puansız, nötr mürekkep (iyi / kötü rengi yok). */
+.tv-summary {
+  margin-bottom: 14px;
+}
+.tv-note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  max-width: 72ch;
+  background: var(--surface-2);
+  border-left: 3px solid var(--rule-ctl);
+  border-radius: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tv-note svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.tv-sum {
+  max-width: 72ch;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.tv-sum + .tv-sum {
+  margin-top: 6px;
+}
+.tv-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+.tv-section + .tv-section {
+  margin-top: 16px;
+}
+.tv-rows {
+  display: grid;
+  margin: 0;
+}
+.tv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  column-gap: 14px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.tv-row:last-child {
+  border-bottom: 0;
+}
+.tv-row dt {
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.tv-row dd {
+  margin: 0;
+}
+.tv-band {
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: right;
+}
+.tv-val {
+  min-width: 3.2em;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.tv-more {
+  display: inline-flex;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.tv-compared-line {
+  margin-bottom: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tv-mix {
+  margin: 0;
+}
+.tv-mix-cap {
+  margin-bottom: 6px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.tv-mix-bar svg {
+  display: block;
+}
+.tv-seg.seg-unch,
+.tv-swatch.seg-unch {
+  fill: var(--neutral-seg);
+  background: var(--neutral-seg);
+}
+.tv-seg.seg-mod,
+.tv-swatch.seg-mod {
+  fill: var(--chart-2);
+  background: var(--chart-2);
+}
+.tv-seg.seg-add,
+.tv-swatch.seg-add {
+  fill: var(--chart-1);
+  background: var(--chart-1);
+}
+.tv-mix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.tv-mix-legend li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.tv-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 1px;
+  align-self: center;
+}
+.tv-mix-label {
+  color: var(--ink-2);
+}
+.tv-mix-n {
+  color: var(--ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.tv-mix-pct {
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.tv-removed {
+  margin-top: 8px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tv-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.tv-fallback {
+  margin-top: 6px;
+  padding-left: 10px;
+  border-left: 3px solid var(--warning-rule);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tv-srcwrap {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.tv-src-body {
+  margin-top: 6px;
+}
+.tv-src-title {
+  margin: 10px 0 4px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.tv-meta {
+  display: grid;
+  margin: 0;
+}
+.tv-meta > div {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.tv-meta dt {
+  color: var(--ink-3);
+}
+.tv-meta dd {
+  margin: 0;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+.tv-compared {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+@media (max-width: 720px) {
+  .tv-meta > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* Yöntem duyarlılığı kartı: "güven aralığı değildir" her zaman görünür; kontrol listesi. */
+.rel-hownot {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  padding: 8px 12px;
+  max-width: 72ch;
+  background: var(--surface-2);
+  border-left: 3px solid var(--rule-ctl);
+  border-radius: 2px;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-hownot svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.rel-checks {
+  margin-bottom: 14px;
+}
+.rel-check-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.rel-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.rel-check-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rel-check-status svg {
+  width: 14px;
+  height: 14px;
+}
+.rel-check.is-triggered .rel-check-status {
+  color: var(--warning);
+}
+.rel-check.is-not_evaluated .rel-check-def,
+.rel-check.is-not_evaluated .rel-check-status {
+  color: var(--ink-3);
+}
+.rel-check-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+/* v1.16: sermaye yapısı bağlamı (katlanır; skoru değiştirmez). */
+.rel-ctx {
+  margin-bottom: 14px;
+}
+.rel-ctx-body {
+  margin-top: 8px;
+}
+.rel-ctx-lead {
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-ctx-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule-strong);
+}
+.rel-ctx-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9.5rem, auto);
+  gap: 4px 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.rel-ctx-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+.rel-ctx-desc {
+  margin-top: 2px;
+  max-width: 60ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rel-ctx-inputs {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.rel-ctx-val {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+}
+.rel-ctx-num {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.rel-ctx-thr {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.rel-ctx-meets {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rel-ctx-meets.is-met {
+  color: var(--ink);
+}
+.rel-ctx-meets.is-unmet {
+  color: var(--ink-3);
+}
+.rel-ctx-na {
+  max-width: 28ch;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rel-ctx-rule {
+  margin-top: 10px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-ctx-status {
+  color: var(--ink);
+  font-weight: 500;
+}
+.rel-ctx-footer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-ctx-footer svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.rel-ctx-tech {
+  margin-top: 8px;
+}
+.rel-ctx-srchead {
+  color: var(--ink);
+  font-weight: 500;
+}
+.rel-ctx-sources {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rel-ctx-source {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.rel-ctx-sources .rel-caveat-src {
+  margin-top: 0;
+}
+.rel-ctx-items {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.rel-ctx-items li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.rel-ctx-tag {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .rel-ctx-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rel-ctx-val {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    text-align: left;
+  }
+  .rel-ctx-na {
+    max-width: none;
+  }
+}
+@media (max-width: 720px) {
+  .score-dates {
+    gap: 8px 20px;
+  }
+  .comp-table .comp-score-col {
+    width: 26%;
+  }
+  .loss-mark {
+    display: none;
   }
 }
 
@@ -3451,6 +4362,15 @@ table {
   }
   .print-only {
     display: block;
+  }
+  /* NFR-12: ekranda uyarı alt bilgidedir; baskıda alt bilgi gizli olduğundan sayfa düzeyindeki
+     tek uyarı (CompanyPage / ComparePage) görünür. Çoklu baskı koruması: tüm sekmeler birlikte
+     basılırken bölümlerin içine düşebilecek kopyalar basılmaz; sayfa düzeyindeki tek kopya kalır. */
+  .disclaimer.print-only {
+    display: flex;
+  }
+  .print-all .disclaimer {
+    display: none !important;
   }
 
   .page {
@@ -3598,6 +4518,27 @@ table {
   .rel-caveat,
   .rel-fact,
   .rel-unavailable {
+    break-inside: avoid;
+  }
+  /* v1.12: test sonuçları ve kontrol listesi kapalı olsa da açık basılır (FR-16). */
+  .val-body[hidden],
+  .tv-src-body[hidden],
+  .rel-check-list[hidden],
+  .rel-ctx-body[hidden] {
+    display: block !important;
+  }
+  .val .comp-chev,
+  .tv-srcwrap .comp-chev,
+  .rel-checks .comp-chev,
+  .rel-ctx .comp-chev {
+    display: none;
+  }
+  .val-res,
+  .tv-section,
+  .rel-check,
+  .rel-ctx-row,
+  .tv-row,
+  .score-dates {
     break-inside: avoid;
   }
 }

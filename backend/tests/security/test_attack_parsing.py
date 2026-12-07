@@ -48,6 +48,7 @@ def test_sec08_redos_dot_run_in_filing_text():
     Beklenen savunma: < 1 sn."""
     elapsed = _run_with_limit(
         "from finsight.text_extract import split_sentences\n"
+        "t0 = time.perf_counter()  # içe aktarma ölçülmez (yük altında tek başına > 1 sn)\n"
         "split_sentences('Risk ' + '.' * 100_000 + 'x')", REDOS_LIMIT_SECONDS)
     assert elapsed is not None and elapsed < REDOS_LIMIT_SECONDS, \
         f"split_sentences sınırı aştı: {elapsed!r} sn (None = süreç öldürüldü)"
@@ -58,6 +59,7 @@ def test_sec08_redos_mixed_punctuation_run():
     Yük: ``"Risk " + "?!." * 30_000 + "x"``. Beklenen savunma: < 1 sn."""
     elapsed = _run_with_limit(
         "from finsight.text_extract import split_sentences\n"
+        "t0 = time.perf_counter()  # içe aktarma ölçülmez (yük altında tek başına > 1 sn)\n"
         "split_sentences('Risk ' + '?!.' * 30_000 + 'x')", REDOS_LIMIT_SECONDS)
     assert elapsed is not None and elapsed < REDOS_LIMIT_SECONDS, \
         f"split_sentences sınırı aştı: {elapsed!r} sn"

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { LuCheck, LuExternalLink } from "react-icons/lu";
 import { api } from "../../api";
-import { Disclaimer, ErrorCard, FormBadge, Panel, Segmented, SkeletonBlock } from "../../components/ui";
+import { ErrorCard, FormBadge, Panel, Segmented, SkeletonBlock } from "../../components/ui";
 import { fmtDate } from "../../format";
 import { filingItemLabel, useI18n } from "../../i18n";
 import { useAsync } from "../../lib/useAsync";
@@ -107,9 +107,6 @@ export function FilingsTab({ ticker }: { ticker: string }) {
           </div>
         )}
       </Panel>
-      <div className="span-12">
-        <Disclaimer text={state.status === "success" ? state.data.disclaimer : undefined} />
-      </div>
     </div>
   );
 }

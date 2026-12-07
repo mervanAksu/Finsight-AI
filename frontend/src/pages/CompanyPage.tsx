@@ -100,6 +100,7 @@ export function CompanyPage({ ticker, tab }: { ticker: string; tab: CompanyTab }
       return (
         <div className="page company">
           <NotIngested ticker={ticker} onDone={reload} />
+          <Disclaimer />
         </div>
       );
     }
@@ -116,6 +117,7 @@ export function CompanyPage({ ticker, tab }: { ticker: string; tab: CompanyTab }
             <a href={hrefFor({ name: "home" })}>{t("state.backHome")}</a>
           </p>
         )}
+        <Disclaimer />
       </div>
     );
   }
@@ -138,6 +140,8 @@ function CompanyLoaded({
   const canRunText = hasData && !overview.analyzed;
   const [textRun, setTextRun] = useState(false);
   const [reanalyze, setReanalyze] = useState(false);
+  // v1.14: boş durum panelindeki iş "kapsam dışı" (foreign_filer) bittiyse çelişen metin değişir.
+  const [emptyOutOfScope, setEmptyOutOfScope] = useState(false);
   const [printAll, setPrintAll] = useState(false);
   const [printedAt, setPrintedAt] = useState(() => new Date().toISOString());
   const printRef = useRef<HTMLDivElement | null>(null);
@@ -206,7 +210,7 @@ function CompanyLoaded({
   const renderTab = (k: CompanyTab): ReactNode => {
     switch (k) {
       case "overview":
-        return <OverviewTab ticker={ticker} overview={overview} />;
+        return <OverviewTab ticker={ticker} overview={overview} fresh={fresh.state} />;
       case "financials":
         return <FinancialsTab ticker={ticker} cik={overview.company.cik} />;
       case "ratios":
@@ -258,6 +262,7 @@ function CompanyLoaded({
           startLabel={t("company.reanalyzeStart")}
           analyze
           force
+          keptData
           onCancel={() => setReanalyze(false)}
           onDone={() => {
             setReanalyze(false);
@@ -274,6 +279,8 @@ function CompanyLoaded({
           heading={t("company.textRunHeading")}
           autoStart
           analyze
+          keptData
+          onClose={() => setTextRun(false)}
           onDone={() => {
             setTextRun(false);
             reload();
@@ -316,10 +323,23 @@ function CompanyLoaded({
         </>
       ) : (
         <div className="not-analyzed">
-          <EmptyState title={t("state.notAnalyzedTitle", { ticker })}>{t("state.notAnalyzedBody")}</EmptyState>
-          <IngestPanel ticker={ticker} name={overview.company.name} onDone={reload} />
+          {/* v1.14: kapsam dışı sonuçta "Analiz et düğmesini kullanın" çelişir; başlık değişir, gövde gizlenir. */}
+          {emptyOutOfScope ? (
+            <EmptyState title={t("company.outOfScopeTitle")} />
+          ) : (
+            <EmptyState title={t("state.notAnalyzedTitle", { ticker })}>{t("state.notAnalyzedBody")}</EmptyState>
+          )}
+          <IngestPanel
+            ticker={ticker}
+            name={overview.company.name}
+            onDone={reload}
+            onOutOfScope={() => setEmptyOutOfScope(true)}
+          />
         </div>
       )}
+      {/* NFR-12: uyarı sayfa düzeyinde TEK kez; ekranda gizli (alt bilgi gösterir), baskıda görünür.
+          Sekmeler kendi uyarısını basmaz: yükleniyor / hata / boş durumlarında da baskıda tam bir kez. */}
+      <Disclaimer />
       <p className="print-runfoot" aria-hidden="true">
         {t("print.runningFoot", { ticker: overview.company.ticker })}
       </p>
@@ -385,7 +405,6 @@ function PrintSources({ overview }: { overview: Overview }) {
           </tbody>
         </table>
       )}
-      <Disclaimer text={overview.disclaimer} />
     </section>
   );
 }
@@ -397,6 +416,7 @@ function NotIngested({ ticker, onDone }: { ticker: string; onDone: () => void })
   const lookup = useAsync((signal) => api.search(ticker, 5, signal), [ticker]);
   const match =
     lookup.state.status === "success" ? lookup.state.data.find((r) => r.ticker.toUpperCase() === ticker) : undefined;
+  const [outOfScope, setOutOfScope] = useState(false);
 
   return (
     <section className="not-ingested" aria-labelledby="not-ingested-title">
@@ -408,12 +428,19 @@ function NotIngested({ ticker, onDone }: { ticker: string; onDone: () => void })
             {match && <span>{match.name}</span>}
           </p>
           <h1 id="not-ingested-title" className="not-ingested-title">
-            {t("company.notIngestedTitle")}
+            {t(outOfScope ? "company.outOfScopeTitle" : "company.notIngestedTitle")}
           </h1>
-          <p className="not-ingested-body">{t("company.notIngestedBody", { ticker })}</p>
+          {/* v1.14: kapsam dışı sonuçta "analiz edilebilir" cümlesi çelişir; gizlenir. */}
+          {!outOfScope && <p className="not-ingested-body">{t("company.notIngestedBody", { ticker })}</p>}
         </div>
       </div>
-      <IngestPanel ticker={ticker} name={match?.name ?? null} startLabel={t("company.fetchAndAnalyze")} onDone={onDone} />
+      <IngestPanel
+        ticker={ticker}
+        name={match?.name ?? null}
+        startLabel={t("company.fetchAndAnalyze")}
+        onDone={onDone}
+        onOutOfScope={() => setOutOfScope(true)}
+      />
       <p className="back-link">
         <a href={hrefFor({ name: "home" })}>{t("state.backHome")}</a>
       </p>

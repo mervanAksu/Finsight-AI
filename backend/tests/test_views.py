@@ -213,7 +213,7 @@ def test_score_view_with_and_without_score(score):
     assert set(body) >= {"total", "band", "as_of_period", "weights_version", "components",
                          "missing_components", "explanation", "disclaimer"}
     assert body["as_of_period"] == "2025-06-30"
-    assert body["total"] == score["total"] and len(body["components"]) == 7
+    assert body["total"] == score["total"] and len(body["components"]) == 5  # v3 (v1.12)
     comp = body["components"][0]
     assert set(comp) >= {"key", "label", "weight", "score", "available", "indicators",
                          "explanation"}
@@ -222,7 +222,7 @@ def test_score_view_with_and_without_score(score):
     assert empty["total"] is None and empty["components"] == []
     assert empty["band"] is None and empty["as_of_period"] is None
     assert empty["explanation"] is None
-    assert empty["weights_version"] == "v1-2026-11" and empty["disclaimer"] == DISCLAIMER
+    assert empty["weights_version"] == "v2-2026-12" and empty["disclaimer"] == DISCLAIMER
     # JSON'dan geri okunmuş skor (tarihler metin) de aynı şekli üretir
     roundtrip = json.loads(json.dumps(json_safe(score)))
     assert score_view(roundtrip) == body
@@ -410,8 +410,11 @@ def test_compare_view_shape(ratios, score):
 def test_company_list_item_and_job_view(score):
     item = company_list_item(COMPANY, True, date(2025, 8, 1), score)
     assert set(item) == {"ticker", "cik", "name", "sic_description", "analyzed",
-                         "last_filing_date", "score"}
+                         "last_filing_date", "last_periodic_filing_date", "score"}
     assert item["last_filing_date"] == "2025-08-01"
+    assert item["last_periodic_filing_date"] is None  # v1.12: verilmezse null
+    item = company_list_item(COMPANY, True, date(2025, 8, 1), score, date(2025, 7, 30))
+    assert item["last_periodic_filing_date"] == "2025-07-30"
     assert company_list_item(COMPANY, False, None, None)["score"] is None
     job = job_view({"id": 7, "ticker": "MSFT", "status": "running", "step": "Gömme",
                     "progress": 0.6, "error": None,
@@ -433,7 +436,7 @@ def test_export_rows_and_csv(facts, ratios, score):
     n_facts = sum(len(s) for s in facts.values())
     assert sum(r["section"] == "fact" for r in rows) == n_facts
     assert sum(r["section"] == "ratio" for r in rows) == len(RATIO_DEFS) * 3
-    assert sum(r["section"] == "score" for r in rows) == 1 + 7
+    assert sum(r["section"] == "score" for r in rows) == 1 + 5  # v3: 5 finansal bileşen
     derived = next(r for r in rows if r["section"] == "fact" and r["key"] == "gross_profit")
     assert derived["xbrl_tag"] == "derived"
 
@@ -485,7 +488,7 @@ def test_v14_score_view_basis_fields():
     body = score_view(score)
     strict_json(body)
     assert body["basis"] == "ttm" and body["data_through"] == "2026-12-31"
-    assert body["method_version"] == "v2.2-2026-12-ttm"
+    assert body["method_version"] == "v3-2026-12-ttm"
     assert body["as_of_filing"] == {"form": "10-Q/A", "accession_no": "0000000002-27-000007",
                                     "filing_date": "2027-02-10"}
     # Aşama 4 öncesi kayıtlı skor: yöntem v1, dayanak yıllık

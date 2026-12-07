@@ -69,7 +69,7 @@
   }
  ],
  "disclaimer": "Bu analiz yalnızca bilgilendirme amaçlıdır ve yatırım tavsiyesi değildir. Veriler SEC EDGAR başvurularından otomatik çıkarılmıştır; hata içerebilir.",
- "not_found_answer": "Bu bilgi işlenen raporlarda bulunamadı.",
+ "not_found_answer": "Bu bilgi, aranan bölümlerde soruya en yakın bulunan pasajlarda yer almıyor. Raporun diğer bölümlerinde olmadığı anlamına gelmez.",
  "advice_refusal": "FinSight AI yatırım tavsiyesi vermez; aşağıda yalnızca raporlarda yer alan bilgiler özetlenmiştir.",
  "embedding_mismatch_warning": "Parçalar farklı bir gömme modeliyle oluşturulmuş; analizi yeniden çalıştırın.",
  "job_warnings": {

@@ -55,6 +55,9 @@ class Company(Base):
     # xbrl.extract_quarterly çıktısı). financial_fact'e yazılmaz: 4. çeyrek ve son çeyrek
     # yıllık / TTM noktalarıyla aynı dönem sonunu paylaşır (uq_fact_period). NULL = v1.7 öncesi.
     quarterly: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # v1.16 (ön kayıt §7): bağlam kalemlerinin companyfacts geçmişinde hiç raporlanıp
+    # raporlanmadığı (JSON: metric → bool; xbrl.context_items_reported). NULL = v1.16 öncesi çekim.
+    context_reporting: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     filings: Mapped[list["Filing"]] = relationship(back_populates="company")
 
@@ -280,9 +283,18 @@ class IngestionJob(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     ticker: Mapped[str] = mapped_column(String(16))
     status: Mapped[str] = mapped_column(String(16), default="queued")
+    # v1.13: sabit aşama anahtarı (queued, sec_fetch, financials, documents, text_analysis,
+    # risk, score, done). NULL olabilir: sütundan önce oluşturulmuş işler (db.upgrade_schema ekler).
+    stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # v1.13 iç alan: iş boyunca girilen aşamalar, virgülle ayrılmış (skipped_stages için).
+    stages_reached: Mapped[str | None] = mapped_column(String(255), nullable=True)
     step: Mapped[str | None] = mapped_column(String(255))
     progress: Mapped[float] = mapped_column(Float, default=0.0)
     error: Mapped[str | None] = mapped_column(Text)
+    # v1.14: makine tarafından okunan hata türü ("foreign_filer") ve ayrıntısı (JSON nesne).
+    # Diğer hatalarda ve eski işlerde NULL (db.upgrade_schema mevcut veritabanına ekler).
+    error_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error_info: Mapped[str | None] = mapped_column(Text, nullable=True)
     request_count: Mapped[int] = mapped_column(Integer, default=0)
     analyze: Mapped[bool] = mapped_column(Boolean, default=True)
     warnings: Mapped[str | None] = mapped_column(Text)  # JSON liste: işi durdurmayan hatalar

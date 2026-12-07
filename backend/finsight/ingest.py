@@ -24,7 +24,7 @@ from . import DISCLAIMER, jobs
 from .config import (ConfigError, get_cache_dir, get_sec_json_ttl,
                      get_user_agent)
 from .db import init_db, make_engine, make_session_factory
-from .edgar import build_ticker_map
+from .edgar import UnsupportedFilerError, build_ticker_map
 from .models import Company
 from .pipeline import collect
 from .repository import save_collected
@@ -241,6 +241,11 @@ def main(argv: list[str] | None = None) -> int:
         try:
             data = collect(client, query, ticker_map, args.years)
             company = save(session, data) if session is not None else None
+        except UnsupportedFilerError as e:
+            # v1.14: kapsam dışı şirket (yabancı özel ihraççı); veritabanına yazılmadı, atlanır.
+            print(f"\n{query}: atlandı — {e}", file=sys.stderr)
+            failed.append(query)
+            continue
         except Exception as e:  # bir şirketin hatası (ağ veya veritabanı) diğerlerini durdurmasın
             if session is not None:
                 session.rollback()

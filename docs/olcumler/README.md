@@ -7,7 +7,14 @@ Kod sürümü: `fix/p0-dogruluk` dalı (`5eb2b8e`). Ham çıktılar bu klasörde
 
 ## 1. Fonksiyonel testler ve kapsam (`pytest --cov`)
 
-2 Aralık 2026'da (dal `fix/dis-inceleme`) yenilendi; 30 Kasım değeri %94,9 idi (1024 test).
+**Güncel (7 Aralık 2026, dal `feat/model-c-finansal-skor`, v1.16 commit `dcfd123` sonrası):**
+`python -m pytest -q -p no:randomly --cov=finsight` → 2075 test: 2074 geçti, 1 beklenen hata
+(xfail: SEC-01/A03), atlanan yok. Satır kapsamı **%95,0** (10.017 satırdan 502'si kapsanmadı).
+Arayüz saf modül birim testleri (`npm test`, Node test koşucusu): 68/68. Dosya başına kapsam
+bu koşu için ayrıca kaydedilmedi.
+
+Aşağıdaki değerler önceki ölçümdür: 2 Aralık 2026'da (dal `fix/dis-inceleme`, v1.10) yenilendi;
+30 Kasım değeri %94,9 idi (1024 test).
 
 - 1500 test geçti, 1 beklenen hata (xfail: SEC-01/A03, bilinçli açık), atlanan test yok
   (kapsamsız koşu). Zamanlama sınırı dar bir test (`test_prefetch_overlaps_download_with_inference`,
@@ -268,8 +275,8 @@ Yorum:
     notu ve `growth_pair` seçimi) testlidir ama ayrıca bağımsız incelenmedi.
 - **Sınırlılıklar.**
   - Ölçüm yöntem belirsizliğidir. Veri hatası, sektör uygunluğu ve skorun geleceği öngörme gücü
-    ölçülmez; bunlar Paket B (Altman Z″ / Piotroski / Ohlson ile yakınsak geçerlilik) ve
-    Paket C (look-ahead bias olmadan geriye dönük test) işidir.
+    ölçülmez; bunlar Paket B (Altman Z″ / Piotroski ile yakınsak geçerlilik; Ohlson O-skoru kapsam
+    dışı bırakıldı) ve Paket C (look-ahead bias olmadan geriye dönük test) işidir.
   - 9 şirket küçük bir örneklemdir ve hepsi finans dışıdır.
   - Metin göstergeleri: MD&A tonu varsa risk bölümü tonu kullanılmaz (yedektir); dönemler arası
     ton değişimi skora girmez (tasarım belgesi §skor satırı daha geniştir). `risk_added` ham
@@ -314,6 +321,8 @@ Ham çıktılar:
 - **İflas ek örneği:** 35 şirket, 155 firma-yılı. Listedeki 8-K tarihleri SEC'teki ilk Item 1.03
   kaydıyla 35 / 35 uyumlu.
 - **Ölçülen skor:** FinSight finansal skoru, metin bileşenleri hariç (ağırlığın %85'i).
+- **Kıyas ölçütleri:** Altman Z″ katsayıları Altman vd. (1998) kaynağından alındı. F8, Piotroski
+  (2000) F-skorunun 8 sinyalli proje uyarlamasıdır (EQ_OFFER hariç).
 - **Güven aralıkları:** %95, şirket kümesi bootstrap, 1000 tekrar.
 
 ### B: yakınsak geçerlilik (ana evren, Spearman ρ)
@@ -337,7 +346,7 @@ yüksek korelasyon ROA ile (0,80); skor ağırlıklı olarak bir kârlılık bil
 Ölçütler ortak girdiler kullandığı için korelasyonun bir kısmı mekaniktir. Bu bulgu "aynı yapıyı
 ölçüyor" kanıtıdır, "doğruluk" kanıtı değildir.
 
-### C: geriye dönük test (ana evren, AUC; 0,5 rastgele, 1 tam ayırım)
+### C: geriye dönük test (ana evren, AUC; 0,5 rastgele, 1 tam ayırım; Hanley ve McNeil, 1982)
 
 | Sonuç (olaylı firma-yılı / şirket) | FinSight | ROA | Net marj | Altman Z″ | Piotroski F8 |
 | --- | --- | --- | --- | --- | --- |
@@ -610,3 +619,110 @@ Ortam: ASUS X515JF, Windows 11, Docker Desktop 4.56.0 (Engine 29.1.3, WSL 2, 8 i
 820×1180'de yatay kaydırma yok, Türkçe metin yok, konsol hatası yok. Test planındaki "üç grafik"
 bu sekmede iki panel olarak görünüyor. **Kısmen:** EN arayüzde Türkçe kalan sunucu metinleri: oran
 formülleri (Ratios), 8-K madde etiketleri (Filings), skor güvenilirliği uyarısı (Overview).
+
+## 12. TTM dayanaklı skorun doğrulanması: E3 (FR-11, NFR-06; 4 Aralık 2026, dal `feat/model-c-finansal-skor`)
+
+Ön kayıt: `docs/dogrulama-plani-e3.md` (sonuçlar görülmeden yazıldı; Sapmalar 1–12 de çalıştırmadan
+önce). Komut:
+`python -m finsight.backtest_ttm --data-date 2026-12-02 --universe-in ../docs/olcumler/dogrulama-evren.json --json ../docs/olcumler/dogrulama-e3.json --records-out ../docs/olcumler/dogrulama-e3-kayitlar.json`.
+Tek tam çalıştırma; çıkış kodu 0, veri eksik yok (`incomplete: false`, `valid_for_decision: true`).
+SEC isteği 316 (`SecClient`, ≤ 8 istek/sn); companyfacts 147 şirket ağdan, 3 şirket deneme
+çalıştırmasının önbelleğinden.
+
+**Kurulum.**
+- Evren: §8'in 150 şirketi.
+- Gözlem noktası: FY2016–FY2023 içinde bir 10-K'dan sonra verilen her 10-Q'nun başvuru tarihi `t_Q`.
+- Her noktada aynı PIT görünümünden (`filed ≤ t_Q`) iki skor hesaplanır:
+  - S_ttm: üretimdeki yol, `build_dynamic` + v3.
+  - S_ann: yalnızca son 10-K.
+- Yöntem `v3-2026-12-ttm`: yalnızca finansal bileşenler, metin yok.
+- Bootstrap: şirket kümesi, 1000 tekrar, tohum 20261204.
+
+**Kapsam (M4).**
+- Gözlem noktası 2750 firma-çeyrek / 149 şirket. TTM 2709'unda kuruldu (%98,5; 149 şirketin hepsinde).
+- Düşen 41 nokta / 14 şirket:
+  - 39'unda gelir ve net kâr için TTM yok (yalnızca bilanço).
+  - 2'sinde TTM dönem sonu bu 10-Q'nun dönemi değil.
+- Yapısal dışlamalar (gözlem noktası sayılmadı):
+  - 10-Q'dan önce 10-K yok: 290.
+  - Yalnızca 10-Q/A: 46.
+  - 300 günden uzun boşluk: 24.
+  - Gecikmiş 10-Q: 10.
+- ROA_ttm, net kâr TTM olmadığı 66 noktada yazılmadı (Sapma 11).
+
+**M1 — Uyum (betimsel, n = 2705).**
+- Spearman ρ(S_ttm, S_ann) = 0,880 [0,851; 0,905].
+- Bant uyumu %73,8.
+- |S_ttm − S_ann| medyanı 4,2 puan, 90. yüzdelik 17,4 puan.
+- Yani TTM, aynı şirketin skorunu çoğunlukla az, bazen bir bant kaydırıyor.
+
+**M2 / M3 — Ayırt edicilik** (AUC yön düzeltilmiş; köşeli parantez %95 şirket kümesi bootstrap aralığı):
+
+| Sonuç (olaylı firma-çeyrek / olaylı şirket) | AUC S_ttm | AUC S_ann | AUC ROA_ttm | ΔAUC S_ttm − S_ann | ΔAUC S_ttm − ROA_ttm |
+| --- | --- | --- | --- | --- | --- |
+| **Q1** bir yıl sonra TTM zarar (1170 / 111) | **0,799** [0,758; 0,838] | 0,784 [0,739; 0,826] | 0,884 [0,854; 0,913] | **+0,015 [0,001; 0,030]** | −0,085 [−0,119; −0,050] |
+| Q1b kârdan zarara geçiş (192 / 67) | 0,607 [0,527; 0,690] | 0,570 [0,493; 0,653] | 0,582 [0,499; 0,664] | +0,038 [−0,009; 0,087] | +0,026 [−0,063; 0,117] |
+| Q3 24 ay içinde iflas (81 / 17) | 0,763 [0,680; 0,845] | 0,725 [0,645; 0,809] | 0,666 [0,561; 0,769] | +0,038 [0,010; 0,069] | +0,089 [−0,011; 0,194] |
+
+**Birincil karar (ön kayıtlı, tek): `ttm_validated`.**
+- Koşullar ve sonuçlar:
+  - Q1 AUC(S_ttm) alt sınırı 0,758 > 0,5.
+  - ΔAUC(S_ttm − S_ann) alt sınırı 0,001 > −0,05.
+  - Olay eşikleri: 1170 olaylı firma-çeyrek ≥ 10 ve 111 olaylı şirket ≥ 10.
+- Sonuç: `validation.basis_tested = "annual+ttm"` oldu ve TTM dayanaklı skorlarda `basis_note`
+  kalktı (`backend/finsight/validation_summary.py`; test `test_basis_tested_follows_e3_decision`).
+
+**Sansür ve seçim yanlılığı (Sapma 9, betimsel).**
+- Q1 sansürü 262 / 2709 (%9,7):
+  - 179'unda bir yıl sonraki aynı çeyrek 10-Q yok.
+  - 74'ünde o görünümde TTM net kâr kurulamadı.
+  - 9'unda sonraki 10-Q gözlem noktası değil.
+- S_ann bandına göre sansür oranı:
+  - Zayıf %11,4.
+  - İzlenmeli %5,9.
+  - Dengeli %10,7.
+  - Güçlü %10,6.
+- Zayıf bantta biraz yüksek ama bantlar arasında belirgin bir eğim yok.
+- Q3 sansürü 210 / 2709: şirket 24 ay dolmadan başvuruyu bıraktı.
+- Birincil ve düşen noktalar karşılaştırması:
+
+  | | Q1 olay oranı | Q1 sansürü | Medyan S_ann |
+  | --- | --- | --- | --- |
+  | Birincil | %47,8 | %9,7 | 46,7 |
+  | Düşen (41 nokta; Q1 bilinen 12) | %58,3 | %70,7 | 40,1 |
+
+  Düşen grup küçük ve biraz daha zayıf şirketlerden oluşuyor; karar üzerinde etkisi sınırlı.
+
+**Yorum ve sınırlılıklar.**
+- Karar yalnızca şunu söyler: ekrandaki TTM dayanaklı skor, aynı andaki yıllık skordan sonraki
+  zararı ayırt etmede pratikte kötü değil (hatta küçük ama aralığı 0'ın üstünde bir farkla iyi).
+  §8'deki iddiaların TTM'e de taşınabileceği anlamına gelir; skorun "iyi bir tahmin modeli" olduğu
+  anlamına gelmez.
+- **ROA_ttm, Q1'de skordan açıkça iyi** (ΔAUC −0,085 [−0,119; −0,050]). Bu §8'deki yıllık bulguyla
+  aynı yönde. Q1 ile `t_Q`'daki TTM aynı çeyrekleri kısmen paylaşır (zarar sürekliliği); bu, kârlılık
+  ölçülerini mekanik olarak avantajlı kılar (ön kayıt §6). Daha temiz ölçüt olan Q1b'de ve Q3'te skor
+  ROA_ttm'den ayırt edilemiyor.
+- Q1b, Q3 ve ROA karşılaştırmaları keşifseldir. Çoklu karşılaştırma düzeltmesi yapılmadı. Q3
+  yalnızca 17 olaylı şirkete dayanıyor.
+- Firma-çeyrekler şirket içinde bağımlı; etkin örneklem yaklaşık 143 şirket düzeyindedir.
+- Evren PIT değil ve mikro ölçekli şirket ağırlıklı; finans sektörü yok (§8'den devralınır).
+- Veri 4 Aralık 2026'da SEC'ten yeniden alındı (Sapma 6). PIT süzgeci sızıntıyı önler. Ancak kaynak
+  §8'in anlık görüntüsü değildir.
+- Sonuçlar ağırlık veya eşik değiştirmek için kullanılmadı.
+
+Çıktılar:
+- `docs/olcumler/dogrulama-e3.json` (metrikler ve karar).
+- `docs/olcumler/dogrulama-e3-kayitlar.json` (firma-çeyrek kayıtları). Bununla
+  `--records-in` ile SEC'e gitmeden yeniden analiz yapılabilir.
+
+## Kaynaklar
+
+- Altman, E. I., Hartzell, J., & Peck, M. (1998). Emerging market corporate bonds—A scoring
+  system. In R. M. Levich (Ed.), *Emerging market capital flows* (pp. 391–400). Springer.
+  https://doi.org/10.1007/978-1-4615-6197-2_25 (ilk yayın: Salomon Brothers, 1995)
+- Hanley, J. A., & McNeil, B. J. (1982). The meaning and use of the area under a receiver
+  operating characteristic (ROC) curve. *Radiology, 143*(1), 29–36.
+  https://doi.org/10.1148/radiology.143.1.7063747
+- Piotroski, J. D. (2000). Value investing: The use of historical financial statement
+  information to separate winners from losers. *Journal of Accounting Research, 38*(Suppl.),
+  1–41. https://doi.org/10.2307/2672906

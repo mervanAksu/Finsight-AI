@@ -187,7 +187,7 @@ def test_cohr_like_total_differs_from_buggy_value_and_matches_no_indicator():
     assert fixed["total"] is not None and buggy["total"] is not None
     assert fixed["total"] != buggy["total"]
     assert fixed["total"] == reference["total"]
-    assert fixed["method_version"] == "v2.2-2026-12-ttm"
+    assert fixed["method_version"] == "v3-2026-12-ttm"
 
 
 # --------------------------------------------------------------------------- büyüme geri düşüşü

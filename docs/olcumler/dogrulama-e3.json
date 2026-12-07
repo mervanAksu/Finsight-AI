@@ -1,0 +1,526 @@
+{
+ "experiment": "E3",
+ "title": "TTM dayanaklı skorun doğrulanması (look-ahead bias'sız, firma-çeyrek)",
+ "plan": "docs/dogrulama-plani-e3.md",
+ "weights_version": "v2-2026-12",
+ "method_version": "v3-2026-12-ttm",
+ "scope_note": "FinSight finansal skoru (v3, yalnızca finansal bileşenler; metin göstergeleri skora girmez). S_ttm ve S_ann aynı t_Q PIT görünümünden hesaplanır.",
+ "auc_note": "AUC yön düzeltilmiştir: P(olaysız firma-çeyreğin skoru > olaylı firma-çeyreğin skoru) + 0,5·P(eşit). 0,5 rastgele, 1 tam ayırım. Bootstrap şirket kümesi düzeyindedir (aynı şirketin çeyrekleri bağımlıdır).",
+ "data_date": "2026-12-02",
+ "universe": {
+  "year": 2016,
+  "form": "10-K",
+  "seed": 20261202,
+  "target": 150,
+  "required_fiscal_years": [
+   2015,
+   2016
+  ],
+  "method": "CIK sıralı aday listesinin tohumlu permütasyonunda sırayla süzgeç; geçen ilk 'target' aday (süzgeçten geçenlerden basit rastgele örnekle eşdeğer dağılım)",
+  "candidates_total": 7373,
+  "examined": 363,
+  "filter_counts": {
+   "sic_missing": 6,
+   "financial_sic": 122,
+   "xbrl_missing": 85
+  },
+  "passed": 150,
+  "retries_used": 0,
+  "short_of_target": false,
+  "companies_in_file": 150,
+  "companies_used": 150,
+  "limit": null
+ },
+ "bootstrap": {
+  "n_boot": 1000,
+  "seed": 20261204,
+  "cluster": "cik"
+ },
+ "observation_window": {
+  "first_fy": 2016,
+  "last_fy": 2023
+ },
+ "decision": {
+  "rule": "Birincil karar (ön kayıt docs/dogrulama-plani-e3.md §4, tek): Q1 için AUC(S_ttm)'nin %95 güven aralığının alt sınırı > 0,5 VE ΔAUC(S_ttm − S_ann) aralığının alt sınırı > −0,05 ise 'ttm_validated' (validation.basis_tested = 'annual+ttm', basis_note kalkar). Koşullardan biri sağlanmazsa 'not_validated' (basis_tested = 'annual'). AUC(S_ttm) veya ΔAUC için olaylı firma-çeyrek sayısı veya olaylı ŞİRKET sayısı 10'dan az (Sapma 5, 8) ya da güven aralığı hesaplanamadıysa 'insufficient' (basis_tested = 'annual', 'kanıt yetersiz'). Sınırlar kesin büyüktür (>). AUC(S_ttm) S_ttm'i olan tüm birincil noktalarda; ΔAUC S_ttm ve S_ann'in ikisinin de dolu olduğu ortak örneklemde, eşleşmiş şirket kümesi bootstrap'ıyla.",
+  "outcome": "q1",
+  "auc_ci_low_must_exceed": 0.5,
+  "delta_ci_low_must_exceed": -0.05,
+  "auc_score_ttm": {
+   "measure": "score_ttm",
+   "label": "S_ttm — FinSight finansal skoru, TTM dayanağı (üretim yolu)",
+   "n": 2443,
+   "events": 1166,
+   "event_companies": 111,
+   "n_boot_valid": 1000,
+   "auc": 0.7991258457120368,
+   "ci_low": 0.7581115594981684,
+   "ci_high": 0.8380561156460804,
+   "status": "ok"
+  },
+  "delta_auc_score_ttm_minus_score_ann": {
+   "a": "score_ttm",
+   "b": "score_ann",
+   "n": 2443,
+   "events": 1166,
+   "event_companies": 111,
+   "n_boot_valid": 1000,
+   "delta_auc": 0.015242964656389413,
+   "ci_low": 0.0006368192484641324,
+   "ci_high": 0.03041280661809152,
+   "status": "ok"
+  },
+  "auc_condition": true,
+  "delta_condition": true,
+  "decision": "ttm_validated",
+  "basis_tested": "annual+ttm",
+  "basis_note_suggestion": null,
+  "valid_for_decision": true
+ },
+ "results": {
+  "firm_quarters": 2750,
+  "primary_firm_quarters": 2709,
+  "companies": 149,
+  "primary_companies": 149,
+  "m1_agreement": {
+   "n": 2705,
+   "companies": 149,
+   "spearman": 0.8803417380395723,
+   "spearman_ci_low": 0.8510518202041764,
+   "spearman_ci_high": 0.9051298504296958,
+   "spearman_n_boot_valid": 1000,
+   "band_agreement": 0.7375231053604436,
+   "band_n": 2705,
+   "abs_diff_median": 4.199999999999996,
+   "abs_diff_p90": 17.35999999999999,
+   "mean_diff_ttm_minus_ann": -0.13866913123844743
+  },
+  "m2_m3_outcomes": [
+   {
+    "key": "q1",
+    "label": "Q1 — bir yıl sonraki aynı çeyrekte TTM net zarar",
+    "n": 2447,
+    "events": 1170,
+    "companies": 143,
+    "event_companies": 111,
+    "interpretable": true,
+    "auc": [
+     {
+      "measure": "score_ttm",
+      "label": "S_ttm — FinSight finansal skoru, TTM dayanağı (üretim yolu)",
+      "n": 2443,
+      "events": 1166,
+      "event_companies": 111,
+      "n_boot_valid": 1000,
+      "auc": 0.7991258457120368,
+      "ci_low": 0.7581115594981684,
+      "ci_high": 0.8380561156460804,
+      "status": "ok"
+     },
+     {
+      "measure": "score_ann",
+      "label": "S_ann — FinSight finansal skoru, yalnızca son 10-K (yıllık)",
+      "n": 2444,
+      "events": 1167,
+      "event_companies": 111,
+      "n_boot_valid": 1000,
+      "auc": 0.78406505177959,
+      "ci_low": 0.7385167801733823,
+      "ci_high": 0.8264272420532378,
+      "status": "ok"
+     },
+     {
+      "measure": "roa_ttm",
+      "label": "ROA_ttm — aynı dinamik serideki ROA",
+      "n": 2421,
+      "events": 1155,
+      "event_companies": 110,
+      "n_boot_valid": 1000,
+      "auc": 0.8836284305478619,
+      "ci_low": 0.8535676771458238,
+      "ci_high": 0.9129304631420095,
+      "status": "ok"
+     }
+    ],
+    "delta_auc": [
+     {
+      "a": "score_ttm",
+      "b": "score_ann",
+      "n": 2443,
+      "events": 1166,
+      "event_companies": 111,
+      "n_boot_valid": 1000,
+      "delta_auc": 0.015242964656389413,
+      "ci_low": 0.0006368192484641324,
+      "ci_high": 0.03041280661809152,
+      "status": "ok"
+     },
+     {
+      "a": "score_ttm",
+      "b": "roa_ttm",
+      "n": 2417,
+      "events": 1151,
+      "event_companies": 110,
+      "n_boot_valid": 1000,
+      "delta_auc": -0.08469590973162977,
+      "ci_low": -0.11930510584802649,
+      "ci_high": -0.050489161206434305,
+      "status": "ok"
+     }
+    ]
+   },
+   {
+    "key": "q1b",
+    "label": "Q1b — kârdan zarara geçiş (t_Q'da TTM net kâr > 0)",
+    "n": 1261,
+    "events": 192,
+    "companies": 100,
+    "event_companies": 67,
+    "interpretable": true,
+    "auc": [
+     {
+      "measure": "score_ttm",
+      "label": "S_ttm — FinSight finansal skoru, TTM dayanağı (üretim yolu)",
+      "n": 1261,
+      "events": 192,
+      "event_companies": 67,
+      "n_boot_valid": 1000,
+      "auc": 0.6074431906766449,
+      "ci_low": 0.5273140239626183,
+      "ci_high": 0.6898616865479325,
+      "status": "ok"
+     },
+     {
+      "measure": "score_ann",
+      "label": "S_ann — FinSight finansal skoru, yalnızca son 10-K (yıllık)",
+      "n": 1261,
+      "events": 192,
+      "event_companies": 67,
+      "n_boot_valid": 1000,
+      "auc": 0.5695402634861241,
+      "ci_low": 0.49279699994771275,
+      "ci_high": 0.6531466749041924,
+      "status": "ok"
+     },
+     {
+      "measure": "roa_ttm",
+      "label": "ROA_ttm — aynı dinamik serideki ROA",
+      "n": 1261,
+      "events": 192,
+      "event_companies": 67,
+      "n_boot_valid": 1000,
+      "auc": 0.5816426956657312,
+      "ci_low": 0.4986618028316852,
+      "ci_high": 0.6640064613259252,
+      "status": "ok"
+     }
+    ],
+    "delta_auc": [
+     {
+      "a": "score_ttm",
+      "b": "score_ann",
+      "n": 1261,
+      "events": 192,
+      "event_companies": 67,
+      "n_boot_valid": 1000,
+      "delta_auc": 0.037902927190520797,
+      "ci_low": -0.009319645934270798,
+      "ci_high": 0.08725741217757682,
+      "status": "ok"
+     },
+     {
+      "a": "score_ttm",
+      "b": "roa_ttm",
+      "n": 1261,
+      "events": 192,
+      "event_companies": 67,
+      "n_boot_valid": 1000,
+      "delta_auc": 0.025800495010913638,
+      "ci_low": -0.06263853659413292,
+      "ci_high": 0.11732265641158256,
+      "status": "ok"
+     }
+    ]
+   },
+   {
+    "key": "q3",
+    "label": "Q3 — 24 ay içinde iflas (8-K Item 1.03)",
+    "n": 2499,
+    "events": 81,
+    "companies": 134,
+    "event_companies": 17,
+    "interpretable": true,
+    "auc": [
+     {
+      "measure": "score_ttm",
+      "label": "S_ttm — FinSight finansal skoru, TTM dayanağı (üretim yolu)",
+      "n": 2495,
+      "events": 81,
+      "event_companies": 17,
+      "n_boot_valid": 1000,
+      "auc": 0.7634529033313899,
+      "ci_low": 0.6797272395194566,
+      "ci_high": 0.8453539705250207,
+      "status": "ok"
+     },
+     {
+      "measure": "score_ann",
+      "label": "S_ann — FinSight finansal skoru, yalnızca son 10-K (yıllık)",
+      "n": 2496,
+      "events": 81,
+      "event_companies": 17,
+      "n_boot_valid": 1000,
+      "auc": 0.7250134192163178,
+      "ci_low": 0.6454306367472338,
+      "ci_high": 0.8092972650628097,
+      "status": "ok"
+     },
+     {
+      "measure": "roa_ttm",
+      "label": "ROA_ttm — aynı dinamik serideki ROA",
+      "n": 2434,
+      "events": 76,
+      "event_companies": 17,
+      "n_boot_valid": 1000,
+      "auc": 0.6659691531628052,
+      "ci_low": 0.56148501600842,
+      "ci_high": 0.7686167791005292,
+      "status": "ok"
+     }
+    ],
+    "delta_auc": [
+     {
+      "a": "score_ttm",
+      "b": "score_ann",
+      "n": 2495,
+      "events": 81,
+      "event_companies": 17,
+      "n_boot_valid": 1000,
+      "delta_auc": 0.038139147155993314,
+      "ci_low": 0.010471290080377988,
+      "ci_high": 0.06894264290517761,
+      "status": "ok"
+     },
+     {
+      "a": "score_ttm",
+      "b": "roa_ttm",
+      "n": 2430,
+      "events": 76,
+      "event_companies": 17,
+      "n_boot_valid": 1000,
+      "delta_auc": 0.08884653221839645,
+      "ci_low": -0.010826869660482122,
+      "ci_high": 0.1941244855566612,
+      "status": "ok"
+     }
+    ]
+   }
+  ],
+  "m4_coverage": {
+   "observation_points": 2750,
+   "companies": 149,
+   "ttm_ok": 2709,
+   "ttm_ok_rate": 0.9850909090909091,
+   "ttm_ok_companies": 149,
+   "dropped": 41,
+   "drop_reasons": {
+    "gelir ve net kâr için TTM yok (yalnızca bilanço; dayanak yıllık)": 39,
+    "TTM dönem sonu (E_Q) bu 10-Q'nun dönemi değil": 2
+   },
+   "drop_flow_reasons": {
+    "net_income: mali yıl başından bugüne (YTD) değeri yok": 25,
+    "revenue: mali yıl başından bugüne (YTD) değeri yok": 18,
+    "revenue: birincil etikette parça eksik (başka etikete geçilmedi)": 15,
+    "net_income: yıllık değer (A) yok": 9,
+    "revenue: yıllık değer (A) yok": 2,
+    "net_income: birincil etikette parça eksik (başka etikete geçilmedi)": 1,
+    "revenue: önceki yılın aynı YTD dönemi yok": 1,
+    "net_income: önceki yılın aynı YTD dönemi yok": 1
+   },
+   "ok_basis_note_categories": {
+    "cost_of_revenue: son mali yıl (E_A) yıllık değeri yok": 218,
+    "capex: mali yıl başından bugüne (YTD) değeri yok": 209,
+    "gross_profit: son mali yıl (E_A) yıllık değeri yok": 199,
+    "revenue: mali yıl başından bugüne (YTD) değeri yok": 191,
+    "capex: son mali yıl (E_A) yıllık değeri yok": 176,
+    "operating_cash_flow: mali yıl başından bugüne (YTD) değeri yok": 159,
+    "cost_of_revenue: mali yıl başından bugüne (YTD) değeri yok": 133,
+    "gross_profit: diğer": 85,
+    "revenue: son mali yıl (E_A) yıllık değeri yok": 79,
+    "revenue: birincil etikette parça eksik (başka etikete geçilmedi)": 70,
+    "total_liabilities: diğer": 68,
+    "stockholders_equity: birincil etikette parça eksik (başka etikete geçilmedi)": 54,
+    "operating_income: son mali yıl (E_A) yıllık değeri yok": 39,
+    "gross_profit: mali yıl başından bugüne (YTD) değeri yok": 32,
+    "capex: önceki yılın aynı YTD dönemi yok": 30,
+    "stockholders_equity: son mali yıl (E_A) yıllık değeri yok": 30,
+    "net_income: mali yıl başından bugüne (YTD) değeri yok": 29,
+    "net_income: birincil etikette parça eksik (başka etikete geçilmedi)": 28,
+    "operating_income: mali yıl başından bugüne (YTD) değeri yok": 18,
+    "gross_profit: yıllık değer (A) yok": 18,
+    "current_liabilities: son mali yıl (E_A) yıllık değeri yok": 13,
+    "current_liabilities: 10-Q bilanço değeri yok": 10,
+    "stockholders_equity: 10-Q bilanço değeri yok": 10,
+    "current_assets: son mali yıl (E_A) yıllık değeri yok": 10,
+    "cost_of_revenue: önceki yılın aynı YTD dönemi yok": 10,
+    "total_liabilities: son mali yıl (E_A) yıllık değeri yok": 9,
+    "revenue: önceki yılın aynı YTD dönemi yok": 7,
+    "net_income: son mali yıl (E_A) yıllık değeri yok": 6,
+    "operating_cash_flow: son mali yıl (E_A) yıllık değeri yok": 6,
+    "gross_profit: önceki yılın aynı YTD dönemi yok": 5,
+    "operating_cash_flow: birincil etikette parça eksik (başka etikete geçilmedi)": 4,
+    "current_assets: 10-Q bilanço değeri yok": 4,
+    "cost_of_revenue: birincil etikette parça eksik (başka etikete geçilmedi)": 4,
+    "total_assets: 10-Q bilanço değeri yok": 3,
+    "capex: birincil etikette parça eksik (başka etikete geçilmedi)": 3
+   },
+   "ok_without_score_ttm": 4,
+   "ok_without_score_ann": 3,
+   "ok_roa_ttm_withheld_ni_not_ttm": 66,
+   "by_fiscal_quarter": {
+    "1": {
+     "n": 928,
+     "ttm_ok": 916
+    },
+    "2": {
+     "n": 915,
+     "ttm_ok": 901
+    },
+    "3": {
+     "n": 907,
+     "ttm_ok": 892
+    }
+   }
+  },
+  "selection_bias": {
+   "q1_censoring_by_ann_band": {
+    "primary": [
+     {
+      "band": "Zayıf",
+      "n": 1239,
+      "censored": 141,
+      "rate": 0.11380145278450363
+     },
+     {
+      "band": "İzlenmeli",
+      "n": 743,
+      "censored": 44,
+      "rate": 0.059219380888290714
+     },
+     {
+      "band": "Dengeli",
+      "n": 450,
+      "censored": 48,
+      "rate": 0.10666666666666667
+     },
+     {
+      "band": "Güçlü",
+      "n": 274,
+      "censored": 29,
+      "rate": 0.10583941605839416
+     },
+     {
+      "band": "skor yok",
+      "n": 3,
+      "censored": 0,
+      "rate": 0.0
+     }
+    ],
+    "all": [
+     {
+      "band": "Zayıf",
+      "n": 1260,
+      "censored": 152,
+      "rate": 0.12063492063492064
+     },
+     {
+      "band": "İzlenmeli",
+      "n": 751,
+      "censored": 52,
+      "rate": 0.0692410119840213
+     },
+     {
+      "band": "Dengeli",
+      "n": 453,
+      "censored": 49,
+      "rate": 0.10816777041942605
+     },
+     {
+      "band": "Güçlü",
+      "n": 280,
+      "censored": 35,
+      "rate": 0.125
+     },
+     {
+      "band": "skor yok",
+      "n": 6,
+      "censored": 3,
+      "rate": 0.5
+     }
+    ]
+   },
+   "primary_vs_dropped": {
+    "primary": {
+     "n": 2709,
+     "companies": 149,
+     "q1_known": 2447,
+     "q1_events": 1170,
+     "q1_event_rate": 0.4781364936657131,
+     "q1_censor_rate": 0.09671465485418973,
+     "score_ann_n": 2706,
+     "score_ann_median": 46.7
+    },
+    "dropped": {
+     "n": 41,
+     "companies": 14,
+     "q1_known": 12,
+     "q1_events": 7,
+     "q1_event_rate": 0.5833333333333334,
+     "q1_censor_rate": 0.7073170731707317,
+     "score_ann_n": 38,
+     "score_ann_median": 40.05
+    }
+   }
+  },
+  "censoring": {
+   "q1": {
+    "n": 2709,
+    "censored": 262,
+    "rate": 0.09671465485418974,
+    "reasons": {
+     "bir yıl sonraki aynı çeyrek 10-Q yok (raporlama bırakılmış olabilir)": 179,
+     "bir yıl sonraki 10-Q gözlem noktası değil: 10-Q dönemi son 10-K döneminden 300 günden fazla sonra": 5,
+     "bir yıl sonraki 10-Q görünümünde TTM net kâr kurulamadı": 74,
+     "bir yıl sonraki 10-Q gözlem noktası değil: 10-Q dönemi son 10-K döneminden sonra değil (gecikmiş 10-Q)": 3,
+     "bir yıl sonraki 10-Q gözlem noktası değil: çeyrek yalnızca 10-Q/A ile raporlanmış (10-Q/A yeni gözlem noktası değil)": 1
+    }
+   },
+   "q3": {
+    "n": 2709,
+    "censored": 210,
+    "rate": 0.07751937984496124,
+    "reasons": {
+     "şirket 24 aylık pencere bitmeden SEC'e başvuruyu bıraktı (olaysız)": 210
+    }
+   },
+   "q1b_not_applicable_prior_loss_or_missing": 1186
+  }
+ },
+ "exclusions": {
+  "structural": {
+   "10-Q'dan önce verilmiş 10-K yok": 290,
+   "çeyrek yalnızca 10-Q/A ile raporlanmış (10-Q/A yeni gözlem noktası değil)": 46,
+   "10-Q dönemi son 10-K döneminden 300 günden fazla sonra": 24,
+   "10-Q dönemi son 10-K döneminden sonra değil (gecikmiş 10-Q)": 10
+  },
+  "excluded_post_event": 45,
+  "excluded_after_data": 0,
+  "companies_with_bankruptcy_event": 19
+ },
+ "companyfacts_from_network": 147,
+ "companyfacts_from_cache": 3,
+ "errors": [],
+ "disclaimer": "FinSight AI eğitim ve araştırma amaçlı bir prototiptir. Sunulan analizler yatırım tavsiyesi değildir.",
+ "sec_requests": 316,
+ "incomplete": false,
+ "limited_run": false
+}

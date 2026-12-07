@@ -10,11 +10,22 @@ Soru: "Bu puanın güvenilirliği nasıl test edildi, hangi koşullarda yanılt�
   Bu aralık istatistiksel güven aralığı DEĞİLDİR; yalnızca ağırlık / eşik seçiminin etkisidir.
 - **Paket D — yanıltıcı olabilecek koşullar (``caveats``).** Skorun dayandığı dönem (TTM varsa
   TTM) için kural tabanlı uyarılar; her biri kanıt değerleri ve mümkünse kaynak başvuruyla döner.
+- **Kontrol listesi (``checks``, sözleşme v1.12).** Tanımlı kontrollerin tamamı sabit sırayla
+  ``triggered | clear | not_evaluated`` durumuyla döner; girdisi olmayan veya dönemi skorla
+  eşleşmeyen kural artık sessizce atlanmaz, ``not_evaluated`` olarak görünür.
+- **Sermaye yapısı bağlamı (``context``, sözleşme v1.16).** 11. kontrol
+  ``capital_return_low_equity`` (şiddet ``info``; ``level``'a katılmaz) ve üç bağlam göstergesi
+  (``capital_context`` modülü; ön kayıt ``docs/dogrulama-plani-baglam.md``). Skoru değiştirmez.
+
+v3 (sözleşme v1.12, Model C): Monte Carlo yalnızca 5 finansal bileşen üzerinde çalışır (metin
+tonu ve risk değişimi skora girmez); bu yüzden ``fallback_tone_model`` uyarısı üretilmez (duygu
+modeli ``text_view.tone.model``'den görülür).
 
 Puan hesabı, ağırlıklar ve eşikler DEĞİŞMEZ; bu modül yalnızca ölçer ve uyarır. Saf modüldür
 (ağ / veritabanı yok); CLI kısmı (``main``) veritabanını yalnızca çağrıldığında içe aktarır.
 
-Kullanım (SEC'e gitmeden, veritabanındaki veriden skor + güvenilirlik; yeni skor kaydı yazılır)::
+Kullanım (SEC'e gitmeden, veritabanındaki veriden v3 skor + ``text_view`` + güvenilirlik; yeni
+skor kaydı yazılır)::
 
     python -m finsight.reliability                 # analiz edilmiş tüm şirketler
     python -m finsight.reliability MSFT AAPL --json sonuc.json
@@ -45,6 +56,7 @@ from .scoring import (
     band,
     compute_score,
 )
+from . import capital_context
 from .ratios import MATCH_TOLERANCE_DAYS
 from .xbrl import _materially_restated, build_dynamic
 
@@ -69,6 +81,13 @@ STABILITY_LOW = 0.70
 STABILITY_HIGH = 0.90
 
 SEVERITY_ORDER = {"high": 0, "medium": 1, "info": 2}
+
+# Sözleşme v1.12 ``checks``: tanımlı uyarı kontrolleri, sabit sırayla.
+CHECK_CODES = ("financial_sector", "low_coverage", "negative_equity_profitable",
+               "nonoperating_gain", "nonoperating_loss", "high_accruals", "small_revenue_base",
+               "large_asset_change", "restated_data", "near_band_edge",
+               capital_context.CHECK_CODE)  # v1.16: 11. kod sona eklendi, sıra değişmez
+TRIGGERED, CLEAR, NOT_EVALUATED = "triggered", "clear", "not_evaluated"
 # restated_data için bakılan temel kalemler (skorun oranları ve büyüme göstergeleri).
 CORE_METRICS = ("revenue", "net_income", "operating_income", "operating_cash_flow", "capex",
                 "total_assets", "total_liabilities", "stockholders_equity", "current_assets",
@@ -249,8 +268,9 @@ def _pct(x: float) -> str:
     return f"%{x * 100:.1f}".replace(".", ",")
 
 
-def _is_finbert(name: str | None) -> bool:
-    return bool(name) and "finbert" in str(name).lower()
+def _inspectable_parts(item: dict | None) -> int:
+    """Kalemin incelenebilen TTM parçası sayısı (``derived_from`` içindeki sözlükler)."""
+    return sum(isinstance(p, dict) for p in (item or {}).get("derived_from") or [])
 
 
 def _restated_parts(item: dict | None, metric: str) -> list[dict]:
@@ -267,12 +287,54 @@ def _restated_parts(item: dict | None, metric: str) -> list[dict]:
     return out
 
 
-def caveats(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
-            dynamic: dict | None, sic=None) -> list[dict]:
-    """Sözleşme v1.9 Paket D kuralları; önem sırasıyla (high → medium → info), kural sırası
-    korunur. Kalem erişimi skorla aynıdır (``scoring._FactView``: TTM varsa TTM, ±7 gün)."""
+def _cond(value: float | None, predicate) -> bool | None:
+    """Üç değerli koşul: girdi yoksa None (bilinmiyor), varsa predicate sonucu."""
+    return None if value is None else bool(predicate(value))
+
+
+def _all(*conditions: bool | None) -> bool | None:
+    """Üç değerli VE (Kleene): biri kesin yanlışsa False, hepsi doğruysa True, değilse None.
+
+    Böylece girdilerden biri eksik olsa da sonucu kesinleşen kural ``clear`` sayılır (ör.
+    özkaynak pozitifse ``negative_equity_profitable`` net kâr bilinmeden de tetiklenemez);
+    sonucu bilinemeyen kural ``not_evaluated`` olur."""
+    if any(c is False for c in conditions):
+        return False
+    if all(c is True for c in conditions):
+        return True
+    return None
+
+
+def _status(fired: bool | None) -> str:
+    return NOT_EVALUATED if fired is None else (TRIGGERED if fired else CLEAR)
+
+
+def _has_sic(sic) -> bool:
+    try:
+        int(str(sic).strip())
+    except (TypeError, ValueError):
+        return False
+    return sic not in (None, "")
+
+
+def evaluate(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
+             dynamic: dict | None, sic=None, *, context: dict | None = None, cik=None,
+             reported: dict | None = None) -> tuple[list[dict], list[dict]]:
+    """Paket D kuralları: (``caveats``, ``checks``).
+
+    ``caveats``: tetiklenen uyarılar, önem sırasıyla (high → medium → info), kural sırası
+    korunur (sözleşme v1.9). ``checks``: ``CHECK_CODES`` sırasıyla her kontrolün durumu
+    ``triggered | clear | not_evaluated`` (sözleşme v1.12). Kalem erişimi skorla aynıdır
+    (``scoring._FactView``: TTM varsa TTM, ±7 gün); girdisi olmayan veya dönemi skorun dönemiyle
+    eşleşmeyen kural ``not_evaluated`` olur. ``text_signals`` v3'te kullanılmaz (ton skora
+    girmez; ``fallback_tone_model`` üretilmez), eski çağıranlarla uyum için kabul edilir.
+
+    v1.16: ``capital_return_low_equity`` yıllık (10-K) bağlam göstergeleriyle değerlendirilir
+    (``context``: ``capital_context.build_context(facts, cik, reported)``; verilmezse burada
+    aynı parametrelerle kurulur, ``assess`` ile tutarlı).
+    ``not_evaluated`` ise check kaydında ek ``reason`` alanı bulunur."""
+    del text_signals
     facts = facts or {}
-    signals = text_signals or {}
     if dynamic is None:
         dynamic = build_dynamic(facts)
     periods = (ratios or {}).get("periods") or []
@@ -280,19 +342,26 @@ def caveats(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
     view = _FactView(facts, dynamic, as_of)
     latest = _latest_ratios(ratios, as_of)
     out: list[dict] = []
+    status: dict[str, str] = {}
     score_source = _source(score.get("as_of_filing"))
 
-    # financial_sector
-    if applicability(sic)["status"] == "limited":
+    # financial_sector (SIC yoksa değerlendirilemez)
+    if not _has_sic(sic):
+        status["financial_sector"] = NOT_EVALUATED
+    elif applicability(sic)["status"] == "limited":
+        status["financial_sector"] = TRIGGERED
         out.append(_caveat(
             "financial_sector", "high",
             "Şirket finans, sigorta veya gayrimenkul sektöründe (SIC 6000–6799); skor yöntemi "
             "bu kuruluşlar için tasarlanmadı (cari oran ve kaldıraç ölçütleri aynı anlamı "
             "taşımaz).", {"sic": str(sic)}))
+    else:
+        status["financial_sector"] = CLEAR
 
     # low_coverage
     coverage = _num(score.get("coverage"))
-    if coverage is not None and coverage < 1:
+    status["low_coverage"] = _status(_cond(coverage, lambda c: c < 1))
+    if status["low_coverage"] == TRIGGERED:
         out.append(_caveat(
             "low_coverage", "high" if coverage < COVERAGE_HIGH else "medium",
             f"Skor eksik bileşenlerle hesaplandı (kullanılan ağırlık {_pct(coverage)}); eksik "
@@ -314,8 +383,10 @@ def caveats(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
     assets, revenue = _value(assets_item), _value(revenue_item)
 
     # negative_equity_profitable
-    if equity is not None and ni is not None and ocf is not None \
-            and equity <= 0 and ni > 0 and ocf > 0:
+    fired = _all(_cond(equity, lambda v: v <= 0), _cond(ni, lambda v: v > 0),
+                 _cond(ocf, lambda v: v > 0))
+    status["negative_equity_profitable"] = _status(fired)
+    if fired:
         out.append(_caveat(
             "negative_equity_profitable", "high",
             "Özkaynak negatif veya sıfır, ama şirket kârlı ve faaliyet nakit akışı pozitif. "
@@ -326,49 +397,59 @@ def caveats(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
 
     net_margin = _num((latest.get("net_margin") or {}).get("value"))
     op_margin = _num((latest.get("operating_margin") or {}).get("value"))
-    # Marjlar oranlardan; girdileri (net kâr, faaliyet kârı, gelir) aynı dönemde olmalı.
-    margins_same_period = None not in (ni_item, op_item, revenue_item)
-    if net_margin is not None and op_margin is not None and margins_same_period:
-        # nonoperating_gain: yalnızca kârlı şirkette (zararda fark faiz geliri vb. olabilir,
-        # kârlılığı şişirmez)
-        if net_margin > 0 and net_margin - op_margin > NONOP_GAIN_GAP:
-            out.append(_caveat(
-                "nonoperating_gain", "medium",
-                f"Net kâr marjı ({_pct(net_margin)}) faaliyet kâr marjını ({_pct(op_margin)}) "
-                "belirgin biçimde aşıyor; faaliyet dışı veya tek seferlik bir kazanç kârlılığı "
-                "olduğundan yüksek gösteriyor olabilir.",
-                {"net_margin": net_margin, "operating_margin": op_margin,
-                 "difference": net_margin - op_margin}, _source(ni_item)))
-        # nonoperating_loss
-        if op_margin > 0 and op_margin - net_margin > NONOP_LOSS_GAP:
-            out.append(_caveat(
-                "nonoperating_loss", "medium",
-                f"Faaliyet kâr marjı ({_pct(op_margin)}) net kâr marjının ({_pct(net_margin)}) "
-                "çok üzerinde; olağandışı gider, değer düşüklüğü veya vergi etkisi net kârı "
-                "düşürmüş olabilir.",
-                {"net_margin": net_margin, "operating_margin": op_margin,
-                 "difference": op_margin - net_margin}, _source(ni_item)))
+    # Marjlar oranlardan; girdileri (net kâr, faaliyet kârı, gelir) aynı dönemde olmalı. Dönemi
+    # tutmayan girdi varsa iki marj kuralı da değerlendirilemez.
+    if None in (ni_item, op_item, revenue_item):
+        net_margin = op_margin = None
+    gap = (net_margin - op_margin) if None not in (net_margin, op_margin) else None
+    # nonoperating_gain: yalnızca kârlı şirkette (zararda fark faiz geliri vb. olabilir,
+    # kârlılığı şişirmez)
+    fired = _all(_cond(net_margin, lambda v: v > 0), _cond(gap, lambda v: v > NONOP_GAIN_GAP))
+    status["nonoperating_gain"] = _status(fired)
+    if fired:
+        out.append(_caveat(
+            "nonoperating_gain", "medium",
+            f"Net kâr marjı ({_pct(net_margin)}) faaliyet kâr marjını ({_pct(op_margin)}) "
+            "belirgin biçimde aşıyor; faaliyet dışı veya tek seferlik bir kazanç kârlılığı "
+            "olduğundan yüksek gösteriyor olabilir.",
+            {"net_margin": net_margin, "operating_margin": op_margin,
+             "difference": net_margin - op_margin}, _source(ni_item)))
+    # nonoperating_loss
+    fired = _all(_cond(op_margin, lambda v: v > 0),
+                 _cond(gap, lambda v: -v > NONOP_LOSS_GAP))
+    status["nonoperating_loss"] = _status(fired)
+    if fired:
+        out.append(_caveat(
+            "nonoperating_loss", "medium",
+            f"Faaliyet kâr marjı ({_pct(op_margin)}) net kâr marjının ({_pct(net_margin)}) "
+            "çok üzerinde; olağandışı gider, değer düşüklüğü veya vergi etkisi net kârı "
+            "düşürmüş olabilir.",
+            {"net_margin": net_margin, "operating_margin": op_margin,
+             "difference": op_margin - net_margin}, _source(ni_item)))
 
-    # high_accruals (Sloan, 1996): dönem sonu toplam varlıkla
-    if ni is not None and ocf is not None and assets is not None and ni > 0 and assets > 0:
-        accruals = (ni - ocf) / assets
-        if accruals > ACCRUAL_RATIO:
-            out.append(_caveat(
-                "high_accruals", "medium",
-                f"Net kâr faaliyet nakit akışını toplam varlıkların {_pct(accruals)}'i kadar "
-                "aşıyor (tahakkuk oranı yüksek); kârın nakde dönüşmeyen kısmı büyük (Sloan, "
-                "1996).",
-                {"net_income": ni, "operating_cash_flow": ocf, "total_assets": assets,
-                 "accrual_ratio": accruals}, _source(ni_item)))
+    # high_accruals (Sloan, 1996): dönem sonu toplam varlıkla; varlık ≤ 0 ise oran anlamsız
+    accruals = ((ni - ocf) / assets if None not in (ni, ocf, assets) and assets > 0 else None)
+    fired = _all(_cond(ni, lambda v: v > 0), _cond(accruals, lambda v: v > ACCRUAL_RATIO))
+    status["high_accruals"] = _status(fired)
+    if fired:
+        out.append(_caveat(
+            "high_accruals", "medium",
+            f"Net kâr faaliyet nakit akışını toplam varlıkların {_pct(accruals)}'i kadar "
+            "aşıyor (tahakkuk oranı yüksek); kârın nakde dönüşmeyen kısmı büyük (Sloan, "
+            "1996).",
+            {"net_income": ni, "operating_cash_flow": ocf, "total_assets": assets,
+             "accrual_ratio": accruals}, _source(ni_item)))
 
     # small_revenue_base
-    if revenue is not None and revenue < SMALL_REVENUE_USD:
+    status["small_revenue_base"] = _status(_cond(revenue, lambda v: v < SMALL_REVENUE_USD))
+    if status["small_revenue_base"] == TRIGGERED:
         out.append(_caveat(
             "small_revenue_base", "medium",
             "Gelir 100 milyon USD'nin altında; küçük tabanda yüzde değişimler ve marjlar oynak "
             "olabilir.", {"revenue": revenue}, _source(revenue_item)))
 
     # large_asset_change: bir yıl önceki bilanço (TTM'de E_Q − 1 yıl, yıllıkta önceki mali yıl)
+    prev_item, prev, change = None, None, None
     if assets_item is not None and assets is not None:
         if view.use_dynamic:
             prev_item = (dynamic.get("prior") or {}).get("total_assets")
@@ -377,64 +458,99 @@ def caveats(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
         prev = _value(prev_item)
         if prev is not None and prev > 0:
             change = assets / prev - 1
-            if change > ASSET_GROWTH_UP or change < ASSET_GROWTH_DOWN:
-                out.append(_caveat(
-                    "large_asset_change", "medium",
-                    f"Toplam varlıklar bir yılda {_pct(change)} değişti; hızlı büyüme, "
-                    "birleşme / satın alma veya elden çıkarma olabilir; oranlar ve büyüme önceki "
-                    "dönemle doğrudan karşılaştırılamayabilir.",
-                    {"total_assets": assets, "prior_total_assets": prev, "change": change,
-                     "period_end": assets_item.get("period_end"),
-                     "prior_period_end": prev_item.get("period_end")},
-                    _source(assets_item)))
-
-    # fallback_tone_model: metin tonu bileşeni kullanıldıysa
-    tone = next((c for c in score.get("components") or [] if c.get("key") == "text_tone"), None)
-    tone_model = signals.get("tone_model")
-    if tone is not None and tone.get("available") and tone_model is not None \
-            and not _is_finbert(tone_model):
+    fired = _cond(change, lambda v: v > ASSET_GROWTH_UP or v < ASSET_GROWTH_DOWN)
+    status["large_asset_change"] = _status(fired)
+    if fired:
         out.append(_caveat(
-            "fallback_tone_model", "medium",
-            f"Metin tonu FinBERT yerine yedek sözlük modeliyle ({tone_model}) ölçüldü; ton "
-            "bileşeni daha kaba bir ölçümdür.", {"tone_model": tone_model},
-            _source(signals.get("mdna_filing") or signals.get("risk_filing"))))
+            "large_asset_change", "medium",
+            f"Toplam varlıklar bir yılda {_pct(change)} değişti; hızlı büyüme, "
+            "birleşme / satın alma veya elden çıkarma olabilir; oranlar ve büyüme önceki "
+            "dönemle doğrudan karşılaştırılamayabilir.",
+            {"total_assets": assets, "prior_total_assets": prev, "change": change,
+             "period_end": assets_item.get("period_end"),
+             "prior_period_end": prev_item.get("period_end")},
+            _source(assets_item)))
 
-    # restated_data: skorun kullandığı temel kalemlerin TTM parçaları
-    restated: list[dict] = []
-    seen: set[tuple] = set()
-    for metric in CORE_METRICS:
-        parts = _restated_parts(_at_as_of(view, metric, as_of_date), metric)
-        if metric in ("revenue", "net_income"):  # büyüme göstergesinin önceki dönemi
-            parts += _restated_parts(view.growth_pair(metric)[1], metric)
-        for part in parts:  # (kalem, başvuru, dönem) üçlüsüne göre tekil
-            key = (part["metric"], part["accession_no"], str(part["period_end"]))
-            if key not in seen:
-                seen.add(key)
-                restated.append(part)
-    if restated:
-        first = restated[0]
-        out.append(_caveat(
-            "restated_data", "info",
-            "Skorun kullandığı kalemlerden bazıları sonradan yeniden düzenlenmiş (restated); "
-            "en son raporlanan değer kullanıldı, ilk değer kanıtta gösterildi.",
-            {"items": restated},
-            {"form": first["form"], "accession_no": first["accession_no"], "filing_date": None}
-            if first.get("accession_no") else None))
+    # restated_data: skorun kullandığı temel kalemlerin TTM parçaları. Yıllık dayanakta ilk
+    # raporlanan değer tutulmadığı için değerlendirilemez (sözleşme v1.12). TTM'de hiçbir
+    # kalemin parçası (derived_from) incelenemediyse (TTM kurulamamış / yıllığa düşmüş) de
+    # not_evaluated; kısmi inceleme "skorun TTM parçalarında yeniden düzenleme bulunmadı"
+    # anlamında clear olabilir.
+    if not view.use_dynamic:
+        status["restated_data"] = NOT_EVALUATED
+    else:
+        restated: list[dict] = []
+        seen: set[tuple] = set()
+        inspected = 0
+        for metric in CORE_METRICS:
+            items = [_at_as_of(view, metric, as_of_date)]
+            if metric in ("revenue", "net_income"):  # büyüme göstergesinin önceki dönemi
+                items.append(view.growth_pair(metric)[1])
+            parts = []
+            for item in items:
+                inspected += _inspectable_parts(item)
+                parts += _restated_parts(item, metric)
+            for part in parts:  # (kalem, başvuru, dönem) üçlüsüne göre tekil
+                key = (part["metric"], part["accession_no"], str(part["period_end"]))
+                if key not in seen:
+                    seen.add(key)
+                    restated.append(part)
+        status["restated_data"] = (TRIGGERED if restated else
+                                   CLEAR if inspected else NOT_EVALUATED)
+        if restated:
+            first = restated[0]
+            out.append(_caveat(
+                "restated_data", "info",
+                "Skorun kullandığı kalemlerden bazıları sonradan yeniden düzenlenmiş "
+                "(restated); en son raporlanan değer kullanıldı, ilk değer kanıtta gösterildi.",
+                {"items": restated},
+                {"form": first["form"], "accession_no": first["accession_no"],
+                 "filing_date": None} if first.get("accession_no") else None))
 
     # near_band_edge
     total = _num(score.get("total"))
-    if total is not None:
-        edge = nearest_band_edge(total)
-        if edge["distance"] < NEAR_EDGE_POINTS:
-            out.append(_caveat(
-                "near_band_edge", "medium",
-                f"Toplam skor ({_dec(total)}) {edge['edge']} bant sınırına "
-                f"{_dec(edge['distance'])} puan uzaklıkta; ağırlık veya eşiklerdeki küçük bir "
-                "değişiklik bandı değiştirebilir.",
-                {"total": total, **edge}, score_source))
+    edge = nearest_band_edge(total) if total is not None else None
+    status["near_band_edge"] = _status(
+        _cond(edge["distance"] if edge else None, lambda v: v < NEAR_EDGE_POINTS))
+    if status["near_band_edge"] == TRIGGERED:
+        out.append(_caveat(
+            "near_band_edge", "medium",
+            f"Toplam skor ({_dec(total)}) {edge['edge']} bant sınırına "
+            f"{_dec(edge['distance'])} puan uzaklıkta; ağırlık veya eşiklerdeki küçük bir "
+            "değişiklik bandı değiştirebilir.",
+            {"total": total, **edge}, score_source))
+
+    # capital_return_low_equity (v1.16, ön kayıt §4): bilgi uyarısı, level'a katılmaz.
+    if context is None:
+        context = capital_context.build_context(facts, cik, reported)
+    cap = capital_context.evaluate_check(context, sic)
+    status[capital_context.CHECK_CODE] = cap["status"]
+    if cap["status"] == TRIGGERED:
+        out.append(_caveat(capital_context.CHECK_CODE, capital_context.SEVERITY,
+                           capital_context.MESSAGE, capital_context.caveat_evidence(context),
+                           capital_context.caveat_source(context)))
 
     out.sort(key=lambda c: SEVERITY_ORDER[c["severity"]])  # kararlı sıralama
-    return out
+    check_list = [{"code": code, "status": status[code]} for code in CHECK_CODES]
+    if cap["status"] == NOT_EVALUATED:
+        check_list[-1]["reason"] = cap["reason"]
+    return out, check_list
+
+
+def caveats(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
+            dynamic: dict | None, sic=None, *, cik=None,
+            reported: dict | None = None) -> list[dict]:
+    """Sözleşme v1.9 Paket D: tetiklenen uyarılar (``evaluate``'in ilk öğesi)."""
+    return evaluate(score, ratios, facts, text_signals, dynamic, sic, cik=cik,
+                    reported=reported)[0]
+
+
+def checks(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
+           dynamic: dict | None, sic=None, *, cik=None,
+           reported: dict | None = None) -> list[dict]:
+    """Sözleşme v1.12 ``checks`` (v1.16: 11 kontrol): her kontrolün durumu, sabit sırayla."""
+    return evaluate(score, ratios, facts, text_signals, dynamic, sic, cik=cik,
+                    reported=reported)[1]
 
 
 # --------------------------------------------------------------------------- seviye ve özet
@@ -456,9 +572,17 @@ def _dec(x: float, digits: int = 1) -> str:
     return f"{x:.{digits}f}".replace(".", ",")
 
 
+NOTE_INTERVAL_DISCLAIMER = ("Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık "
+                            "ve eşik seçiminin skora etkisini ölçer; veri hatasını, sektör "
+                            "farkını ve geleceği öngörme gücünü kapsamaz.")
+
+
 def _explanation(samples: int, valid: int, interval: dict | None, base_band: str,
-                 stability: float | None, caveat_list: list[dict]) -> str:
-    parts = [f"Ağırlıklar ±{WEIGHT_POINTS} puan, eşikler aralık genişliğinin ±%"
+                 stability: float | None, caveat_list: list[dict],
+                 check_list: list[dict] | None = None) -> str:
+    """Türkçe özet. v1.12: "güven aralığı değildir" cümlesiyle BAŞLAR (sözleşme v1.12)."""
+    parts = [NOTE_INTERVAL_DISCLAIMER,
+             f"Ağırlıklar ±{WEIGHT_POINTS} puan, eşikler aralık genişliğinin ±%"
              f"{round(THRESHOLD_SHARE * 100)}'si kadar rastgele değiştirilerek skor {samples} "
              "kez yeniden hesaplandı."]
     if interval is not None and stability is not None:
@@ -473,21 +597,37 @@ def _explanation(samples: int, valid: int, interval: dict | None, base_band: str
     high = sum(c["severity"] == "high" for c in caveat_list)
     medium = sum(c["severity"] == "medium" for c in caveat_list)
     info = len(caveat_list) - high - medium
-    parts.append(f"Yanıltıcı olabilecek koşul: {len(caveat_list)} uyarı (yüksek {high}, orta "
-                 f"{medium}, bilgi {info}).")
-    parts.append("Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik "
-                 "seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve geleceği "
-                 "öngörme gücünü kapsamaz. Yatırım tavsiyesi değildir.")
+    if check_list is not None:
+        # v1.16: kapsam dışı (finansal sektör / özkaynak ≤ 0) olan bağlam kontrolü veri
+        # yetersizliği sayılmaz, ayrı belirtilir.
+        out_of_scope = sum(c["status"] == NOT_EVALUATED
+                           and c.get("reason") in capital_context.OUT_OF_SCOPE_REASONS
+                           for c in check_list)
+        skipped = sum(c["status"] == NOT_EVALUATED for c in check_list) - out_of_scope
+        text = (f"Tanımlı uyarı kontrolleri: {len(check_list)} kontrolden "
+                f"{len(caveat_list)} tetiklendi (yüksek {high}, orta {medium}, bilgi "
+                f"{info}); {skipped} kontrol veri yetersizliğinden değerlendirilemedi")
+        if out_of_scope:
+            text += (f"; {out_of_scope} kontrol kapsam dışı olduğu için (finansal sektör veya "
+                     "sıfır / negatif özkaynak) uygulanmadı")
+        parts.append(text + ".")
+    else:
+        parts.append(f"Yanıltıcı olabilecek koşul: {len(caveat_list)} uyarı (yüksek {high}, "
+                     f"orta {medium}, bilgi {info}).")
+    parts.append("Yatırım tavsiyesi değildir.")
     return " ".join(parts)
 
 
 def assess(score: dict | None, ratios: dict, facts: dict, text_signals: dict | None,
            dynamic: dict | None = None, sic=None, *, samples: int = SAMPLES,
-           seed: int = SEED) -> dict:
-    """Skorun güvenilirliği (sözleşme v1.9 ``reliability``). Saf ve deterministiktir.
+           seed: int = SEED, cik=None, reported: dict | None = None) -> dict:
+    """Skorun güvenilirliği (sözleşme v1.9 ``reliability``; v1.12 ``checks``). Saf ve
+    deterministiktir.
 
-    score: ``compute_score`` çıktısı (aynı ratios / facts / text_signals / dynamic ile).
-    Toplam None ise ``unavailable``.
+    score: ``compute_score`` çıktısı (aynı ratios / facts / dynamic ile). ``text_signals`` v3'te
+    skoru etkilemez (uyum için kabul edilir). Toplam None ise ``unavailable``.
+    ``cik`` (v1.16, isteğe bağlı) yalnızca ``context.sources[].url`` için kullanılır.
+    ``reported`` (v1.16, ön kayıt §7): ``xbrl.context_items_reported`` çıktısı (şirket kaydı).
     """
     if not score:
         return unavailable(REASON_NO_SCORE, samples=samples, seed=seed)
@@ -511,7 +651,9 @@ def assess(score: dict | None, ratios: dict, facts: dict, text_signals: dict | N
     else:  # tüm örneklerde kullanılan ağırlık < 50 (yalnızca sınırdaki kapsamda olası)
         interval, distribution, stability, raw_stability = None, None, None, None
 
-    caveat_list = caveats(score, ratios, facts, text_signals, dynamic, sic)
+    context = capital_context.build_context(facts, cik, reported)
+    caveat_list, check_list = evaluate(score, ratios, facts, text_signals, dynamic, sic,
+                                       context=context, cik=cik, reported=reported)
     saturated, used = indicator_usage(score)
     coverage = _num(score.get("coverage"))
     return {
@@ -525,9 +667,11 @@ def assess(score: dict | None, ratios: dict, facts: dict, text_signals: dict | N
         "saturated_indicators": saturated,
         "used_indicators": used,
         "caveats": caveat_list,
+        "checks": check_list,
         "explanation": _explanation(samples, len(valid), interval, base_band, stability,
-                                    caveat_list),
+                                    caveat_list, check_list),
         "computed_with": {"weights_version": WEIGHTS_VERSION, "method_version": METHOD_VERSION},
+        "context": capital_context.public_context(context),  # v1.16; eski kayıtlarda yok
     }
 
 
@@ -559,8 +703,9 @@ def main(argv: list[str] | None = None) -> int:
 
     safe_stdio()  # Windows'ta yönlendirilen çıktıda cp1254 çökmesi
     parser = argparse.ArgumentParser(
-        description="Skor + güvenilirlik ölçümünü veritabanındaki veriden yeniden hesaplar "
-                    "(SEC'e gitmez; yeni skor kaydı yazar).")
+        description="Skoru (v3), metinsel risk görünümünü (text_view) ve güvenilirlik ölçümünü "
+                    "veritabanındaki veriden yeniden hesaplar (SEC'e gitmez; yeni skor kaydı "
+                    "yazar).")
     parser.add_argument("tickers", nargs="*", help="Şirketler (varsayılan: analiz edilmiş tümü)")
     parser.add_argument("--json", dest="json_path", help="Sonucu JSON olarak bu dosyaya yaz")
     args = parser.parse_args(argv)
@@ -600,7 +745,8 @@ def main(argv: list[str] | None = None) -> int:
                 "total_unchanged": old is None or old_total == _num(score.get("total")),
                 "reliability_seconds": round(timings.get("reliability_s", 0.0), 3),
                 "seconds": round(time.perf_counter() - started, 3),
-                "reliability": json_safe(rel)})
+                "reliability": json_safe(rel),
+                "text_view": json_safe(score.get("text_view"))})
     if wanted is not None:
         missing = sorted(wanted - {r["ticker"] for r in rows})
         if missing:
@@ -611,7 +757,8 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"Skor güvenilirliği ({METHOD}, {SAMPLES} örnek, tohum {SEED}): {len(rows)} şirket\n")
     print(f"{'Şirket':8s} {'Önceki':>7s} {'Toplam':>7s} {'Aynı':5s} {'Seviye':7s} "
-          f"{'Aralık (%90)':>14s} {'Bant kar.':>9s} {'Sınır':>11s} {'Süre sn':>8s}  Uyarılar")
+          f"{'Aralık (%90)':>14s} {'Bant kar.':>9s} {'Sınır':>11s} {'Süre sn':>8s} "
+          f"{'Metin':11s}  Uyarılar")
     for r in rows:
         rel = r["reliability"]
         iv = rel.get("interval")
@@ -621,7 +768,8 @@ def main(argv: list[str] | None = None) -> int:
               f"{(_fmt(iv['low']) + '–' + _fmt(iv['high'])) if iv else '—':>14s} "
               f"{_fmt(rel.get('band_stability'), 2):>9s} "
               f"{(str(edge['edge']) + ' / ' + _fmt(edge['distance'])) if edge else '—':>11s} "
-              f"{_fmt(r['reliability_seconds'], 2):>8s}  "
+              f"{_fmt(r['reliability_seconds'], 2):>8s} "
+              f"{(r['text_view'] or {}).get('status') or '—':11s}  "
               f"{', '.join(c['code'] for c in rel.get('caveats') or []) or '—'}")
     changed = [r["ticker"] for r in rows if not r["total_unchanged"]]
     if changed:

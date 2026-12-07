@@ -168,12 +168,20 @@ def test_ingest_job_and_analysis_endpoints(client, factory, ingested, sec):
     assert roa["values"][0]["note"] is None  # 2022 bilançosu çekildi (years+1)
 
     score = client.get("/api/companies/EXMP/score").json()
-    assert len(score["components"]) == 7 and score["weights_version"] == "v1-2026-11"
+    # v1.12 (Model C): 5 finansal bileşen, toplam ağırlık 85
+    assert len(score["components"]) == 5 and score["weights_version"] == "v2-2026-12"
     assert DISCLAIMER_PART in score["disclaimer"]
     # v1.6: kapsam bileşenlerin available alanlarıyla tutarlı; yazılım şirketi (SIC 7372)
     used = sum(c["weight"] for c in score["components"] if c["available"])
-    assert score["used_weight"] == used and score["total_weight"] == 100
-    assert score["coverage"] == pytest.approx(used / 100)
+    assert score["used_weight"] == used and score["total_weight"] == 85
+    assert score["coverage"] == pytest.approx(used / 85)
+    # v1.12: computed_at, validation, text_view (analiz edilmiş şirket: metin görünümü ok)
+    assert score["computed_at"].endswith("Z")
+    assert score["validation"]["applies"] is True
+    assert score["text_view"]["status"] == "ok" and score["text_view"]["in_score"] is False
+    assert score["text_view"]["risk_change"]["similarity_method"] == "tfidf-cosine-v1"
+    assert ov["score"]["computed_at"] == score["computed_at"]
+    assert ov["score"]["text_view"] == score["text_view"]
     assert score["applicability"] == {"status": "standard", "note": None}
     assert ov["score"]["coverage"] == score["coverage"]
     assert ov["score"]["applicability"]["status"] == "standard"

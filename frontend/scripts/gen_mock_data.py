@@ -1087,7 +1087,9 @@ def main() -> None:
                               "llm": {"provider": "anthropic", "model": "claude-haiku-5-5", "enabled": True}}},
         "search_index": search,
         "disclaimer": DISCLAIMER,
-        "not_found_answer": "Bu bilgi işlenen raporlarda bulunamadı.",
+        "not_found_answer": (
+            "Bu bilgi, aranan bölümlerde soruya en yakın bulunan pasajlarda yer almıyor. "
+            "Raporun diğer bölümlerinde olmadığı anlamına gelmez."),  # v1.13
         "advice_refusal": ADVICE_REFUSAL,
         "embedding_mismatch_warning": "Parçalar farklı bir gömme modeliyle oluşturulmuş; analizi yeniden çalıştırın.",
         # İşi durdurmayan adım uyarıları (jobs.warnings); şirket → uyarı listesi

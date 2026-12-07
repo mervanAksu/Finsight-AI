@@ -110,9 +110,22 @@ def test_ingest_job_end_to_end_steps_progress_and_results(factory, monkeypatch, 
         assert score["total"] is not None
         # v1.9: güvenilirlik analiz sırasında hesaplanıp skorla kaydedilir
         assert score["reliability"]["status"] == "ok"
-        assert "fallback_tone_model" in {c["code"] for c in score["reliability"]["caveats"]}
-        text_tone = next(c for c in score["components"] if c["key"] == "text_tone")
-        assert text_tone["available"] is True
+        # v1.12: ton skora girmez → fallback_tone_model üretilmez; yedek model text_view'de
+        assert "fallback_tone_model" not in {c["code"] for c in score["reliability"]["caveats"]}
+        assert [c["code"] for c in score["reliability"]["checks"]] == [
+            "financial_sector", "low_coverage", "negative_equity_profitable",
+            "nonoperating_gain", "nonoperating_loss", "high_accruals", "small_revenue_base",
+            "large_asset_change", "restated_data", "near_band_edge",
+            "capital_return_low_equity"]  # v1.16
+        assert all(c["key"] != "text_tone" for c in score["components"])
+        text_view = score["text_view"]
+        assert text_view["status"] == "ok" and text_view["in_score"] is False
+        assert text_view["tone"]["model"] == "lexicon-fallback"
+        rc = text_view["risk_change"]
+        assert rc["old_filing"]["accession_no"] == ACC_K_OLD
+        assert rc["new_filing"]["accession_no"] == ACC_K_NEW
+        assert rc["counts"] == risk["counts"]
+        assert 0.0 < rc["section_similarity"] < 1.0  # filing_section.text'ten (SEC'e gidilmez)
         docs = s.scalars(select(FilingDocument)).all()
         assert len(docs) == 3 and all(d.sha256 and d.size_bytes for d in docs)
         assert all(d.local_path and d.local_path.startswith(str(tmp_path)) for d in docs)
@@ -577,8 +590,13 @@ def test_download_overlaps_inference_same_summary_and_score(tmp_path, monkeypatc
     assert all(a[3] <= b[2] + 1e-3 for a, b in zip(ordered, ordered[1:]))
     # En az bir indirme bir çıkarımla örtüşür
     assert any(d[2] < s[3] and s[2] < d[3] for d in downloads for s in inference)
-    # Sıralı olsaydı ≥ (3 indirme + çıkarım sayısı) × delay; örtüşme en az bir delay kazandırır
-    assert elapsed < (3 + len(inference)) * delay - 0.15, elapsed
+    # Örtüşme gerçek bir kazanç sağlar: indirme ve çıkarımın aynı anda geçen toplam süresi en az
+    # yarım delay. Duvar saati sınırı (elapsed < sıralı süre) yerine zaman çizelgesinden ölçülür:
+    # makine yükteyken uykular dışındaki iş (ayrıştırma, veritabanı) uzar ve duvar saati sınırı
+    # örtüşme varken bile aşılabiliyordu; örtüşen süre bu yükten etkilenmez.
+    overlap = sum(max(0.0, min(d[3], s[3]) - max(d[2], s[2]))
+                  for d in downloads for s in inference)
+    assert overlap >= 0.5 * delay, (overlap, elapsed)
 
 
 def test_ingest_cli_uses_shared_limiter_and_prints_device(monkeypatch, tmp_path, capsys):

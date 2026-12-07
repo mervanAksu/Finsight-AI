@@ -34,9 +34,34 @@ v1.8: `POST /ingest` gövdesinde `{"analyze": true, "force": true}` kabul edilir
 analiz; iş adımları gerçek backend'deki gibi aynıdır). `analyze: false` iken
 `force` yok sayılır. Çalışan iş varsa onun kimliği döner.
 
-Soru-Cevap: soruda "bulunamadı"/"kripto" → `not_found`, "alıntı" → `extractive`, "gömme" →
+v1.12 (Model C): EXMP, HRBR, QNTA ve CDRW skorları v3 biçimindedir (5 finansal bileşen, toplam
+ağırlık 85, `computed_at`, `validation`, `text_view`, `reliability.checks`; EXMP'de bir kontrol
+`not_evaluated`, HRBR'de ton yedek sözlük modeliyle ölçülmüş, QNTA yalnızca finansal veriyle
+`text_view.status = "unavailable"`). NVLT eski (v2.x, 7 bileşenli) kayıt örneğidir: `text_view: null`,
+`validation.applies: false`, `reliability.checks` yok. `/companies` `last_periodic_filing_date`
+döner. `--no-score NVLT,…`: analiz edilmiş ama toplam skoru üretilmemiş şirket ("Skor yok").
+
+Soru-Cevap: soruda "bulunamadı"/"kripto"/"crypto" → `not_found`, "alıntı" → `extractive`, "gömme" →
 `warning` alanı; "almalı mıyım" gibi tavsiye soruları → `advice_refused: true` ve cevabın başında
 sabit ret cümlesi. Metin analizi yapılmamış şirkette her soru `not_found` döner.
+v1.13: her /ask yanıtında `searched` (aranan bölümler / belgeler; metin analizi yoksa veya "gömme"
+sorusunda boş kapsam); bulunamadı cümlesi kapsamlıdır. /jobs yanıtında `stage` (queued → sec_fetch →
+financials → documents → text_analysis → risk → score → done; analyze=false işte metin aşamaları
+atlanır; LMNR / ORVB / PLSD / EXMR işi `sec_fetch` aşamasında hata ile biter). İş yanıtında
+`analyze` ve `skipped_stages` (yalnızca done iken; analiz edilmemiş şirkette analyze=false işi
+`score`'a da girmez). Parça yoksa bulunamadı yerine "aranabilecek ... metin yok" cümlesi.
+v1.15: her /ask yanıtında `absence_claim`; soruda "temettü"/"dividend" → LLM cevabının sonuna
+atıfsız bir yokluk cümlesi eklenir ve `absence_claim: true` (diğer yanıtlarda `false`).
+v1.16 (sermaye yapısı bağlamı): `reliability.context` ve 11. kontrol `capital_return_low_equity`.
+EXMP tetiklenmiş (bilgi uyarısı, `level`'e katılmaz), HRBR temiz, QNTA değerlendirilemedi (yeni
+kalemler çekilmemiş: iki gösterge `None` + neden). CDRW eski kayıt: `context` yok, 10 kontrol.
+Ortam değişkeni `FINSIGHT_MOCK_CAPITAL="EXMP=financial,HRBR=negative_equity,QNTA=no_sic"` kapsam dışı
+(finansal sektör SIC 6020, özkaynak ≤ 0) ve sektör kodu yok senaryolarını verir.
+Senaryolar: `--job-analyze-false CDRW` ("atlandı" listesi), `--queued-error CDRW` (kuyrukta hata).
+v1.14 (yabancı özel ihraççı): kurgusal FMSC (20-F + 6-K), MPLR (40-F + 6-K) ve KSTL (yalnızca 6-K)
+arama listesindedir; işleri `sec_fetch` aşamasında `status: "error"`, `error_code: "foreign_filer"`
+ve `error_info` ile biter, şirket kaydı oluşmaz. `--foreign-filer LMNR,…`: listedeki başka bir
+şirketi de 20-F + 6-K veren yabancı ihraççı gibi bitirir. Diğer işlerde `error_code`/`error_info` null.
 """
 
 from __future__ import annotations
@@ -46,6 +71,7 @@ import csv
 import io
 import json
 import mimetypes
+import os
 import re
 import threading
 import time
@@ -110,17 +136,91 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# v1.13: iş aşamaları (/jobs/{id}.stage) ve her aşamadaki step metni (backend jobs.py sırası).
+ANALYZE_PLAN = (
+    ("sec_fetch", "Şirket bilgileri alınıyor (submissions)"),
+    ("sec_fetch", "XBRL finansal verileri çekiliyor (companyfacts)"),
+    ("financials", "Finansal veriler kaydediliyor; oranlar hesaplanıyor"),
+    ("documents", "10-K belgeleri indiriliyor"),
+    ("text_analysis", "Bölümler ayıklanıyor (Item 1A, Item 7)"),
+    ("text_analysis", "Duygu analizi (10-K 2025)"),
+    ("text_analysis", "Gömme vektörleri oluşturuluyor"),
+    ("risk", "Risk bölümleri karşılaştırılıyor"),
+    ("score", "Skor hesaplanıyor"),
+)
+# analyze=false: documents, text_analysis, risk atlanır; şirket analiz edilmemişse score da.
+FINANCIAL_PLAN = (
+    ("sec_fetch", "Şirket bilgileri alınıyor (submissions)"),
+    ("sec_fetch", "XBRL finansal verileri çekiliyor (companyfacts)"),
+    ("financials", "Finansal veriler kaydediliyor; oranlar hesaplanıyor"),
+    ("score", "Skor hesaplanıyor"),
+)
+PLAN_STAGES = ("sec_fetch", "financials", "documents", "text_analysis", "risk", "score")
+# Senaryo bayrakları (main): --job-analyze-false, --queued-error
+JOB_ANALYZE_FALSE: set[str] = set()
+QUEUED_ERROR: set[str] = set()
+# v1.14: yabancı özel ihraççılar (kurgusal); ticker → (annual_form, forms)
+FOREIGN_FILERS: dict[str, tuple[str | None, list[str]]] = {
+    "FMSC": ("20-F", ["20-F", "6-K"]),
+    "MPLR": ("40-F", ["40-F", "6-K"]),
+    "KSTL": (None, ["6-K"]),
+}
+FOREIGN_INDEX = [
+    {"ticker": "FMSC", "cik": "0009990011", "name": "FORMOSA CHIP FOUNDRY CO LTD", "state": "none"},
+    {"ticker": "MPLR", "cik": "0009990012", "name": "MAPLE RIDGE RESOURCES LTD", "state": "none"},
+    {"ticker": "KSTL", "cik": "0009990013", "name": "KESTREL HOLDINGS PLC", "state": "none"},
+]
+SHUTDOWN_JOB_ERROR = "Sunucu kapatıldığı için iş başlamadan iptal edildi; tekrar başlatın."
+
+
+def job_plan(job: dict) -> tuple:
+    if job["analyze"]:
+        return ANALYZE_PLAN
+    return FINANCIAL_PLAN if job.get("was_full") else FINANCIAL_PLAN[:-1]
+
+
+def foreign_filer_error(name: str, annual: str | None, forms: list[str]) -> str:
+    """Backend'in Türkçe yedek `error` metni (sözleşme v1.14; yeni arayüz göstermez)."""
+    if annual and "6-K" in forms:
+        how = f"yıllık rapor {annual}, ara dönem ve olay bildirimleri 6-K"
+    elif annual:
+        how = f"yıllık rapor {annual}"
+    else:
+        how = "ara dönem ve olay bildirimleri 6-K"
+    return (f"{name}, SEC'e yabancı özel ihraççı olarak rapor veriyor ({how}). FinSight yalnızca "
+            "10-K, 10-Q ve 8-K veren şirketleri analiz edebiliyor.")
+
+
 def job_view(job: dict) -> dict:
-    """İşin anlık durumunu geçen süreye göre hesaplar."""
+    """İşin anlık durumunu geçen süreye göre hesaplar (v1.13: `stage` dahil)."""
     elapsed = time.time() - job["t0"]
     ticker = job["ticker"]
-    steps = META["ingest_steps"] if job["analyze"] else META["financial_steps"]
+    plan = job_plan(job)
     has_data = ticker in DATA
-    view = {"id": job["id"], "ticker": ticker, "status": "running", "step": None,
+    view = {"id": job["id"], "ticker": ticker, "status": "running", "stage": None, "step": None,
             "progress": 0.0, "error": None, "started_at": job["started_at"], "finished_at": None,
-            "request_count": 0, "warnings": []}
-    if elapsed < 0.8:
-        view.update(status="queued", step="Sırada bekliyor", progress=0.0)
+            "request_count": 0, "warnings": [], "analyze": job["analyze"], "skipped_stages": [],
+            "error_code": None, "error_info": None}
+    if ticker in QUEUED_ERROR and elapsed >= 1.5:
+        # Ö2: iş kuyruktayken kapatıldı (sunucu kapanışı); stage queued kalır
+        job.setdefault("finished_at", now_iso())
+        view.update(status="error", stage="queued", step="Sırada bekliyor", progress=0.0,
+                    error=SHUTDOWN_JOB_ERROR, finished_at=job["finished_at"])
+        return view
+    if elapsed < 0.8 or ticker in QUEUED_ERROR:
+        view.update(status="queued", stage="queued", step="Sırada bekliyor", progress=0.0)
+        return view
+    if ticker in FOREIGN_FILERS and elapsed >= 1.6:
+        # v1.14: submissions taranınca yabancı özel ihraççı anlaşılır; companyfacts istenmez,
+        # veritabanına hiçbir şey yazılmaz (STATE değişmez).
+        annual, forms = FOREIGN_FILERS[ticker]
+        rec = company_record(ticker) or {"cik": "", "name": ticker}
+        job.setdefault("finished_at", now_iso())
+        view.update(status="error", stage="sec_fetch", step=ANALYZE_PLAN[0][1], progress=0.02,
+                    error=foreign_filer_error(rec["name"], annual, forms), finished_at=job["finished_at"],
+                    request_count=1, error_code="foreign_filer",
+                    error_info={"cik": rec["cik"], "name": rec["name"], "annual_form": annual,
+                                "forms": list(forms)})
         return view
     frac = min(1.0, (elapsed - 0.8) / JOB_SECONDS)
     if frac >= 0.5:
@@ -131,7 +231,9 @@ def job_view(job: dict) -> dict:
             if STATE.get(ticker, "none") == "none":
                 STATE[ticker] = "empty"
         job.setdefault("finished_at", now_iso())
-        view.update(status="error", step=steps[min(2, len(steps) - 1)], progress=0.34,
+        # Hata aşaması korunur (sözleşme v1.13): XBRL verisi çekilirken (sec_fetch)
+        stage, step = plan[1]
+        view.update(status="error", stage=stage, step=step, progress=0.34,
                     error="Demo modunda bu şirket için örnek veri yok; SEC'e bağlanılmadı.",
                     finished_at=job["finished_at"], request_count=6)
         return view
@@ -143,16 +245,48 @@ def job_view(job: dict) -> dict:
             elif STATE.get(ticker) != "full":
                 STATE[ticker] = "fin"
         job.setdefault("finished_at", now_iso())
-        view.update(status="done", step="Tamamlandı", progress=1.0, finished_at=job["finished_at"],
-                    request_count=27 if job["analyze"] else 9)
+        entered = {st for st, _ in plan}
+        view.update(status="done", stage="done", step="Tamamlandı", progress=1.0,
+                    finished_at=job["finished_at"], request_count=27 if job["analyze"] else 9,
+                    skipped_stages=[st for st in PLAN_STAGES if st not in entered])
         return view
-    idx = min(len(steps) - 1, int(frac * len(steps)))
-    view.update(step=steps[idx], progress=round(frac, 3), request_count=int(3 + frac * 24))
+    idx = min(len(plan) - 1, int(frac * len(plan)))
+    stage, step = plan[idx]
+    view.update(stage=stage, step=step, progress=round(frac, 3), request_count=int(3 + frac * 24))
     return view
 
 
+ADVICE_NOT_FOUND_ANSWER = ("FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili bilgi, aranan "
+                           "bölümlerde soruya en yakın bulunan pasajlarda yer almıyor.")
+NO_TEXT_ANSWER = "Bu şirket için aranabilecek analiz edilmiş rapor metni yok."
+ADVICE_NO_TEXT_ANSWER = ("FinSight AI yatırım tavsiyesi vermez. Bu şirket için aranabilecek analiz "
+                         "edilmiş rapor metni yok.")
+ASK_TOP_K = 5
+
+
+def searched_scope(ticker: str, compatible: bool = True) -> dict:
+    """v1.13 `/ask.searched`: aranan bölümler (1A, 7, 2) ve 10-K / 10-Q belgeleri (yeniden eskiye).
+
+    Metin analizi yoksa veya parçalar uyumsuz gömme modeliyle oluşturulmuşsa kapsam boştur.
+    """
+    d = DATA.get(ticker)
+    if not compatible or d is None or state_of(ticker) != "full":
+        return {"sections": [], "documents": [], "chunks": 0, "top_k": ASK_TOP_K}
+    hidden = pending_of(ticker)
+    docs = [f for f in d["filings"] if f["form"] in ("10-K", "10-Q") and f["accession_no"] not in hidden]
+    docs.sort(key=lambda f: f["filing_date"], reverse=True)
+    sections = [{"code": "1A", "title": "Risk Faktörleri"},
+                {"code": "7", "title": "Yönetimin Değerlendirmesi (MD&A)"}]
+    if any(f["form"] == "10-Q" for f in docs):
+        sections.append({"code": "2", "title": "Yönetimin Değerlendirmesi (MD&A)"})
+    return {"sections": sections,
+            "documents": [{k: f[k] for k in ("form", "filing_date", "report_date", "accession_no")}
+                          for f in docs],
+            "chunks": 140 * len(docs) + 12 * len(ticker), "top_k": ASK_TOP_K}
+
+
 def search_index() -> list[dict]:
-    return META["search_index"]
+    return META["search_index"] + FOREIGN_INDEX
 
 
 def company_record(ticker: str) -> dict | None:
@@ -218,10 +352,432 @@ MOCK_RELIABILITY = {
 }
 
 
+
+# --------------------------------------------------------------------------- v1.12 (Model C)
+# KURGUSAL örnekler; şekil ve sunucu metinleri backend (scoring.py, validation_summary.py,
+# text_view.py, reliability.py) ile aynıdır.
+FINANCIAL_KEYS = ("profitability", "leverage", "liquidity", "cash_quality", "growth")
+V3_METHOD = "v3-2026-12-ttm"
+V3_WEIGHTS = "v2-2026-12"
+TEXT_EXCLUDED_SENTENCE = ("Metin göstergeleri (MD&A ve risk bölümü tonu, risk değişimi) skora "
+                          "girmez; ayrı ve puansız metinsel risk görünümünde betimlenir.")
+NOTE_TEXT_VIEW = ("Metin göstergeleri skora dahil değildir. Rapor dilini betimler; riskin "
+                  "arttığını veya azaldığını tek başına göstermez.")
+REASON_TEXT_VIEW_NO_ANALYSIS = ("Metin analizi yok: MD&A veya risk bölümü tonu ve risk "
+                                "karşılaştırması bulunamadı.")
+INTERVAL_DISCLAIMER = ("Bu aralık istatistiksel güven aralığı değildir: yalnızca ağırlık ve eşik "
+                       "seçiminin skora etkisini ölçer; veri hatasını, sektör farkını ve "
+                       "geleceği öngörme gücünü kapsamaz.")
+CHECK_CODES = ("financial_sector", "low_coverage", "negative_equity_profitable", "nonoperating_gain",
+               "nonoperating_loss", "high_accruals", "small_revenue_base", "large_asset_change",
+               "restated_data", "near_band_edge", "capital_return_low_equity")
+# v1.16: ön kayıt §4 mesajı ve eşikleri (docs/dogrulama-plani-baglam.md).
+CAPITAL_MESSAGE = ("Düşük özkaynak, hisse geri alımı ve temettü dağıtımından kaynaklanıyor olabilir. "
+                   "Faiz karşılama yüksek olduğundan kaldıraç göstergeleri bu durumda borç ödeme güçlüğü "
+                   "anlamına gelmeyebilir.")
+CONTEXT_THRESHOLDS = {"equity_to_assets_q20": 0.276, "distributions_to_equity": 1.0, "interest_coverage": 8.5}
+REASON_CONTEXT_REFETCH = "yeni kalemler için veriler yeniden çekilmeli"
+# KURGUSAL girdiler: (özkaynak, toplam varlık, geri alım ×3, temettü ×3, faaliyet kârı, faiz gideri,
+# 3 yıl toplam net kâr, XBRL geçmişinde hiç raporlanmamış kalemler)
+CONTEXT_INPUTS = {
+    # tetiklenmiş: özkaynak/varlık %18,2 < %27,6; dağıtım 2,9x > 1,0; faiz karşılama 24,1x ≥ 8,5
+    "triggered": (6.2e9, 3.41e10, [4.1e9, 5.3e9, 6.0e9], [1.0e9, 1.1e9, 1.2e9], 9.4e9, 3.9e8, 2.18e10, []),
+    # temiz: özkaynak/varlık %47,9 (eşiğin üstünde), dağıtım 0,25x, faiz karşılama 6,2x; temettü
+    # şirketin XBRL geçmişinde hiç raporlanmamış (0 sayıldı, `not_reported`)
+    "clear": (1.15e10, 2.4e10, [1.2e9, 0.9e9, 0.8e9], [0.0, 0.0, 0.0], 2.1e9, 3.4e8, 4.6e9, ["dividends_paid"]),
+    # değerlendirilemedi: yeni kalemler (geri alım, temettü, faiz gideri) henüz çekilmedi
+    "not_evaluated": (5.1e9, 1.72e10, [None, None, None], [None, None, None], 1.4e9, None, 3.0e9, []),
+    # kapsam dışı: finansal sektör (SIC 6020); göstergeler hesaplanır, kontrol uygulanmaz
+    "financial": (9.8e9, 1.21e11, [1.1e9, 1.3e9, 1.5e9], [0.6e9, 0.65e9, 0.7e9], 4.2e9, 1.9e9, 1.05e10, []),
+    # kapsam dışı: özkaynak ≤ 0 (negative_equity_profitable kapsamı); dağıtım oranı anlamsız
+    "negative_equity": (-1.2e9, 3.4e10, [3.0e9, 3.4e9, 3.9e9], [0.9e9, 1.0e9, 1.1e9], 7.8e9, 5.1e8, 1.6e10, []),
+    # sektör kodu (SIC) yok: K0 değerlendirilemez
+    "no_sic": (7.0e9, 2.9e10, [1.0e9, 1.2e9, 1.1e9], [0.3e9, 0.3e9, 0.3e9], 3.3e9, 2.0e8, 8.1e9, []),
+}
+REASON_CONTEXT_EQUITY = "özkaynak negatif veya sıfır; oran anlamlı değil"
+REASON_CONTEXT_FINANCIAL = "finansal sektörde değerlendirilmez"
+REASON_CONTEXT_NO_SIC = "sektör kodu (SIC) yok"
+# Senaryo → kontrol durumu ve `checks[].reason` (kapalı küme; sözleşme v1.16)
+CAPITAL_STATUS = {
+    "triggered": ("triggered", None), "clear": ("clear", None),
+    "not_evaluated": ("not_evaluated", REASON_CONTEXT_REFETCH),
+    "financial": ("not_evaluated", REASON_CONTEXT_FINANCIAL),
+    "negative_equity": ("not_evaluated", REASON_CONTEXT_EQUITY),
+    "no_sic": ("not_evaluated", REASON_CONTEXT_NO_SIC),
+}
+# Kontrol satırındaki neden (kapalı küme; sözleşme v1.16)
+REASON_CHECK_MISSING_INPUTS = REASON_CONTEXT_REFETCH
+_XBRL_TAGS = {"stockholders_equity": "us-gaap:StockholdersEquity", "total_assets": "us-gaap:Assets",
+              "share_repurchases": "us-gaap:PaymentsForRepurchaseOfCommonStock",
+              "dividends_paid": "us-gaap:PaymentsOfDividends", "operating_income": "us-gaap:OperatingIncomeLoss",
+              "interest_expense": "us-gaap:InterestExpense", "net_income": "us-gaap:NetIncomeLoss"}
+VALIDATION_BASE = {
+    "tested_definition": ("Finansal bileşenler; tablodaki sonuçlar yıllık dayanakla (yöntem v2.1-2026-12-ttm); "
+                          "TTM dayanağı ayrı bir çeyreklik testte doğrulandı (yöntem v3-2026-12-ttm)"),
+    "basis_tested": "annual+ttm",
+    "sample": {"companies": 149, "firm_years": 887, "period": "FY2016–FY2023",
+               "note": ("150 şirket rastgele seçildi, 149'unun gözlemi var; finans sektörü hariç; mikro ölçekli "
+                        "şirket ağırlıklı.")},
+    "outcomes": [
+        {"key": "loss_next_year", "label": "Sonraki yıl zarar", "auc": 0.824, "auc_ci": [0.781, 0.863],
+         "events_firm_years": 377, "events_companies": 97,
+         "vs_roa": {"delta_auc": -0.059, "ci": [-0.094, -0.028], "verdict": "worse"}},
+        {"key": "profit_to_loss", "label": "Kârdan zarara geçiş", "auc": 0.645, "auc_ci": [0.55, 0.728],
+         "events_firm_years": 69, "events_companies": 54,
+         "vs_roa": {"delta_auc": 0.046, "ci": [-0.051, 0.138], "verdict": "not_distinguishable"}},
+        {"key": "bankruptcy_24m", "label": "24 ay içinde iflas", "auc": 0.775, "auc_ci": [0.685, 0.85],
+         "events_firm_years": 27, "events_companies": 16,
+         "vs_roa": {"delta_auc": 0.07, "ci": [-0.008, 0.164], "verdict": "not_distinguishable"}}],
+    "summary": ("Skor sonraki yıl zararı ve iflası rastgeleden belirgin biçimde iyi ayırt ediyor. Sonraki "
+                "yıl zararında tek başına ROA'dan zayıf; kârdan zarara geçiş ve iflasta ROA'dan ayırt "
+                "edilemiyor (iflas sonucu 16 şirketteki 27 olaya dayanıyor)."),
+    "doc": "docs/olcumler/README.md §8, §12",
+}
+BASIS_NOTE_TTM = ("Test yıllık 10-K verileriyle yapıldı; bu skor TTM dayanaklı ve TTM ayrıca test "
+                  "edilmedi.")
+REASON_VALIDATION_LEGACY = ("Bu skor metin bileşenleri içeren eski yöntemle hesaplandı; tarihsel "
+                            "test yalnızca finansal bileşenleri kapsar.")
+REASON_VALIDATION_NO_TOTAL = "Toplam skor üretilmedi; tarihsel test sonuçları bu şirkete uygulanmaz."
+EDGES = (45, 60, 75)
+BANDS = ("Zayıf", "İzlenmeli", "Dengeli", "Güçlü")
+
+# Şirkete özgü kurgusal ayrıntılar: hesaplanma anı, ton modeli, bölüm benzerliği, kontroller.
+MODEL_C = {
+    "EXMP": {"computed_at": "2026-12-02T13:05:00Z", "tone_model": "ProsusAI/finbert", "similarity": 0.81,
+             "not_evaluated": ["large_asset_change"], "capital": "triggered"},
+    "HRBR": {"computed_at": "2026-12-01T08:40:00Z", "tone_model": "lm-lexicon-v1", "similarity": 0.74,
+             "not_evaluated": [], "missing": ["liquidity"], "capital": "clear"},  # kapsam 70/85 (coverage < 1)
+    "QNTA": {"computed_at": "2026-11-30T17:20:00Z", "tone_model": "ProsusAI/finbert", "similarity": 0.88,
+             "not_evaluated": ["restated_data", "large_asset_change"], "capital": "not_evaluated"},
+    "CDRW": {"computed_at": "2026-12-03T10:15:00Z", "tone_model": "ProsusAI/finbert", "similarity": None,
+             "not_evaluated": []},
+}
+# v1.16 ekran senaryoları: FINSIGHT_MOCK_CAPITAL="EXMP=financial,HRBR=negative_equity,QNTA=no_sic"
+# (senaryolar: triggered, clear, not_evaluated, financial, negative_equity, no_sic)
+CAPITAL_OVERRIDE = dict(x.split("=", 1) for x in os.environ.get("FINSIGHT_MOCK_CAPITAL", "").split(",") if "=" in x)
+LEGACY_V2 = {"NVLT"}  # v2.x kayıt: 7 bileşen, text_view null, validation.applies false
+
+
+def _band(total: float) -> str:
+    return "Güçlü" if total >= 75 else "Dengeli" if total >= 60 else "İzlenmeli" if total >= 45 else "Zayıf"
+
+
+def _dec(x: float, digits: int = 1) -> str:
+    return f"{x:.{digits}f}".replace(".", ",")
+
+
+def _brief(f: dict | None) -> dict | None:
+    return None if not f else {"form": f["form"], "accession_no": f["accession_no"],
+                               "filing_date": f["filing_date"]}
+
+
+def _v3_explanation(comps: list[dict], used: int, score: dict) -> str:
+    missing = [c["label"] for c in comps if not c["available"]]
+    text = (f"Toplam skor, kullanılabilen {len(comps) - len(missing)} finansal bileşenin ağırlıklı "
+            f"ortalamasıdır (kullanılan ağırlık {used}/85"
+            + (f"; eksik bileşenler: {', '.join(missing)}; kalan ağırlıklar yeniden oranlandı" if missing else "")
+            + ").")
+    as_of, filing = score.get("as_of_period"), score.get("as_of_filing")
+    src = f" ({filing['form']}, {filing['filing_date']})" if filing else ""
+    if as_of:
+        text += (f" Veri dayanağı: {as_of} tarihinde biten son on iki ay (TTM){src}." if score.get("basis") == "ttm"
+                 else f" Veri dayanağı: {as_of} tarihinde biten mali yıl{src}.")
+    text += " " + TEXT_EXCLUDED_SENTENCE
+    text += (f" Ağırlıklar ve eşikler (sürüm {V3_WEIGHTS}) optimize edilmiş bir model değil, başlangıç "
+             "önerisidir; bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir.")
+    return text
+
+
+def _context(d: dict, scenario: str) -> dict:
+    """v1.16 `reliability.context` (KURGUSAL): son üç 10-K'nın dönem sonları ve kaynakları."""
+    tenk = [f for f in d["filings"] if f["form"] == "10-K"][:3]
+    years = [f["report_date"] for f in reversed(tenk)]
+    eq, ta, buy, div, oi, ie, cum_ni, not_reported = CONTEXT_INPUTS[scenario]
+    eta = round(eq / ta, 4)
+    if eq <= 0:
+        dist, dist_reason = None, REASON_CONTEXT_EQUITY
+    elif None in buy or None in div:
+        dist, dist_reason = None, REASON_CONTEXT_REFETCH
+    else:
+        dist, dist_reason = round((sum(buy) + sum(div)) / eq, 2), None
+    if ie is None:
+        cov, cov_reason = None, REASON_CONTEXT_REFETCH
+    else:
+        cov, cov_reason = round(oi / ie, 1), None
+    return {
+        "as_of_period": tenk[0]["report_date"],
+        "indicators": [
+            {"key": "equity_to_assets", "value": eta, "unit": "ratio", "reason": None,
+             "inputs": {"stockholders_equity": eq, "total_assets": ta}},
+            {"key": "shareholder_distributions_3y_to_equity", "value": dist, "unit": "times",
+             "reason": dist_reason, "years": years,
+             "inputs": {"share_repurchases": buy, "dividends_paid": div, "stockholders_equity": eq,
+                        **({"not_reported": not_reported} if not_reported else {})}},
+            {"key": "interest_coverage", "value": cov, "unit": "times", "reason": cov_reason,
+             "inputs": {"operating_income": oi, "interest_expense": ie}},
+        ],
+        "thresholds": dict(CONTEXT_THRESHOLDS),
+        "cumulative_net_income_3y": cum_ni,
+        "sources": [{"form": f["form"], "accession_no": f["accession_no"], "filed": f["filing_date"],
+                     # en eski başvurunun bağlantısı yok (url null → arayüz yedek bağlantıyı kurar)
+                     "url": f["url"] if i < 2 else None,
+                     "items": _source_items(i, f["report_date"], buy, div, ie, not_reported)}
+                    for i, f in enumerate(tenk)],
+    }
+
+
+def _source_items(i: int, period_end: str, buy: list, div: list, ie, not_reported: list) -> list[dict]:
+    """Başvurudan alınan kalemler (i = 0 en yeni 10-K). Değeri bilinmeyen kalem listelenmez."""
+    y = 2 - i  # yıl dizileri eskiden yeniye
+    metrics = (["stockholders_equity", "total_assets", "operating_income"] if i == 0 else [])
+    if ie is not None and i == 0:
+        metrics.append("interest_expense")
+    if buy[y] is not None:
+        metrics.append("share_repurchases")
+    if div[y] is not None and "dividends_paid" not in not_reported:
+        metrics.append("dividends_paid")
+    metrics.append("net_income")
+    return [{"metric": m, "period_end": period_end, "xbrl_tag": _XBRL_TAGS[m], "derived_from": None}
+            for m in metrics]
+
+
+def _context_facts(metrics: list[dict]) -> list[dict]:
+    """v1.16: /facts bağlam kalemlerini de döndürür (KURGUSAL). Dönemleri temel kalemlerden eski
+    olabilir (gerçek veride AAPL faiz gideri 2020–2023); arayüz bunlardan sütun açmamalı."""
+    base = next((m for m in metrics if m["values"]), None)
+    if not base:
+        return []
+    first = base["values"][0]["period_end"]  # "YYYY-MM-DD"
+    y0, md = int(first[:4]), first[4:]
+    def series(metric: str, label: str, years: range, start: float, step: float, tag: str) -> dict:
+        vals = []
+        for i, y in enumerate(years):
+            pe = f"{y}{md}"
+            vals.append({"period_start": f"{y - 1}{md}", "period_end": pe, "value": start + i * step, "yoy": None,
+                         "source": {"xbrl_tag": tag, "form": "10-K", "accession_no": f"0009990000-{str(y + 1)[2:]}-000100",
+                                    "filed": f"{y}-{'08' if md[1:3] == '06' else '11'}-15", "derived_from": None,
+                                    "url": "https://www.sec.gov/Archives/edgar/data/999000/"}})
+        return {"metric": metric, "label": label, "kind": "duration", "values": vals, "latest": None}
+    return [
+        series("interest_expense", "Faiz gideri", range(y0 - 4, y0), 3.2e8, 0.2e8, "us-gaap:InterestExpense"),
+        series("share_repurchases", "Hisse geri alımı", range(y0 - 5, y0 + 3), 2.0e9, 0.6e9,
+               "us-gaap:PaymentsForRepurchaseOfCommonStock"),
+        series("dividends_paid", "Ödenen temettü", range(y0 - 2, y0 + 3), 0.9e9, 0.1e9, "us-gaap:PaymentsOfDividends"),
+    ]
+
+
+def _v3_reliability(total: float, filing: dict | None, not_evaluated: list[str], used: int = 85,
+                    missing: list[str] | None = None, context: dict | None = None,
+                    capital: str | None = None) -> dict:
+    """Kurgusal mc-v2 ölçümü: aralık, bant dağılımı, en yakın sınır, uyarılar ve kontroller.
+
+    `capital` None ise eski kayıt (v1.16 öncesi): 10 kontrol ve `context` yok."""
+    coverage, missing = used / 85, missing or []
+    band = _band(total)
+    low, high = round(total - 3.1, 1), round(total + 2.6, 1)
+    edge = min(EDGES, key=lambda e: abs(total - e))
+    dist = round(abs(total - edge), 1)
+    caveats = []
+    if dist < 2.5:
+        caveats.append({"code": "near_band_edge", "severity": "medium",
+                        "message": (f"Toplam skor ({_dec(total)}) {edge} bant sınırına {_dec(dist)} puan "
+                                    "uzaklıkta; ağırlık veya eşiklerdeki küçük bir değişiklik bandı "
+                                    "değiştirebilir."),
+                        "evidence": {"total": total, "edge": edge, "distance": dist}, "source": filing})
+    if coverage < 1:
+        caveats.insert(0, {"code": "low_coverage", "severity": "high" if coverage < 0.85 else "medium",
+                           "message": (f"Skor eksik bileşenlerle hesaplandı (kullanılan ağırlık %{_dec(coverage * 100)}); "
+                                       "eksik bileşenlerin ağırlığı kalanlara dağıtıldı."),
+                           "evidence": {"coverage": round(coverage, 4), "used_weight": used, "total_weight": 85,
+                                        "missing_components": missing},
+                           "source": filing})
+    if capital == "triggered" and context:
+        vals = {i["key"]: i["value"] for i in context["indicators"]}
+        caveats.append({"code": "capital_return_low_equity", "severity": "info", "message": CAPITAL_MESSAGE,
+                        "evidence": {**vals, "cumulative_net_income_3y": context["cumulative_net_income_3y"],
+                                     "thresholds": dict(CONTEXT_THRESHOLDS)},
+                        "source": ({"form": context["sources"][0]["form"],
+                                    "accession_no": context["sources"][0]["accession_no"],
+                                    "filing_date": context["sources"][0]["filed"]}
+                                   if context["sources"] else None)})
+    status, check_reason = CAPITAL_STATUS.get(capital or "", (None, None))
+    if status == "not_evaluated":
+        not_evaluated = [*not_evaluated, "capital_return_low_equity"]
+    if capital == "no_sic":
+        # SIC yoksa sektör kontrolü de değerlendirilemez (backend ile aynı)
+        not_evaluated = [*not_evaluated, "financial_sector"]
+    if capital == "financial":
+        # SIC 6020 (6000–6799): financial_sector kontrolü de tetiklenir (yüksek önem)
+        caveats.insert(0, {"code": "financial_sector", "severity": "high",
+                           "message": ("Şirket finans, sigorta veya gayrimenkul sektöründe (SIC 6000–6799); skor "
+                                       "yöntemi bu kuruluşlar için tasarlanmadı (cari oran ve kaldıraç ölçütleri "
+                                       "aynı anlamı taşımaz)."),
+                           "evidence": {"sic": "6020"}, "source": None})
+    codes = CHECK_CODES if capital else CHECK_CODES[:-1]
+    triggered = {c["code"] for c in caveats}
+    checks = [{"code": c, "status": "triggered" if c in triggered else
+               "not_evaluated" if c in not_evaluated else "clear"} for c in codes]
+    for ch in checks:  # v1.16: yalnızca 11. kayıt, not_evaluated iken `reason` taşır
+        if ch["code"] == "capital_return_low_equity" and ch["status"] == "not_evaluated":
+            ch["reason"] = check_reason or REASON_CHECK_MISSING_INPUTS
+    stability = 0.62 if dist < 2.5 else 0.97
+    distribution = {b: 0.0 for b in BANDS}
+    distribution[band] = stability
+    if stability < 1:
+        # En yakın sınırın öbür yanındaki bant (sınırın altındaysa bir üst, üstündeyse bir alt bant).
+        i = BANDS.index(band)
+        other = BANDS[i + 1] if total < edge and i < 3 else BANDS[max(0, i - 1)]
+        distribution[other] = round(1 - stability, 3)
+    # v1.16: bilgi uyarısı (capital_return_low_equity) seviye hesabına katılmaz.
+    graded = [c for c in caveats if c["code"] != "capital_return_low_equity"]
+    level = ("low" if stability < 0.7 or coverage < 0.85 or any(c["severity"] == "high" for c in graded)
+             else ("high" if not graded else "medium"))
+    high_n = sum(c["severity"] == "high" for c in caveats)
+    med_n = sum(c["severity"] == "medium" for c in caveats)
+    # v1.16 (backend reliability._explanation ile aynı): kapsam dışı neden veri eksikliği sayılmaz
+    out_of_scope = sum(c["status"] == "not_evaluated" and c.get("reason") in
+                       (REASON_CONTEXT_FINANCIAL, REASON_CONTEXT_EQUITY) for c in checks)
+    skipped = sum(c["status"] == "not_evaluated" for c in checks) - out_of_scope
+    explanation = " ".join([
+        INTERVAL_DISCLAIMER,
+        "Ağırlıklar ±5 puan, eşikler aralık genişliğinin ±%20'si kadar rastgele değiştirilerek skor 1000 "
+        "kez yeniden hesaplandı.",
+        f"Örneklerin %90'ı {_dec(low)}–{_dec(high)} aralığında kaldı; taban bantta ({band}) kalma oranı "
+        f"%{round(stability * 100)}.",
+        f"Tanımlı uyarı kontrolleri: {len(checks)} kontrolden {len(caveats)} tetiklendi (yüksek {high_n}, "
+        f"orta {med_n}, bilgi {len(caveats) - high_n - med_n}); {skipped} kontrol veri yetersizliğinden "
+        "değerlendirilemedi"
+        + (f"; {out_of_scope} kontrol kapsam dışı olduğu için (finansal sektör veya sıfır / negatif özkaynak) "
+           "uygulanmadı" if out_of_scope else "") + ".",
+        "Yatırım tavsiyesi değildir.",
+    ])
+    out = {"status": "ok", "reason": None, "level": level, "method": "mc-v2", "samples": 1000,
+            "seed": 20261201, "perturbation": {"weight_points": 5, "threshold_share": 0.2},
+            "interval": {"low": low, "high": high, "level": 0.9}, "band_stability": stability,
+            "band_distribution": distribution, "nearest_band_edge": {"edge": edge, "distance": dist},
+            "saturated_indicators": ["fcf_margin"], "used_indicators": 9, "caveats": caveats,
+            "checks": checks, "explanation": explanation,
+            "computed_with": {"weights_version": V3_WEIGHTS, "method_version": V3_METHOD}}
+    if context is not None:
+        out["context"] = context
+    return out
+
+
+def _text_view(d: dict, overview: dict, spec: dict) -> dict:
+    sent = overview.get("sentiment_summary")
+    counts = overview.get("risk_summary")
+    rc = d.get("risk_changes") or {}
+    if not sent and not counts:
+        return {"status": "unavailable", "reason": REASON_TEXT_VIEW_NO_ANALYSIS, "in_score": False,
+                "validated": False, "note": NOTE_TEXT_VIEW, "tone": None, "risk_change": None}
+    tone = None
+    if sent:
+        mdna_src = next((f for f in d["filings"] if f["form"] == "10-Q"), sent["filing"])
+        tone = {"model": spec["tone_model"], "mdna_net_tone": sent["mdna_net_tone"], "mdna_filing": _brief(mdna_src),
+                "risk_net_tone": sent["risk_net_tone"], "risk_filing": _brief(sent["filing"])}
+    change = None
+    if counts and rc.get("old_filing"):
+        a, r, m, u = counts["added"], counts["removed"], counts["modified"], counts["unchanged"]
+        new_p, old_p = a + m + u, r + m + u
+        change = {"old_filing": _brief(rc["old_filing"]), "new_filing": _brief(rc["new_filing"]),
+                  "counts": dict(counts), "new_paragraphs": new_p, "old_paragraphs": old_p,
+                  "shares": {"added": round(a / new_p, 3) if new_p else None,
+                             "modified": round(m / new_p, 3) if new_p else None,
+                             "removed": round(r / old_p, 3) if old_p else None},
+                  "section_similarity": spec["similarity"], "similarity_method": "tfidf-cosine-v1"}
+    return {"status": "ok", "reason": None, "in_score": False, "validated": False, "note": NOTE_TEXT_VIEW,
+            "tone": tone, "risk_change": change}
+
+
+def _validation(score: dict, applies: bool, reason: str | None) -> dict:
+    return {**VALIDATION_BASE, "applies": applies, "reason": reason,
+            # E3 TTM'i doğruladı (basis_tested annual+ttm): TTM skorda da not yok.
+            "basis_note": (BASIS_NOTE_TTM if score.get("basis") == "ttm"
+                           and VALIDATION_BASE["basis_tested"] != "annual+ttm" else None)}
+
+
+def _to_v3(ticker: str, d: dict, score_key: str, overview_key: str) -> None:
+    """7 bileşenli kurgusal skoru v3 (5 finansal bileşen) biçimine çevirir; overview.score'u eşler."""
+    spec = MODEL_C[ticker]
+    score, overview = d[score_key], d[overview_key]
+    comps = [c for c in score["components"] if c["key"] in FINANCIAL_KEYS]
+    for c in comps:
+        if c["key"] in spec.get("missing", ()):
+            # Kapsamı eksik örnek: bileşen hesaplanamadı (göstergeler veri yok)
+            c.update({"available": False, "score": None,
+                      "explanation": "Hesaplanamadı: " + "; ".join(
+                          f"{i['label']} hesaplanamadı (veri yok)" for i in c["indicators"])
+                      + "; bileşen skora katılmadı."})
+            for i in c["indicators"]:
+                i.update({"value": None, "points": None, "display": "—", "reason": "veri yok"})
+    avail = [c for c in comps if c["available"] and c["score"] is not None]
+    used = sum(c["weight"] for c in avail)
+    total = round(sum(c["weight"] * c["score"] for c in avail) / used, 1) if used >= 50 else None
+    score.update({
+        "total": total, "band": _band(total) if total is not None else None, "components": comps,
+        "missing_components": [c["key"] for c in comps if not c["available"]],
+        "weights_version": V3_WEIGHTS, "method_version": V3_METHOD,
+        "coverage": round(used / 85, 4), "used_weight": used, "total_weight": 85,
+        "explanation": _v3_explanation(comps, used, score),
+        "computed_at": spec["computed_at"],
+        "validation": _validation(score, total is not None, None if total is not None else REASON_VALIDATION_NO_TOTAL),
+        "text_view": _text_view(d, overview, spec),
+    })
+    capital = CAPITAL_OVERRIDE.get(ticker, spec.get("capital"))
+    score["reliability"] = _v3_reliability(total, score.get("as_of_filing"), spec["not_evaluated"], used,
+                                           [c["key"] for c in comps if not c["available"]],
+                                           _context(d, capital) if capital else None, capital)
+    if overview.get("score"):
+        overview["score"].update({k: score[k] for k in ("total", "band", "coverage", "used_weight", "total_weight",
+                                                         "computed_at", "validation", "text_view", "reliability")})
+
+
+def _to_legacy_v2(d: dict) -> None:
+    """Eski (v2.x) kayıt: 7 bileşen aynen; text_view null, validation.applies false, checks yok."""
+    for score_key, overview_key in (("score", "overview"), ("score_fin", "overview_fin")):
+        score = d[score_key]
+        comps = score["components"]
+        missing = [c["label"] for c in comps if not c["available"]]
+        used = sum(c["weight"] for c in comps if c["available"])
+        filing = score.get("as_of_filing")
+        # v2.x sunucusunun açıklama biçimi (scoring.compute_score, v1.12 öncesi)
+        score["explanation"] = (
+            f"Toplam skor, kullanılabilen {len(comps) - len(missing)} bileşenin ağırlıklı ortalamasıdır "
+            f"(kullanılan ağırlık {used}/100"
+            + (f"; eksik bileşenler: {', '.join(missing)}; kalan ağırlıklar yeniden oranlandı" if missing else "")
+            + f"). Veri dayanağı: {score['as_of_period']} tarihinde biten son on iki ay (TTM)"
+            + (f" ({filing['form']}, {filing['filing_date']})" if filing else "")
+            + ". Ağırlıklar ve eşikler (sürüm v1-2026-11) doğrulanmış bir model değil, başlangıç önerisidir; "
+              "bant gösterim içindir, derecelendirme veya yatırım tavsiyesi değildir.")
+        score.update({"method_version": "v2.1-2026-12-ttm", "weights_version": "v1-2026-11",
+                      "total_weight": 100, "computed_at": "2026-11-20T09:12:00Z",
+                      "validation": _validation(score, False, REASON_VALIDATION_LEGACY), "text_view": None})
+        if d[overview_key].get("score"):
+            d[overview_key]["score"].update({k: score[k] for k in ("computed_at", "validation", "text_view")})
+
+
+def _apply_model_c() -> None:
+    for ticker, d in DATA.items():
+        if ticker in MODEL_C:
+            _to_v3(ticker, d, "score", "overview")
+            _to_v3(ticker, d, "score_fin", "overview_fin")
+        elif ticker in LEGACY_V2:
+            _to_legacy_v2(d)
+
+
+_apply_model_c()
+# --no-score: analiz edilmiş ama toplam skoru üretilmemiş şirketler ("Skor yok" durumu)
+NO_SCORE: set[str] = set()
+
+
 def score_of(ticker: str) -> dict:
     """Şirketin durumuna göre skor yanıtı (disclaimer hariç)."""
     st = state_of(ticker)
     d = DATA.get(ticker)
+    if d and ticker in NO_SCORE and st == "full":
+        return {**EMPTY_SCORE, "weights_version": V3_WEIGHTS, "method_version": V3_METHOD,
+                "computed_at": None, "validation": _validation({}, False, REASON_VALIDATION_NO_TOTAL),
+                "text_view": None, "disclaimer": DISCLAIMER}
     if d and st == "full":
         if "reliability" not in d["score"]:
             return {**d["score"], "reliability": MOCK_RELIABILITY}
@@ -351,8 +907,13 @@ class Handler(SimpleHTTPRequestHandler):
                         return
                 jid = NEXT_JOB[0]
                 NEXT_JOB[0] += 1
+                if ticker in JOB_ANALYZE_FALSE:
+                    # Senaryo: sunucu analyze=false işi döndürür (çalışan iş istekten farklı olabilir)
+                    analyze, force = False, False
                 JOBS[jid] = {"id": jid, "ticker": ticker, "t0": time.time(), "started_at": now_iso(),
-                             "analyze": analyze, "force": force}
+                             "analyze": analyze, "force": force,
+                             # analiz edilmemiş şirkette analyze=false işi skor aşamasına girmez
+                             "was_full": STATE.get(ticker, "none") == "full"}
             self._json({"job_id": jid, "status": "queued"}, 202)
             return
         if len(parts) == 4 and parts[:2] == ["api", "companies"] and parts[3] == "ask":
@@ -379,9 +940,14 @@ class Handler(SimpleHTTPRequestHandler):
                 d = DATA.get(tk)
                 c = company_obj(tk)
                 sc = score_of(tk)
+                hidden = pending_of(tk)
+                visible = [f for f in d["filings"] if f["accession_no"] not in hidden] if (d and st != "empty") else []
+                periodic = next((f for f in visible if f["form"] in ("10-K", "10-Q")), None)
                 out.append({"ticker": tk, "cik": c["cik"], "name": c["name"],
                             "sic_description": c["sic_description"], "analyzed": st == "full",
-                            "last_filing_date": d["filings"][0]["filing_date"] if (d and st != "empty") else None,
+                            # 8-K dahil en son başvuru / v1.12: en son 10-K/10-Q (değişiklikler hariç)
+                            "last_filing_date": visible[0]["filing_date"] if visible else None,
+                            "last_periodic_filing_date": periodic["filing_date"] if periodic else None,
                             "score": None if sc["total"] is None else {"total": sc["total"], "band": sc["band"]}})
             self._json(out)
             return
@@ -460,7 +1026,7 @@ class Handler(SimpleHTTPRequestHandler):
                             "analysis_updated_at": None, "disclaimer": DISCLAIMER})
             return
         if what == "facts":
-            metrics = d["facts"]["metrics"] if has_fin else []
+            metrics = (d["facts"]["metrics"] + _context_facts(d["facts"]["metrics"])) if has_fin else []
             if q.get("metric"):
                 metrics = [m for m in metrics if m["metric"] == q["metric"]]
             self._json({"company": company, "metrics": metrics, "disclaimer": DISCLAIMER})
@@ -558,13 +1124,23 @@ class Handler(SimpleHTTPRequestHandler):
         emb_model = META["health"]["models"]["embedding"]
 
         def reply(answer: str, found: bool, sources: list, mode: str, model, extra_ms: int = 0,
-                  warning: str | None = None) -> None:
-            if advice:
-                answer = f"{META['advice_refusal']}\n\n{answer}"
+                  warning: str | None = None, compatible: bool = True,
+                  absence_claim: bool = False) -> None:
+            scope = searched_scope(ticker, compatible)
+            if mode == "not_found" and scope["chunks"] == 0:
+                # v1.13 (Ö1): hiç parça aranmadıysa kapsam iddiası yok
+                answer = ADVICE_NO_TEXT_ANSWER if advice else NO_TEXT_ANSWER
+            elif advice:
+                # v1.13: tavsiye niyetli + bulunamadı → tek sabit cümle (ret + kapsamlı bulunamadı)
+                answer = (ADVICE_NOT_FOUND_ANSWER if mode == "not_found"
+                          else f"{META['advice_refusal']}\n\n{answer}")
             out = {"question": question, "answer": answer, "found": found, "sources": sources,
                    "mode": mode, "model": model,
                    "latency_ms": int((time.time() - t0) * 1000) + extra_ms,
-                   "advice_refused": advice, "disclaimer": DISCLAIMER}
+                   "advice_refused": advice, "disclaimer": DISCLAIMER,
+                   "searched": scope,
+                   # v1.15: yalnızca found=true ve mode="llm" iken true olabilir
+                   "absence_claim": bool(absence_claim and found and mode == "llm")}
             if warning:
                 out["warning"] = warning
             self._json(out)
@@ -575,9 +1151,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if "gömme" in low:
             reply(META["not_found_answer"], False, [], "not_found", emb_model,
-                  warning=META["embedding_mismatch_warning"])
+                  warning=META["embedding_mismatch_warning"], compatible=False)
             return
-        if "bulunamadı" in low or "kripto" in low:
+        if "bulunamadı" in low or "kripto" in low or "crypto" in low:
             reply(META["not_found_answer"], False, [], "not_found", emb_model)
             return
         entries = DATA[ticker]["ask"]
@@ -590,6 +1166,13 @@ class Handler(SimpleHTTPRequestHandler):
             reply(answer, True, sources, "extractive", emb_model,
                   warning="LLM'den cevap alınamadı; bunun yerine en ilgili alıntılar "
                           "gösteriliyor." if "hata" in low else None)
+            return
+        if "temettü" in low or "dividend" in low:
+            # v1.15: atıflı içerik + atıfsız yokluk iddiası → absence_claim: true
+            answer = (f"{chosen['answer']} Kaynaklarda temettü politikasına ilişkin bilgi "
+                      "bulunamadı.")
+            reply(answer, True, chosen["sources"], "llm", llm_model, extra_ms=1400,
+                  absence_claim=True)
             return
         reply(chosen["answer"], True, chosen["sources"], "llm", llm_model, extra_ms=1400)
 
@@ -639,7 +1222,20 @@ def main() -> None:
                     help="/freshness uç noktası yokmuş gibi davran (v1.3 öncesi sunucu)")
     ap.add_argument("--reject", default="",
                     help="v1.5 hata yanıtları: ingest-429, ingest-503, ask-429, post-403 (virgülle)")
+    ap.add_argument("--job-analyze-false", default="",
+                    help="v1.13: bu tickerların işi analyze=false çalışır (\"atlandı\" senaryosu; virgülle)")
+    ap.add_argument("--queued-error", default="",
+                    help="v1.13: bu tickerların işi kuyruktayken hata ile kapanır (Ö2; virgülle)")
+    ap.add_argument("--foreign-filer", default="",
+                    help="v1.14: listedeki ticker'ların işi foreign_filer (20-F + 6-K) ile biter (virgülle)")
+    ap.add_argument("--no-score", default="",
+                    help="v1.12: bu şirketler analiz edilmiş ama toplam skoru yok gibi döner (virgülle)")
     args = ap.parse_args()
+    NO_SCORE.update(x.strip().upper() for x in args.no_score.split(",") if x.strip())
+    JOB_ANALYZE_FALSE.update(x.strip().upper() for x in args.job_analyze_false.split(",") if x.strip())
+    for tk in (x.strip().upper() for x in args.foreign_filer.split(",") if x.strip()):
+        FOREIGN_FILERS[tk] = ("20-F", ["20-F", "6-K"])
+    QUEUED_ERROR.update(x.strip().upper() for x in args.queued_error.split(",") if x.strip())
     Handler.reject = frozenset(x.strip() for x in args.reject.split(",") if x.strip())
     Handler.no_freshness = args.no_freshness
     Handler.search_reason = args.search_local

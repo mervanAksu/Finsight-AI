@@ -9,6 +9,7 @@ import random
 import pytest
 
 from finsight import DISCLAIMER, backtest, bench_validity
+from finsight.scoring import WEIGHTS_VERSION
 from finsight.validation_stats import REASON_FEW_EVENTS
 
 
@@ -124,7 +125,7 @@ def test_cli_records_in_writes_json(tmp_path, capsys, module):
     assert rc == 0
     result = json.loads(out.read_text(encoding="utf-8"))
     assert result["disclaimer"] == DISCLAIMER
-    assert result["weights_version"] == "v1-2026-11"
+    assert result["weights_version"] == WEIGHTS_VERSION
     assert "metin" in result["scope_note"]
     assert result["bankrupt"] is not None and result["main"]["firm_years"] == 120
     assert result["bankrupt_cross_check"][0]["status"] == "tarih farklı"

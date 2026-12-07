@@ -259,7 +259,7 @@ def test_score_uses_ttm_basis(ttm_ratios):
     assert score["basis"] == "ttm"
     assert score["as_of_period"] == score["data_through"] == E_Q
     assert score["as_of_filing"]["accession_no"] == ACC_QA
-    assert score["method_version"] == METHOD_VERSION == "v2.2-2026-12-ttm"
+    assert score["method_version"] == METHOD_VERSION == "v3-2026-12-ttm"
     assert score["weights_version"] == WEIGHTS_VERSION  # ağırlıklar değişmedi
     assert any("operating_cash_flow" in n for n in score["basis_notes"])
     assert "son on iki ay (TTM)" in score["explanation"]
@@ -274,8 +274,11 @@ def test_score_uses_ttm_basis(ttm_ratios):
     de = next(i for i in lev["indicators"] if i["key"] == "debt_to_equity")
     assert de["value"] == pytest.approx(1250 / 850)
 
-    tone = next(c for c in score["components"] if c["key"] == "text_tone")
-    assert tone["indicators"][0]["source"]["accession_no"] == ACC_Q2
+    # v3 (sözleşme v1.12): ton skora girmez; kaynağı (10-Q MD&A) puansız text_view'de görünür
+    assert all(c["key"] != "text_tone" for c in score["components"])
+    from finsight.text_view import build_text_view
+    tv = build_text_view(signals, None)
+    assert tv["tone"]["mdna_filing"]["accession_no"] == ACC_Q2 and tv["risk_change"] is None
 
 
 def test_growth_falls_back_to_annual_yoy_without_prior_ttm(cf):

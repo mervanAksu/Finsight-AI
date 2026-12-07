@@ -8,10 +8,12 @@ import pytest
 
 from finsight.embeddings import HashingEmbedder
 from finsight.rag import (
+    ADVICE_NO_TEXT_ANSWER,
     ADVICE_NOT_FOUND_ANSWER,
     ADVICE_REFUSAL,
     EMBEDDING_MISMATCH_WARNING,
     NOT_FOUND_ANSWER,
+    PROMPT_NOT_FOUND_SENTENCE,
     QUERY_REWRITE_PROMPT,
     SYSTEM_PROMPT,
     answer_question,
@@ -294,15 +296,15 @@ def test_advice_question_not_found_still_refuses(kw_chunks):
     assert out["mode"] == "not_found" and out["advice_refused"] is True
     assert out["found"] is False and out["sources"] == []
     assert out["answer"] == ADVICE_NOT_FOUND_ANSWER == (
-        "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili işlenen raporlarda bilgi "
-        "bulunamadı.")
+        "FinSight AI yatırım tavsiyesi vermez. Bu soruyla ilgili bilgi, aranan bölümlerde "
+        "soruya en yakın bulunan pasajlarda yer almıyor.")  # v1.13
     assert "aşağıda" not in out["answer"]
     plain = answer_question("Zebra nedir?", kw_chunks, KeywordEmbedder(), None)
     assert plain["mode"] == "not_found" and plain["answer"] == NOT_FOUND_ANSWER
-    # Gömme uyuşmazlığında da (not_found + warning) aynı kural
+    # Gömme uyuşmazlığında (not_found + warning) aranabilecek parça yok: v1.13 Ö1 cümlesi
     mismatched = [{**c, "embedding": np.ones(3, dtype=np.float32)} for c in kw_chunks]
     warned = answer_question("Should I buy the stock?", mismatched, KeywordEmbedder(), None)
-    assert warned["answer"] == ADVICE_NOT_FOUND_ANSWER and warned["warning"]
+    assert warned["answer"] == ADVICE_NO_TEXT_ANSWER and warned["warning"]
 
 
 def _dup_chunk(chunk_id, text, filing_date, accession):
@@ -530,7 +532,7 @@ def test_cited_not_found_is_not_found(kw_chunks, reply):
                                   " Ancak tedarik riski bildiriliyor [1]."])
 def test_fixed_not_found_sentence_first_means_not_found(kw_chunks, tail):
     """M-03 C3 (FR-10): sabit cümleyle başlayan yanıt, ardında atıflı cümle olsa da not_found'dur."""
-    for head in (NOT_FOUND_ANSWER, NOT_FOUND_ANSWER[:-1] + " [1]."):
+    for head in (PROMPT_NOT_FOUND_SENTENCE, PROMPT_NOT_FOUND_SENTENCE[:-1] + " [1]."):
         out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(),
                               FakeLLM(head + tail))
         assert out["mode"] == "not_found" and out["found"] is False and out["sources"] == []
@@ -538,7 +540,7 @@ def test_fixed_not_found_sentence_first_means_not_found(kw_chunks, tail):
 
 
 def test_fixed_not_found_sentence_later_keeps_answer(kw_chunks):
-    reply = "Tedarik riski bildiriliyor [1]. " + NOT_FOUND_ANSWER
+    reply = "Tedarik riski bildiriliyor [1]. " + PROMPT_NOT_FOUND_SENTENCE
     out = answer_question("supplier semiconductor", kw_chunks, KeywordEmbedder(), FakeLLM(reply))
     assert out["mode"] == "llm" and out["found"] is True
 

@@ -87,16 +87,18 @@ def test_assess_is_deterministic_and_matches_contract_shape():
     assert a == b  # aynı girdi → aynı sonuç (sabit tohum)
     assert set(a) == {"status", "reason", "level", "method", "samples", "seed", "perturbation",
                       "interval", "band_stability", "band_distribution", "nearest_band_edge",
-                      "saturated_indicators", "used_indicators", "caveats", "explanation",
-                      "computed_with"}
+                      "saturated_indicators", "used_indicators", "caveats", "checks",
+                      "explanation", "computed_with", "context"}  # v1.16: context
     assert a["status"] == "ok" and a["reason"] is None and a["method"] == "mc-v2"
     assert a["samples"] == 1000 and a["seed"] == 20261201
     assert a["perturbation"] == {"weight_points": 5, "threshold_share": 0.2}
-    assert a["computed_with"] == {"weights_version": "v1-2026-11",
-                                  "method_version": "v2.2-2026-12-ttm"}
+    assert a["computed_with"] == {"weights_version": "v2-2026-12",
+                                  "method_version": "v3-2026-12-ttm"}
     assert a["interval"]["level"] == 0.9
     json.dumps(json_safe(a))  # JSON'a dönüşür
-    assert "istatistiksel güven aralığı değildir" in a["explanation"]
+    # sözleşme v1.12: açıklama "güven aralığı değildir" cümlesiyle BAŞLAR
+    assert a["explanation"].startswith("Bu aralık istatistiksel güven aralığı değildir")
+    assert a["explanation"].endswith("Yatırım tavsiyesi değildir.")
 
 
 def test_interval_distribution_and_stability_are_consistent():
@@ -181,11 +183,13 @@ def test_rule_based_points_constant_across_samples():
 
 
 def test_unavailable_component_stays_unavailable_and_invalid_samples_reported():
-    # Kullanılan ağırlık tam 50 (kârlılık 25 + likidite 15 + ... ): örneklerin bir kısmında
-    # 50'nin altına düşer ve toplam üretilmez; bunlar yüzdeliklere girmez.
-    facts = one_year(revenue=1000, net_income=100, operating_income=125, total_assets=2000,
-                     current_assets=500, current_liabilities=400)
-    signals = {"mdna_net_tone": 0.0, "risk_net_tone": None, "risk_added": None}
+    # Kullanılan ağırlık tam 50 (kârlılık 25 + nakit akışı 15 + büyüme 10; v3'te yalnızca
+    # finansal bileşenler): örneklerin bir kısmında 50'nin altına düşer ve toplam üretilmez;
+    # bunlar yüzdeliklere girmez.
+    facts = two_years(dict(revenue=1000, net_income=100, operating_income=125,
+                           total_assets=2000, operating_cash_flow=90, capex=40),
+                      dict(revenue=900))
+    signals = NO_SIGNALS
     score, r = run(facts, signals)
     assert score["used_weight"] == 50 and score["total"] is not None
     totals = rel.simulate(*_args(facts, signals))
@@ -244,14 +248,18 @@ def test_financial_sector_caveat():
 def test_low_coverage_caveat_severity_boundaries():
     full = full_facts()
     assert "low_coverage" not in codes(full)  # kapsam 1
-    # metin tonu + risk değişimi yok → kapsam 0,85 (sınır) → medium
-    c = codes(full, NO_SIGNALS)["low_coverage"]
-    assert c["severity"] == "medium" and c["evidence"]["coverage"] == pytest.approx(0.85)
-    assert c["evidence"]["missing_components"] == ["text_tone", "risk_change"]
-    assert c["source"] is not None and c["source"]["accession_no"]
-    # büyüme de yok (tek yıl) → 0,75 → high
+    # v3: metin sinyallerinin yokluğu kapsamı düşürmez (skora girmezler)
+    assert "low_coverage" not in codes(full, NO_SIGNALS)
+    # büyüme yok (tek yıl) → 75/85 ≈ 0,882 ≥ 0,85 → medium
     c = codes(one_year(**CLEAN), NO_SIGNALS)["low_coverage"]
-    assert c["severity"] == "high" and c["evidence"]["coverage"] == pytest.approx(0.75)
+    assert c["severity"] == "medium" and c["evidence"]["coverage"] == pytest.approx(75 / 85)
+    assert c["evidence"]["missing_components"] == ["growth"]
+    assert (c["evidence"]["used_weight"], c["evidence"]["total_weight"]) == (75, 85)
+    assert c["source"] is not None and c["source"]["accession_no"]
+    # büyüme ve likidite yok → 60/85 ≈ 0,706 → high
+    no_liq = one_year(**{**CLEAN, "current_assets": None, "current_liabilities": None})
+    c = codes(no_liq, NO_SIGNALS)["low_coverage"]
+    assert c["severity"] == "high" and c["evidence"]["coverage"] == pytest.approx(60 / 85)
 
 
 def test_negative_equity_profitable_caveat():
@@ -336,21 +344,16 @@ def test_large_asset_change_non_december_fiscal_year():
     assert c["evidence"]["change"] == pytest.approx(0.8)
 
 
-def test_fallback_tone_model_caveat():
+def test_fallback_tone_model_not_produced_in_v3():
+    """Sözleşme v1.12: ton skora girmediği için ``fallback_tone_model`` üretilmez; yedek model
+    ``text_view.tone.model``'den görülür. Kontrol listesinde de yoktur."""
     facts = full_facts()
     lex = {**SIGNALS, "tone_model": "lexicon-fallback",
            "mdna_filing": {"form": "10-K", "accession_no": ACC, "filing_date": END}}
-    c = codes(facts, lex)["fallback_tone_model"]
-    assert c["evidence"] == {"tone_model": "lexicon-fallback"}
-    assert c["source"]["accession_no"] == ACC
-    assert "fallback_tone_model" not in codes(facts, {**SIGNALS,
-                                                      "tone_model": "ProsusAI/finbert+int8"})
-    # ton bileşeni kullanılmadı → uyarı yok
-    assert "fallback_tone_model" not in codes(facts, {**NO_SIGNALS,
-                                                      "tone_model": "lexicon-fallback"})
-    # model bilinmiyor (eski sinyal) → uydurulmaz
-    assert "fallback_tone_model" not in codes(facts, {k: v for k, v in SIGNALS.items()
-                                                      if k != "tone_model"})
+    assert "fallback_tone_model" not in codes(facts, lex)
+    assert "fallback_tone_model" not in rel.CHECK_CODES
+    _, r = run(facts, lex)
+    assert all(c["code"] != "fallback_tone_model" for c in r["caveats"])
 
 
 def _ttm_inputs():
@@ -423,7 +426,10 @@ def test_level_rule(stability, coverage, severities, expected):
 def test_level_end_to_end_branches():
     _, r = run(full_facts())
     assert r["level"] == "high" and r["caveats"] == []
-    _, r = run(full_facts(), {**SIGNALS, "tone_model": "lexicon-fallback"})
+    # kapsam 75/85 (büyüme yok) → medium uyarılar (low_coverage; küçük gelir tabanı) → "medium"
+    _, r = run(one_year(**CLEAN))
+    assert {c["code"] for c in r["caveats"]} == {"low_coverage", "small_revenue_base"}
+    assert {c["severity"] for c in r["caveats"]} == {"medium"}
     assert r["level"] == "medium"
     _, r = run(full_facts(), sic="6021")
     assert r["level"] == "low"
@@ -675,9 +681,182 @@ def test_cli_main_recomputes_and_writes_json(monkeypatch, tmp_path, capsys):
     assert len(data["companies"]) == 1 and row["ticker"] == TICKER
     assert row["total"] == before["total"] and row["total_unchanged"] is True
     assert row["reliability"]["status"] == "ok"
+    # v1.12: CLI v3 skor + text_view + güvenilirlik yazar (metin analizi yok → unavailable)
+    assert row["method_version"] == "v3-2026-12-ttm"
+    assert row["text_view"]["status"] == "unavailable" and row["text_view"]["in_score"] is False
+    assert [c["code"] for c in row["reliability"]["checks"]] == list(rel.CHECK_CODES)
     engine = make_engine(url)
     with make_session_factory(engine)() as s:
         assert repo.load_latest_score(s, cid)["reliability"]["status"] == "ok"
     engine.dispose()
     # analiz edilmemiş / bilinmeyen şirket → 2
     assert rel.main(["ZZZZ"]) == 2
+
+
+# --------------------------------------------------------------------------- checks (v1.12)
+
+
+def _checks(facts, signals=SIGNALS, sic="7372", dynamic=None, score_patch=None):
+    score, ratios = inputs(facts, signals, dynamic)
+    if score_patch:
+        score = {**score, **score_patch}
+    got = rel.checks(score, ratios, facts, signals, dynamic, sic)
+    return {c["code"]: c["status"] for c in got}, got
+
+
+def test_checks_contain_ten_codes_in_fixed_order():
+    """Kabul 5 (sözleşme v1.12; FR-11, NFR-06): sabit sıra, geçerli durumlar. v1.16: 11. kod
+    ``capital_return_low_equity`` sona eklendi; eski 10 kod aynı yerde."""
+    assert rel.CHECK_CODES == ("financial_sector", "low_coverage", "negative_equity_profitable",
+                               "nonoperating_gain", "nonoperating_loss", "high_accruals",
+                               "small_revenue_base", "large_asset_change", "restated_data",
+                               "near_band_edge", "capital_return_low_equity")
+    _, r = run(full_facts(), sic="7372")
+    assert [c["code"] for c in r["checks"]] == list(rel.CHECK_CODES)
+    assert all(set(c) == {"code", "status"} for c in r["checks"][:10])
+    assert set(r["checks"][10]) <= {"code", "status", "reason"}
+    assert {c["status"] for c in r["checks"]} <= {"triggered", "clear", "not_evaluated"}
+    # tam veri, yıllık dayanak: yalnızca restated_data değerlendirilemez
+    status = {c["code"]: c["status"] for c in r["checks"]}
+    assert status["restated_data"] == "not_evaluated"
+    assert all(v == "clear" for k, v in status.items()
+               if k not in ("restated_data", "capital_return_low_equity"))
+    # v1.16: fixture'da geri alım / temettü / faiz kalemi yok → değerlendirilemez
+    assert status["capital_return_low_equity"] == "not_evaluated"
+
+
+def test_checks_triggered_set_equals_caveat_codes():
+    """``checks`` yalnızca kapsamı gösterir; tetiklenenler ``caveats`` ile aynı küme."""
+    for facts, sic in ((one_year(**{**CLEAN, "stockholders_equity": -100}), "6021"),
+                       (one_year(**CLEAN), None), (full_facts(), "7372")):
+        _, r = run(facts, sic=sic)
+        triggered = {c["code"] for c in r["checks"] if c["status"] == "triggered"}
+        assert triggered == {c["code"] for c in r["caveats"]}
+
+
+def test_checks_not_evaluated_when_inputs_missing():
+    """Kabul 5: girdisi olmayan kural not_evaluated (v1.9'da sessizce atlanıyordu)."""
+    status, _ = _checks({}, sic=None)  # hiç veri yok, SIC yok
+    assert status["financial_sector"] == "not_evaluated"
+    for code in ("negative_equity_profitable", "nonoperating_gain", "nonoperating_loss",
+                 "high_accruals", "small_revenue_base", "large_asset_change", "restated_data",
+                 "near_band_edge"):
+        assert status[code] == "not_evaluated", code
+    # tek yıl: önceki bilanço yok → large_asset_change değerlendirilemez
+    status, _ = _checks(one_year(**CLEAN))
+    assert status["large_asset_change"] == "not_evaluated"
+    assert status["small_revenue_base"] == "triggered"  # gelir 1000 USD
+    # gelir yok → small_revenue_base ve marj kuralları değerlendirilemez
+    status, _ = _checks(one_year(**{**CLEAN, "revenue": None}))
+    assert status["small_revenue_base"] == "not_evaluated"
+    assert status["nonoperating_gain"] == status["nonoperating_loss"] == "not_evaluated"
+
+
+def test_checks_three_valued_logic_for_partial_inputs():
+    """Girdilerden biri eksik ama sonuç kesinse ``clear`` (ör. özkaynak pozitif → negatif
+    özkaynak kuralı tetiklenemez); sonuç eksik girdiye bağlıysa ``not_evaluated``."""
+    no_ocf = {**CLEAN, "operating_cash_flow": None}
+    status, _ = _checks(one_year(**no_ocf))
+    assert status["negative_equity_profitable"] == "clear"   # özkaynak > 0
+    assert status["high_accruals"] == "not_evaluated"        # net kâr > 0, OCF yok
+    status, _ = _checks(one_year(**{**no_ocf, "stockholders_equity": -100}))
+    assert status["negative_equity_profitable"] == "not_evaluated"
+    status, _ = _checks(one_year(**{**no_ocf, "net_income": -10}))
+    assert status["high_accruals"] == "clear"                # net kâr ≤ 0: tetiklenemez
+    # toplam varlık ≤ 0 → tahakkuk oranı anlamsız → değerlendirilemez
+    status, _ = _checks(one_year(**{**CLEAN, "total_assets": 0}))
+    assert status["high_accruals"] == "not_evaluated"
+
+
+def test_checks_period_mismatch_is_not_evaluated():
+    """TTM'de OCF yalnızca yıllık (E_A) ise net kâr (TTM) ile karıştırılmaz: not_evaluated."""
+    annual, mixed = _period_mix_dynamic(ocf_end_annual=True)
+    status, _ = _checks(annual, dynamic=mixed)
+    assert status["high_accruals"] == "not_evaluated"
+    assert status["negative_equity_profitable"] == "not_evaluated"
+    annual, same = _period_mix_dynamic(ocf_end_annual=False)
+    status, _ = _checks(annual, dynamic=same)
+    assert status["high_accruals"] == status["negative_equity_profitable"] == "triggered"
+
+
+def test_checks_restated_data_annual_vs_ttm():
+    """restated_data yıllık dayanakta not_evaluated; TTM'de triggered / clear."""
+    status, _ = _checks(full_facts())
+    assert status["restated_data"] == "not_evaluated"
+    annual, dyn = _ttm_inputs()
+    status, _ = _checks(annual, dynamic=dyn)
+    assert status["restated_data"] == "triggered"
+    annual, clean = _clean_ttm()
+    status, _ = _checks(annual, dynamic=clean)
+    assert status["restated_data"] == "clear"
+
+
+def test_checks_financial_sector_and_near_band_edge_statuses():
+    status, _ = _checks(one_year(**CLEAN), sic="6021")
+    assert status["financial_sector"] == "triggered"
+    for sic in (None, "", "abc"):
+        assert _checks(one_year(**CLEAN), sic=sic)[0]["financial_sector"] == "not_evaluated"
+    assert _checks(one_year(**CLEAN), sic="7372")[0]["financial_sector"] == "clear"
+    assert _checks(full_facts(), score_patch={"total": 76.0})[0]["near_band_edge"] == \
+        "triggered"
+    assert _checks(full_facts(), score_patch={"total": 77.5})[0]["near_band_edge"] == "clear"
+
+
+def test_explanation_reports_check_counts():
+    _, r = run(full_facts(), sic="7372")
+    # v1.16: 11 kontrol; bağlam kalemleri olmayan fixture'da capital_return_low_equity de
+    # değerlendirilemez (1 + 1).
+    assert "Tanımlı uyarı kontrolleri: 11 kontrolden 0 tetiklendi" in r["explanation"]
+    assert "2 kontrol veri yetersizliğinden değerlendirilemedi" in r["explanation"]
+
+
+def test_monte_carlo_uses_five_financial_components():
+    """Sözleşme v1.12: Monte Carlo yalnızca 5 finansal bileşen üzerinde (mc-v2 kuralı aynı)."""
+    specs = rel.sample_specs(20)
+    assert all([c["key"] for c in spec] == [c["key"] for c in COMPONENTS] for spec in specs)
+    assert len(COMPONENTS) == 5
+    for spec in specs:
+        for base, comp in zip(COMPONENTS, spec):
+            d = min(5, base["weight"] - 1)
+            assert base["weight"] - d <= comp["weight"] <= base["weight"] + d
+
+
+def test_missing_liquidity_is_low_coverage_high_and_level_low():
+    """COVERAGE_HIGH 0,85 korunur; kapsam skorun kendi 85 ağırlığına göredir: 15 ağırlıklı tek
+    bileşenin (likidite) eksikliği 70/85 ≈ 0,82 → low_coverage "high", level "low"."""
+    assert rel.COVERAGE_HIGH == 0.85
+    facts = copy.deepcopy(full_facts())
+    facts.pop("current_assets")
+    facts.pop("current_liabilities")
+    score, r = run(facts, sic="7372")
+    assert score["missing_components"] == ["liquidity"]
+    assert score["coverage"] == pytest.approx(70 / 85)
+    c = next(c for c in r["caveats"] if c["code"] == "low_coverage")
+    assert c["severity"] == "high"
+    assert r["level"] == "low"
+
+
+def _strip_parts(dyn, keep: str | None = None):
+    d = copy.deepcopy(dyn)
+    for group in ("latest", "prior"):
+        for metric, point in (d.get(group) or {}).items():
+            if point and metric != keep:
+                point["derived_from"] = None
+    return d
+
+
+def test_restated_data_not_evaluated_when_no_ttm_parts_inspected():
+    """TTM dayanağında hiçbir kalemin parçası (derived_from) incelenemediyse (TTM kurulamamış /
+    yıllığa düşmüş kalemler) restated_data not_evaluated."""
+    annual, clean = _clean_ttm()
+    status, _ = _checks(annual, dynamic=_strip_parts(clean))
+    assert status["restated_data"] == "not_evaluated"
+    assert "restated_data" not in codes(annual, dynamic=_strip_parts(clean))
+
+
+def test_restated_data_partial_inspection_is_clear():
+    """Kısmi inceleme: tek kalemin parçaları incelenip düzeltme bulunmadıysa clear ("skorun TTM
+    parçalarında yeniden düzenleme bulunmadı")."""
+    annual, clean = _clean_ttm()
+    status, _ = _checks(annual, dynamic=_strip_parts(clean, keep="revenue"))
+    assert status["restated_data"] == "clear"

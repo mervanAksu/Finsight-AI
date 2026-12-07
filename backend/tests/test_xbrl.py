@@ -60,6 +60,8 @@ def test_metrics_match_skill_table_order():
         "revenue", "cost_of_revenue", "gross_profit", "operating_income", "net_income",
         "operating_cash_flow", "capex", "total_assets", "current_assets",
         "current_liabilities", "total_liabilities", "stockholders_equity",
+        # v1.16 bağlam kalemleri (yalnızca yıllık; TTM / çeyreklik yok)
+        "share_repurchases", "dividends_paid", "interest_expense",
     ]
     assert set(METRIC_LABELS) == set(METRICS)
     assert METRIC_LABELS["revenue"] == "Gelir"

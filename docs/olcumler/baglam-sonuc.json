@@ -1,0 +1,4062 @@
+{
+ "description": "Ön kayıt §6 sonuç raporu: capital_return_low_equity kontrolünün yerel veritabanındaki şirketlerde durumu ve üç bağlam göstergesi. Skoru değiştirmez; yatırım tavsiyesi değildir.",
+ "preregistration": "docs/dogrulama-plani-baglam.md §2–§4, §6 (commit f1946eb); Q20 docs/olcumler/baglam-esik.json (commit cd4676e)",
+ "thresholds_applied": {
+  "equity_to_assets_q20": 0.276,
+  "distributions_to_equity": 1.0,
+  "interest_coverage": 8.5,
+  "k0_sic_excluded": [
+   6000,
+   6999
+  ]
+ },
+ "thresholds_changed": false,
+ "data": {
+  "database": "backend/finsight.db KOPYASI (gerçek veritabanına yazılmadı; SHA-256 öncesi/sonrası aynı)",
+  "refetch": "her şirket jobs.run_ingest_job(analyze=False); SecClient disk önbelleği kullanıldı",
+  "refetched_at": "2026-12-07",
+  "basis": "yıllık 10-K değerleri (TTM kullanılmaz)"
+ },
+ "summary": {
+  "companies": 12,
+  "status_counts": {
+   "not_evaluated": 7,
+   "clear": 5
+  },
+  "triggered": []
+ },
+ "sensitivity": {
+  "description": "Yalnızca rapor (ön kayıt §6); uygulama değişmez. q10: K1 eşiği 0,200; coverage_12_5: K3 eşiği 12,5 (Damodaran 2017 küçük şirket AAA).",
+  "triggered": {
+   "q10": [],
+   "coverage_12_5": [],
+   "q10_and_coverage_12_5": []
+  }
+ },
+ "companies": [
+  {
+   "ticker": "AAPL",
+   "sic": "3571",
+   "as_of_period": "2026-09-26",
+   "status": "not_evaluated",
+   "reason": "faiz gideri yok veya raporlanmadı",
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.2771,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 2.8407,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": null,
+     "reason": "faiz gideri yok veya raporlanmadı"
+    }
+   },
+   "distribution_years": [
+    "2024-09-28",
+    "2025-09-27",
+    "2026-09-26"
+   ],
+   "cumulative_net_income_3y_usd": 337921000000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": true,
+    "K3": null
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [
+     "PaymentsOfDividends"
+    ],
+    "interest_expense": [
+     "InterestExpense"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": true,
+    "interest_expense": true
+   },
+   "not_reported": [],
+   "sensitivity": {
+    "q10": "not_evaluated",
+    "coverage_12_5": "not_evaluated",
+    "q10_and_coverage_12_5": "not_evaluated"
+   }
+  },
+  {
+   "ticker": "AMD",
+   "sic": "3674",
+   "as_of_period": "2025-12-27",
+   "status": "clear",
+   "reason": null,
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.819,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.0502,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": 28.1985,
+     "reason": null
+    }
+   },
+   "distribution_years": [
+    "2023-12-30",
+    "2024-12-28",
+    "2025-12-27"
+   ],
+   "cumulative_net_income_3y_usd": 6830000000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": false,
+    "K3": true
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [],
+    "interest_expense": [
+     "InterestExpense"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": false,
+    "interest_expense": true
+   },
+   "not_reported": [
+    "dividends_paid"
+   ],
+   "sensitivity": {
+    "q10": "clear",
+    "coverage_12_5": "clear",
+    "q10_and_coverage_12_5": "clear"
+   }
+  },
+  {
+   "ticker": "ANT",
+   "sic": "7372",
+   "as_of_period": null,
+   "status": "not_evaluated",
+   "reason": "veri yok",
+   "indicators": {
+    "equity_to_assets": {
+     "value": null,
+     "reason": "veri yok"
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": null,
+     "reason": "veri yok"
+    },
+    "interest_coverage": {
+     "value": null,
+     "reason": "veri yok"
+    }
+   },
+   "distribution_years": [],
+   "cumulative_net_income_3y_usd": null,
+   "conditions_with_available_inputs": {
+    "K1": null,
+    "K2": null,
+    "K3": null
+   },
+   "tags_used": {
+    "share_repurchases": [],
+    "dividends_paid": [],
+    "interest_expense": []
+   },
+   "context_reporting": {
+    "share_repurchases": false,
+    "dividends_paid": false,
+    "interest_expense": false
+   },
+   "not_reported": [],
+   "sensitivity": {
+    "q10": "not_evaluated",
+    "coverage_12_5": "not_evaluated",
+    "q10_and_coverage_12_5": "not_evaluated"
+   },
+   "note": "analiz edilmemiş şirket (skor yok); veritabanında yıllık 10-K kalemi yok"
+  },
+  {
+   "ticker": "COHR",
+   "sic": "3827",
+   "as_of_period": "2026-06-30",
+   "status": "not_evaluated",
+   "reason": "veri yok",
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.5958,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": null,
+     "reason": "veri yok"
+    },
+    "interest_coverage": {
+     "value": null,
+     "reason": "faiz gideri yok veya raporlanmadı"
+    }
+   },
+   "distribution_years": [
+    "2024-06-30",
+    "2025-06-30",
+    "2026-06-30"
+   ],
+   "cumulative_net_income_3y_usd": 698208000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": null,
+    "K3": null
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [],
+    "interest_expense": [
+     "InterestExpense"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": false,
+    "interest_expense": true
+   },
+   "not_reported": [
+    "dividends_paid"
+   ],
+   "sensitivity": {
+    "q10": "not_evaluated",
+    "coverage_12_5": "not_evaluated",
+    "q10_and_coverage_12_5": "not_evaluated"
+   }
+  },
+  {
+   "ticker": "INTC",
+   "sic": "3674",
+   "as_of_period": "2025-12-27",
+   "status": "not_evaluated",
+   "reason": "veri yok",
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.5405,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": null,
+     "reason": "veri yok"
+    },
+    "interest_coverage": {
+     "value": -2.0293,
+     "reason": null
+    }
+   },
+   "distribution_years": [
+    "2023-12-30",
+    "2024-12-28",
+    "2025-12-27"
+   ],
+   "cumulative_net_income_3y_usd": -17334000000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": null,
+    "K3": false
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [
+     "PaymentsOfDividendsCommonStock"
+    ],
+    "interest_expense": [
+     "InterestExpenseNonoperating"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": true,
+    "interest_expense": true
+   },
+   "not_reported": [],
+   "sensitivity": {
+    "q10": "not_evaluated",
+    "coverage_12_5": "not_evaluated",
+    "q10_and_coverage_12_5": "not_evaluated"
+   }
+  },
+  {
+   "ticker": "KO",
+   "sic": "2080",
+   "as_of_period": "2025-12-31",
+   "status": "clear",
+   "reason": null,
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.3069,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.9301,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": 8.3204,
+     "reason": null
+    }
+   },
+   "distribution_years": [
+    "2023-12-31",
+    "2024-12-31",
+    "2025-12-31"
+   ],
+   "cumulative_net_income_3y_usd": 34452000000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": false,
+    "K3": false
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [
+     "PaymentsOfDividends"
+    ],
+    "interest_expense": [
+     "InterestExpenseNonoperating"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": true,
+    "interest_expense": true
+   },
+   "not_reported": [],
+   "sensitivity": {
+    "q10": "clear",
+    "coverage_12_5": "clear",
+    "q10_and_coverage_12_5": "clear"
+   }
+  },
+  {
+   "ticker": "LLY",
+   "sic": "2834",
+   "as_of_period": "2025-12-31",
+   "status": "not_evaluated",
+   "reason": "veri yok",
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.2359,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.8099,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": null,
+     "reason": "veri yok"
+    }
+   },
+   "distribution_years": [
+    "2023-12-31",
+    "2024-12-31",
+    "2025-12-31"
+   ],
+   "cumulative_net_income_3y_usd": 36470000000.0,
+   "conditions_with_available_inputs": {
+    "K1": true,
+    "K2": false,
+    "K3": null
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [
+     "PaymentsOfDividends"
+    ],
+    "interest_expense": [
+     "InterestExpenseNonoperating"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": true,
+    "interest_expense": true
+   },
+   "not_reported": [],
+   "sensitivity": {
+    "q10": "not_evaluated",
+    "coverage_12_5": "not_evaluated",
+    "q10_and_coverage_12_5": "not_evaluated"
+   }
+  },
+  {
+   "ticker": "MSFT",
+   "sic": "7372",
+   "as_of_period": "2026-06-30",
+   "status": "clear",
+   "reason": null,
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.5833,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.2944,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": 50.8807,
+     "reason": null
+    }
+   },
+   "distribution_years": [
+    "2024-06-30",
+    "2025-06-30",
+    "2026-06-30"
+   ],
+   "cumulative_net_income_3y_usd": 323717000000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": false,
+    "K3": true
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [
+     "PaymentsOfDividendsCommonStock"
+    ],
+    "interest_expense": [
+     "InterestExpenseNonoperating"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": true,
+    "interest_expense": true
+   },
+   "not_reported": [],
+   "sensitivity": {
+    "q10": "clear",
+    "coverage_12_5": "clear",
+    "q10_and_coverage_12_5": "clear"
+   }
+  },
+  {
+   "ticker": "NFLX",
+   "sic": "7841",
+   "as_of_period": "2025-12-31",
+   "status": "clear",
+   "reason": null,
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.4787,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.8054,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": 17.1622,
+     "reason": null
+    }
+   },
+   "distribution_years": [
+    "2023-12-31",
+    "2024-12-31",
+    "2025-12-31"
+   ],
+   "cumulative_net_income_3y_usd": 25100822000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": false,
+    "K3": true
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [],
+    "interest_expense": [
+     "InterestExpenseNonoperating"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": false,
+    "interest_expense": true
+   },
+   "not_reported": [
+    "dividends_paid"
+   ],
+   "sensitivity": {
+    "q10": "clear",
+    "coverage_12_5": "clear",
+    "q10_and_coverage_12_5": "clear"
+   }
+  },
+  {
+   "ticker": "NVDA",
+   "sic": "3674",
+   "as_of_period": "2026-01-25",
+   "status": "clear",
+   "reason": null,
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.7606,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.5437,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": 503.4247,
+     "reason": null
+    }
+   },
+   "distribution_years": [
+    "2024-01-28",
+    "2025-01-26",
+    "2026-01-25"
+   ],
+   "cumulative_net_income_3y_usd": 222707000000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": false,
+    "K3": true
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [
+     "PaymentsOfDividends"
+    ],
+    "interest_expense": [
+     "InterestExpenseNonoperating"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": true,
+    "interest_expense": true
+   },
+   "not_reported": [],
+   "sensitivity": {
+    "q10": "clear",
+    "coverage_12_5": "clear",
+    "q10_and_coverage_12_5": "clear"
+   }
+  },
+  {
+   "ticker": "PLTR",
+   "sic": "7372",
+   "as_of_period": "2025-12-31",
+   "status": "not_evaluated",
+   "reason": "faiz gideri yok veya raporlanmadı",
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.83,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.0188,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": null,
+     "reason": "faiz gideri yok veya raporlanmadı"
+    }
+   },
+   "distribution_years": [
+    "2023-12-31",
+    "2024-12-31",
+    "2025-12-31"
+   ],
+   "cumulative_net_income_3y_usd": 2297048000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": false,
+    "K3": null
+   },
+   "tags_used": {
+    "share_repurchases": [
+     "PaymentsForRepurchaseOfCommonStock"
+    ],
+    "dividends_paid": [],
+    "interest_expense": [
+     "InterestExpense"
+    ]
+   },
+   "context_reporting": {
+    "share_repurchases": true,
+    "dividends_paid": false,
+    "interest_expense": true
+   },
+   "not_reported": [
+    "dividends_paid"
+   ],
+   "sensitivity": {
+    "q10": "not_evaluated",
+    "coverage_12_5": "not_evaluated",
+    "q10_and_coverage_12_5": "not_evaluated"
+   }
+  },
+  {
+   "ticker": "WVE",
+   "sic": "2834",
+   "as_of_period": "2025-12-31",
+   "status": "not_evaluated",
+   "reason": "faiz gideri yok veya raporlanmadı",
+   "indicators": {
+    "equity_to_assets": {
+     "value": 0.8118,
+     "reason": null
+    },
+    "shareholder_distributions_3y_to_equity": {
+     "value": 0.0,
+     "reason": null
+    },
+    "interest_coverage": {
+     "value": null,
+     "reason": "faiz gideri yok veya raporlanmadı"
+    }
+   },
+   "distribution_years": [
+    "2023-12-31",
+    "2024-12-31",
+    "2025-12-31"
+   ],
+   "cumulative_net_income_3y_usd": -358899000.0,
+   "conditions_with_available_inputs": {
+    "K1": false,
+    "K2": false,
+    "K3": null
+   },
+   "tags_used": {
+    "share_repurchases": [],
+    "dividends_paid": [],
+    "interest_expense": []
+   },
+   "context_reporting": {
+    "share_repurchases": false,
+    "dividends_paid": false,
+    "interest_expense": false
+   },
+   "not_reported": [
+    "share_repurchases",
+    "dividends_paid"
+   ],
+   "sensitivity": {
+    "q10": "not_evaluated",
+    "coverage_12_5": "not_evaluated",
+    "q10_and_coverage_12_5": "not_evaluated"
+   }
+  }
+ ],
+ "score_invariance": {
+  "description": "Toplam, %90 aralık, bant kararlılığı ve level: v1.16 öncesi kayıtlı son skor ↔ yeni kodla yeniden hesap (python -m finsight.reliability) ve aynı veride bağlam kalemleri çıkarılarak hesap.",
+  "all_unchanged": true,
+  "rows": [
+   {
+    "ticker": "AAPL",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     69.2,
+     69.2
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 62.4,
+      "high": 73.9,
+      "level": 0.9
+     },
+     {
+      "low": 62.4,
+      "high": 73.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.968,
+     0.968
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "AAPL",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     69.2,
+     69.2
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 62.4,
+      "high": 73.9,
+      "level": 0.9
+     },
+     {
+      "low": 62.4,
+      "high": 73.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.968,
+     0.968
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "AAPL",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "AMD",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     89.8,
+     89.8
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 85.4,
+      "high": 91.5,
+      "level": 0.9
+     },
+     {
+      "low": 85.4,
+      "high": 91.5,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "AMD",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     89.8,
+     89.8
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 85.4,
+      "high": 91.5,
+      "level": 0.9
+     },
+     {
+      "low": 85.4,
+      "high": 91.5,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "AMD",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "COHR",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     63.3,
+     63.3
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 57.4,
+      "high": 69.0,
+      "level": 0.9
+     },
+     {
+      "low": 57.4,
+      "high": 69.0,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.831,
+     0.831
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "COHR",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     63.3,
+     63.3
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 57.4,
+      "high": 69.0,
+      "level": 0.9
+     },
+     {
+      "low": 57.4,
+      "high": 69.0,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.831,
+     0.831
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "COHR",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "INTC",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     52.6,
+     52.6
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 47.5,
+      "high": 57.9,
+      "level": 0.9
+     },
+     {
+      "low": 47.5,
+      "high": 57.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.986,
+     0.986
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "INTC",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     52.6,
+     52.6
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 47.5,
+      "high": 57.9,
+      "level": 0.9
+     },
+     {
+      "low": 47.5,
+      "high": 57.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.986,
+     0.986
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "INTC",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "KO",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     75.5,
+     75.5
+    ],
+    "level": [
+     "low",
+     "low"
+    ],
+    "interval": [
+     {
+      "low": 70.6,
+      "high": 79.9,
+      "level": 0.9
+     },
+     {
+      "low": 70.6,
+      "high": 79.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.589,
+     0.589
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "KO",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     75.5,
+     75.5
+    ],
+    "level": [
+     "low",
+     "low"
+    ],
+    "interval": [
+     {
+      "low": 70.6,
+      "high": 79.9,
+      "level": 0.9
+     },
+     {
+      "low": 70.6,
+      "high": 79.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.589,
+     0.589
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "KO",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "LLY",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     72.9,
+     72.9
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 66.8,
+      "high": 77.9,
+      "level": 0.9
+     },
+     {
+      "low": 66.8,
+      "high": 77.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.733,
+     0.733
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "LLY",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     72.9,
+     72.9
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 66.8,
+      "high": 77.9,
+      "level": 0.9
+     },
+     {
+      "low": 66.8,
+      "high": 77.9,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.733,
+     0.733
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "LLY",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "MSFT",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     88.3,
+     88.3
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 83.6,
+      "high": 91.8,
+      "level": 0.9
+     },
+     {
+      "low": 83.6,
+      "high": 91.8,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "MSFT",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     88.3,
+     88.3
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 83.6,
+      "high": 91.8,
+      "level": 0.9
+     },
+     {
+      "low": 83.6,
+      "high": 91.8,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "MSFT",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "NFLX",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     80.0,
+     80.0
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 75.0,
+      "high": 84.1,
+      "level": 0.9
+     },
+     {
+      "low": 75.0,
+      "high": 84.1,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.951,
+     0.951
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "NFLX",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     80.0,
+     80.0
+    ],
+    "level": [
+     "high",
+     "high"
+    ],
+    "interval": [
+     {
+      "low": 75.0,
+      "high": 84.1,
+      "level": 0.9
+     },
+     {
+      "low": 75.0,
+      "high": 84.1,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.951,
+     0.951
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "NFLX",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "NVDA",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     96.3,
+     96.3
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 93.5,
+      "high": 97.4,
+      "level": 0.9
+     },
+     {
+      "low": 93.5,
+      "high": 97.4,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "NVDA",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     96.3,
+     96.3
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 93.5,
+      "high": 97.4,
+      "level": 0.9
+     },
+     {
+      "low": 93.5,
+      "high": 97.4,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "NVDA",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "PLTR",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     99.4,
+     99.4
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 97.9,
+      "high": 100.0,
+      "level": 0.9
+     },
+     {
+      "low": 97.9,
+      "high": 100.0,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "PLTR",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     99.4,
+     99.4
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 97.9,
+      "high": 100.0,
+      "level": 0.9
+     },
+     {
+      "low": 97.9,
+      "high": 100.0,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     1.0,
+     1.0
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "PLTR",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   },
+   {
+    "ticker": "WVE",
+    "run": "ayni_veri_yeni_kod",
+    "total": [
+     41.2,
+     41.2
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 35.1,
+      "high": 47.3,
+      "level": 0.9
+     },
+     {
+      "low": 35.1,
+      "high": 47.3,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.867,
+     0.867
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "WVE",
+    "run": "yeniden_cekilmis_veri_yeni_kod",
+    "total": [
+     41.2,
+     41.2
+    ],
+    "level": [
+     "medium",
+     "medium"
+    ],
+    "interval": [
+     {
+      "low": 35.1,
+      "high": 47.3,
+      "level": 0.9
+     },
+     {
+      "low": 35.1,
+      "high": 47.3,
+      "level": 0.9
+     }
+    ],
+    "band_stability": [
+     0.867,
+     0.867
+    ],
+    "unchanged": true
+   },
+   {
+    "ticker": "WVE",
+    "run": "kalemli_kalemsiz_ayni_veri",
+    "unchanged": true
+   }
+  ]
+ },
+ "notes": [
+  "conditions_with_available_inputs: girdisi olan koşulların sonucu (bilgi amaçlı); ön kayıt §4 gereği girdilerden biri yoksa kontrol not_evaluated kalır.",
+  "Dağıtım göstergesi, son 3 yılın herhangi birinde geri alım veya temettü kalemi yoksa None'dur (ön kayıt §3), ancak §7 düzeltmesiyle: kalem şirketin companyfacts geçmişinde HİÇ raporlanmamışsa (ör. temettü ödemeyen şirket) pencere boyunca 0 sayılır ve inputs.not_reported ile işaretlenir; kalem bazı yıllarda raporlanmış ama pencere yılında yoksa değer bilinmiyor (None) kalır.",
+  "Ön kayıt §7 düzeltmesi (sonuçlar görüldükten sonra): geri alım / temettü kalemi şirketin companyfacts geçmişinde HİÇ raporlanmamışsa pencere boyunca 0 sayılır (not_reported); kalem bazı yıllarda raporlanmış ama pencere yılında yoksa None kalır. Raporlama bilgisi çekim anında company.context_reporting'e yazılır; v1.16 öncesi çekilmiş kayıtta bu bilgi yoktur ('yeni kalemler için veriler yeniden çekilmeli').",
+  "Eşikler, K0–K3 ve §4 'girdi None → not_evaluated' kuralı değişmedi (Kleene uygulanmaz)."
+ ],
+ "computed_at": "2026-12-07T08:57:00+00:00",
+ "disclaimer": "FinSight AI eğitim ve araştırma amaçlı bir prototiptir. Sunulan analizler yatırım tavsiyesi değildir.",
+ "run": "üçüncü çalıştırma: inceleme turu 1 uygulama düzeltmeleri (faiz gideri mutlak değere çevrilmez; bağlam kalemlerinde her dönem ön kayıt §2 sırasıyla ilk bulunan etiket) sonrası",
+ "previous_run": {
+  "description": "Ön kayıt §6 sonuç raporu: capital_return_low_equity kontrolünün yerel veritabanındaki şirketlerde durumu ve üç bağlam göstergesi. Skoru değiştirmez; yatırım tavsiyesi değildir.",
+  "preregistration": "docs/dogrulama-plani-baglam.md §2–§4, §6 (commit f1946eb); Q20 docs/olcumler/baglam-esik.json (commit cd4676e)",
+  "thresholds_applied": {
+   "equity_to_assets_q20": 0.276,
+   "distributions_to_equity": 1.0,
+   "interest_coverage": 8.5,
+   "k0_sic_excluded": [
+    6000,
+    6999
+   ]
+  },
+  "thresholds_changed": false,
+  "data": {
+   "database": "backend/finsight.db KOPYASI (gerçek veritabanına yazılmadı; SHA-256 öncesi/sonrası aynı)",
+   "refetch": "her şirket jobs.run_ingest_job(analyze=False); SecClient disk önbelleği kullanıldı",
+   "refetched_at": "2026-12-07",
+   "basis": "yıllık 10-K değerleri (TTM kullanılmaz)"
+  },
+  "summary": {
+   "companies": 12,
+   "status_counts": {
+    "not_evaluated": 7,
+    "clear": 5
+   },
+   "triggered": []
+  },
+  "sensitivity": {
+   "description": "Yalnızca rapor (ön kayıt §6); uygulama değişmez. q10: K1 eşiği 0,200; coverage_12_5: K3 eşiği 12,5 (Damodaran 2017 küçük şirket AAA).",
+   "triggered": {
+    "q10": [],
+    "coverage_12_5": [],
+    "q10_and_coverage_12_5": []
+   }
+  },
+  "companies": [
+   {
+    "ticker": "AAPL",
+    "sic": "3571",
+    "as_of_period": "2026-09-26",
+    "status": "not_evaluated",
+    "reason": "faiz gideri yok veya raporlanmadı",
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.2771,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 2.8407,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": null,
+      "reason": "faiz gideri yok veya raporlanmadı"
+     }
+    },
+    "distribution_years": [
+     "2024-09-28",
+     "2025-09-27",
+     "2026-09-26"
+    ],
+    "cumulative_net_income_3y_usd": 337921000000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": true,
+     "K3": null
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [
+      "PaymentsOfDividends"
+     ],
+     "interest_expense": [
+      "InterestExpense"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": true,
+     "interest_expense": true
+    },
+    "not_reported": [],
+    "sensitivity": {
+     "q10": "not_evaluated",
+     "coverage_12_5": "not_evaluated",
+     "q10_and_coverage_12_5": "not_evaluated"
+    }
+   },
+   {
+    "ticker": "AMD",
+    "sic": "3674",
+    "as_of_period": "2025-12-27",
+    "status": "clear",
+    "reason": null,
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.819,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.0502,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": 28.1985,
+      "reason": null
+     }
+    },
+    "distribution_years": [
+     "2023-12-30",
+     "2024-12-28",
+     "2025-12-27"
+    ],
+    "cumulative_net_income_3y_usd": 6830000000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": false,
+     "K3": true
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [],
+     "interest_expense": [
+      "InterestExpense"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": false,
+     "interest_expense": true
+    },
+    "not_reported": [
+     "dividends_paid"
+    ],
+    "sensitivity": {
+     "q10": "clear",
+     "coverage_12_5": "clear",
+     "q10_and_coverage_12_5": "clear"
+    }
+   },
+   {
+    "ticker": "ANT",
+    "sic": "7372",
+    "as_of_period": null,
+    "status": "not_evaluated",
+    "reason": "veri yok",
+    "indicators": {
+     "equity_to_assets": {
+      "value": null,
+      "reason": "veri yok"
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": null,
+      "reason": "veri yok"
+     },
+     "interest_coverage": {
+      "value": null,
+      "reason": "veri yok"
+     }
+    },
+    "distribution_years": [],
+    "cumulative_net_income_3y_usd": null,
+    "conditions_with_available_inputs": {
+     "K1": null,
+     "K2": null,
+     "K3": null
+    },
+    "tags_used": {
+     "share_repurchases": [],
+     "dividends_paid": [],
+     "interest_expense": []
+    },
+    "context_reporting": {
+     "share_repurchases": false,
+     "dividends_paid": false,
+     "interest_expense": false
+    },
+    "not_reported": [],
+    "sensitivity": {
+     "q10": "not_evaluated",
+     "coverage_12_5": "not_evaluated",
+     "q10_and_coverage_12_5": "not_evaluated"
+    },
+    "note": "analiz edilmemiş şirket (skor yok); veritabanında yıllık 10-K kalemi yok"
+   },
+   {
+    "ticker": "COHR",
+    "sic": "3827",
+    "as_of_period": "2026-06-30",
+    "status": "not_evaluated",
+    "reason": "veri yok",
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.5958,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": null,
+      "reason": "veri yok"
+     },
+     "interest_coverage": {
+      "value": null,
+      "reason": "faiz gideri yok veya raporlanmadı"
+     }
+    },
+    "distribution_years": [
+     "2024-06-30",
+     "2025-06-30",
+     "2026-06-30"
+    ],
+    "cumulative_net_income_3y_usd": 698208000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": null,
+     "K3": null
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [],
+     "interest_expense": [
+      "InterestExpense"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": false,
+     "interest_expense": true
+    },
+    "not_reported": [
+     "dividends_paid"
+    ],
+    "sensitivity": {
+     "q10": "not_evaluated",
+     "coverage_12_5": "not_evaluated",
+     "q10_and_coverage_12_5": "not_evaluated"
+    }
+   },
+   {
+    "ticker": "INTC",
+    "sic": "3674",
+    "as_of_period": "2025-12-27",
+    "status": "not_evaluated",
+    "reason": "veri yok",
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.5405,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": null,
+      "reason": "veri yok"
+     },
+     "interest_coverage": {
+      "value": -2.0293,
+      "reason": null
+     }
+    },
+    "distribution_years": [
+     "2023-12-30",
+     "2024-12-28",
+     "2025-12-27"
+    ],
+    "cumulative_net_income_3y_usd": -17334000000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": null,
+     "K3": false
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [
+      "PaymentsOfDividendsCommonStock"
+     ],
+     "interest_expense": [
+      "InterestExpenseNonoperating"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": true,
+     "interest_expense": true
+    },
+    "not_reported": [],
+    "sensitivity": {
+     "q10": "not_evaluated",
+     "coverage_12_5": "not_evaluated",
+     "q10_and_coverage_12_5": "not_evaluated"
+    }
+   },
+   {
+    "ticker": "KO",
+    "sic": "2080",
+    "as_of_period": "2025-12-31",
+    "status": "clear",
+    "reason": null,
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.3069,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.9301,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": 8.3204,
+      "reason": null
+     }
+    },
+    "distribution_years": [
+     "2023-12-31",
+     "2024-12-31",
+     "2025-12-31"
+    ],
+    "cumulative_net_income_3y_usd": 34452000000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": false,
+     "K3": false
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [
+      "PaymentsOfDividends"
+     ],
+     "interest_expense": [
+      "InterestExpenseNonoperating"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": true,
+     "interest_expense": true
+    },
+    "not_reported": [],
+    "sensitivity": {
+     "q10": "clear",
+     "coverage_12_5": "clear",
+     "q10_and_coverage_12_5": "clear"
+    }
+   },
+   {
+    "ticker": "LLY",
+    "sic": "2834",
+    "as_of_period": "2025-12-31",
+    "status": "not_evaluated",
+    "reason": "veri yok",
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.2359,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.8099,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": null,
+      "reason": "veri yok"
+     }
+    },
+    "distribution_years": [
+     "2023-12-31",
+     "2024-12-31",
+     "2025-12-31"
+    ],
+    "cumulative_net_income_3y_usd": 36470000000.0,
+    "conditions_with_available_inputs": {
+     "K1": true,
+     "K2": false,
+     "K3": null
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [
+      "PaymentsOfDividends"
+     ],
+     "interest_expense": [
+      "InterestExpenseNonoperating"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": true,
+     "interest_expense": true
+    },
+    "not_reported": [],
+    "sensitivity": {
+     "q10": "not_evaluated",
+     "coverage_12_5": "not_evaluated",
+     "q10_and_coverage_12_5": "not_evaluated"
+    }
+   },
+   {
+    "ticker": "MSFT",
+    "sic": "7372",
+    "as_of_period": "2026-06-30",
+    "status": "clear",
+    "reason": null,
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.5833,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.2944,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": 50.8807,
+      "reason": null
+     }
+    },
+    "distribution_years": [
+     "2024-06-30",
+     "2025-06-30",
+     "2026-06-30"
+    ],
+    "cumulative_net_income_3y_usd": 323717000000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": false,
+     "K3": true
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [
+      "PaymentsOfDividendsCommonStock"
+     ],
+     "interest_expense": [
+      "InterestExpenseNonoperating"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": true,
+     "interest_expense": true
+    },
+    "not_reported": [],
+    "sensitivity": {
+     "q10": "clear",
+     "coverage_12_5": "clear",
+     "q10_and_coverage_12_5": "clear"
+    }
+   },
+   {
+    "ticker": "NFLX",
+    "sic": "7841",
+    "as_of_period": "2025-12-31",
+    "status": "clear",
+    "reason": null,
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.4787,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.8054,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": 17.1622,
+      "reason": null
+     }
+    },
+    "distribution_years": [
+     "2023-12-31",
+     "2024-12-31",
+     "2025-12-31"
+    ],
+    "cumulative_net_income_3y_usd": 25100822000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": false,
+     "K3": true
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [],
+     "interest_expense": [
+      "InterestExpenseNonoperating"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": false,
+     "interest_expense": true
+    },
+    "not_reported": [
+     "dividends_paid"
+    ],
+    "sensitivity": {
+     "q10": "clear",
+     "coverage_12_5": "clear",
+     "q10_and_coverage_12_5": "clear"
+    }
+   },
+   {
+    "ticker": "NVDA",
+    "sic": "3674",
+    "as_of_period": "2026-01-25",
+    "status": "clear",
+    "reason": null,
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.7606,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.5437,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": 503.4247,
+      "reason": null
+     }
+    },
+    "distribution_years": [
+     "2024-01-28",
+     "2025-01-26",
+     "2026-01-25"
+    ],
+    "cumulative_net_income_3y_usd": 222707000000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": false,
+     "K3": true
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [
+      "PaymentsOfDividends"
+     ],
+     "interest_expense": [
+      "InterestExpenseNonoperating"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": true,
+     "interest_expense": true
+    },
+    "not_reported": [],
+    "sensitivity": {
+     "q10": "clear",
+     "coverage_12_5": "clear",
+     "q10_and_coverage_12_5": "clear"
+    }
+   },
+   {
+    "ticker": "PLTR",
+    "sic": "7372",
+    "as_of_period": "2025-12-31",
+    "status": "not_evaluated",
+    "reason": "faiz gideri yok veya raporlanmadı",
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.83,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.0188,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": null,
+      "reason": "faiz gideri yok veya raporlanmadı"
+     }
+    },
+    "distribution_years": [
+     "2023-12-31",
+     "2024-12-31",
+     "2025-12-31"
+    ],
+    "cumulative_net_income_3y_usd": 2297048000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": false,
+     "K3": null
+    },
+    "tags_used": {
+     "share_repurchases": [
+      "PaymentsForRepurchaseOfCommonStock"
+     ],
+     "dividends_paid": [],
+     "interest_expense": [
+      "InterestExpense"
+     ]
+    },
+    "context_reporting": {
+     "share_repurchases": true,
+     "dividends_paid": false,
+     "interest_expense": true
+    },
+    "not_reported": [
+     "dividends_paid"
+    ],
+    "sensitivity": {
+     "q10": "not_evaluated",
+     "coverage_12_5": "not_evaluated",
+     "q10_and_coverage_12_5": "not_evaluated"
+    }
+   },
+   {
+    "ticker": "WVE",
+    "sic": "2834",
+    "as_of_period": "2025-12-31",
+    "status": "not_evaluated",
+    "reason": "faiz gideri yok veya raporlanmadı",
+    "indicators": {
+     "equity_to_assets": {
+      "value": 0.8118,
+      "reason": null
+     },
+     "shareholder_distributions_3y_to_equity": {
+      "value": 0.0,
+      "reason": null
+     },
+     "interest_coverage": {
+      "value": null,
+      "reason": "faiz gideri yok veya raporlanmadı"
+     }
+    },
+    "distribution_years": [
+     "2023-12-31",
+     "2024-12-31",
+     "2025-12-31"
+    ],
+    "cumulative_net_income_3y_usd": -358899000.0,
+    "conditions_with_available_inputs": {
+     "K1": false,
+     "K2": false,
+     "K3": null
+    },
+    "tags_used": {
+     "share_repurchases": [],
+     "dividends_paid": [],
+     "interest_expense": []
+    },
+    "context_reporting": {
+     "share_repurchases": false,
+     "dividends_paid": false,
+     "interest_expense": false
+    },
+    "not_reported": [
+     "share_repurchases",
+     "dividends_paid"
+    ],
+    "sensitivity": {
+     "q10": "not_evaluated",
+     "coverage_12_5": "not_evaluated",
+     "q10_and_coverage_12_5": "not_evaluated"
+    }
+   }
+  ],
+  "score_invariance": {
+   "description": "Toplam, %90 aralık, bant kararlılığı ve level: v1.16 öncesi kayıtlı son skor ↔ yeni kodla yeniden hesap (python -m finsight.reliability) ve aynı veride bağlam kalemleri çıkarılarak hesap.",
+   "all_unchanged": true,
+   "rows": [
+    {
+     "ticker": "AAPL",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      69.2,
+      69.2
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 62.4,
+       "high": 73.9,
+       "level": 0.9
+      },
+      {
+       "low": 62.4,
+       "high": 73.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.968,
+      0.968
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "AAPL",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      69.2,
+      69.2
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 62.4,
+       "high": 73.9,
+       "level": 0.9
+      },
+      {
+       "low": 62.4,
+       "high": 73.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.968,
+      0.968
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "AAPL",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "AMD",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      89.8,
+      89.8
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 85.4,
+       "high": 91.5,
+       "level": 0.9
+      },
+      {
+       "low": 85.4,
+       "high": 91.5,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "AMD",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      89.8,
+      89.8
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 85.4,
+       "high": 91.5,
+       "level": 0.9
+      },
+      {
+       "low": 85.4,
+       "high": 91.5,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "AMD",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "COHR",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      63.3,
+      63.3
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 57.4,
+       "high": 69.0,
+       "level": 0.9
+      },
+      {
+       "low": 57.4,
+       "high": 69.0,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.831,
+      0.831
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "COHR",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      63.3,
+      63.3
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 57.4,
+       "high": 69.0,
+       "level": 0.9
+      },
+      {
+       "low": 57.4,
+       "high": 69.0,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.831,
+      0.831
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "COHR",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "INTC",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      52.6,
+      52.6
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 47.5,
+       "high": 57.9,
+       "level": 0.9
+      },
+      {
+       "low": 47.5,
+       "high": 57.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.986,
+      0.986
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "INTC",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      52.6,
+      52.6
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 47.5,
+       "high": 57.9,
+       "level": 0.9
+      },
+      {
+       "low": 47.5,
+       "high": 57.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.986,
+      0.986
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "INTC",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "KO",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      75.5,
+      75.5
+     ],
+     "level": [
+      "low",
+      "low"
+     ],
+     "interval": [
+      {
+       "low": 70.6,
+       "high": 79.9,
+       "level": 0.9
+      },
+      {
+       "low": 70.6,
+       "high": 79.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.589,
+      0.589
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "KO",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      75.5,
+      75.5
+     ],
+     "level": [
+      "low",
+      "low"
+     ],
+     "interval": [
+      {
+       "low": 70.6,
+       "high": 79.9,
+       "level": 0.9
+      },
+      {
+       "low": 70.6,
+       "high": 79.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.589,
+      0.589
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "KO",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "LLY",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      72.9,
+      72.9
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 66.8,
+       "high": 77.9,
+       "level": 0.9
+      },
+      {
+       "low": 66.8,
+       "high": 77.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.733,
+      0.733
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "LLY",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      72.9,
+      72.9
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 66.8,
+       "high": 77.9,
+       "level": 0.9
+      },
+      {
+       "low": 66.8,
+       "high": 77.9,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.733,
+      0.733
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "LLY",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "MSFT",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      88.3,
+      88.3
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 83.6,
+       "high": 91.8,
+       "level": 0.9
+      },
+      {
+       "low": 83.6,
+       "high": 91.8,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "MSFT",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      88.3,
+      88.3
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 83.6,
+       "high": 91.8,
+       "level": 0.9
+      },
+      {
+       "low": 83.6,
+       "high": 91.8,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "MSFT",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "NFLX",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      80.0,
+      80.0
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 75.0,
+       "high": 84.1,
+       "level": 0.9
+      },
+      {
+       "low": 75.0,
+       "high": 84.1,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.951,
+      0.951
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "NFLX",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      80.0,
+      80.0
+     ],
+     "level": [
+      "high",
+      "high"
+     ],
+     "interval": [
+      {
+       "low": 75.0,
+       "high": 84.1,
+       "level": 0.9
+      },
+      {
+       "low": 75.0,
+       "high": 84.1,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.951,
+      0.951
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "NFLX",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "NVDA",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      96.3,
+      96.3
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 93.5,
+       "high": 97.4,
+       "level": 0.9
+      },
+      {
+       "low": 93.5,
+       "high": 97.4,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "NVDA",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      96.3,
+      96.3
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 93.5,
+       "high": 97.4,
+       "level": 0.9
+      },
+      {
+       "low": 93.5,
+       "high": 97.4,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "NVDA",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "PLTR",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      99.4,
+      99.4
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 97.9,
+       "high": 100.0,
+       "level": 0.9
+      },
+      {
+       "low": 97.9,
+       "high": 100.0,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "PLTR",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      99.4,
+      99.4
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 97.9,
+       "high": 100.0,
+       "level": 0.9
+      },
+      {
+       "low": 97.9,
+       "high": 100.0,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      1.0,
+      1.0
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "PLTR",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    },
+    {
+     "ticker": "WVE",
+     "run": "ayni_veri_yeni_kod",
+     "total": [
+      41.2,
+      41.2
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 35.1,
+       "high": 47.3,
+       "level": 0.9
+      },
+      {
+       "low": 35.1,
+       "high": 47.3,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.867,
+      0.867
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "WVE",
+     "run": "yeniden_cekilmis_veri_yeni_kod",
+     "total": [
+      41.2,
+      41.2
+     ],
+     "level": [
+      "medium",
+      "medium"
+     ],
+     "interval": [
+      {
+       "low": 35.1,
+       "high": 47.3,
+       "level": 0.9
+      },
+      {
+       "low": 35.1,
+       "high": 47.3,
+       "level": 0.9
+      }
+     ],
+     "band_stability": [
+      0.867,
+      0.867
+     ],
+     "unchanged": true
+    },
+    {
+     "ticker": "WVE",
+     "run": "kalemli_kalemsiz_ayni_veri",
+     "unchanged": true
+    }
+   ]
+  },
+  "notes": [
+   "conditions_with_available_inputs: girdisi olan koşulların sonucu (bilgi amaçlı); ön kayıt §4 gereği girdilerden biri yoksa kontrol not_evaluated kalır.",
+   "Dağıtım göstergesi, son 3 yılın herhangi birinde geri alım veya temettü kalemi yoksa None'dur (ön kayıt §3); temettü ödemeyen şirketler bu yüzden değerlendirilemez. [§7 düzeltmesinden önce yazıldı; tarihsel kayıt]",
+   "Ön kayıt §7 düzeltmesi (sonuçlar görüldükten sonra): geri alım / temettü kalemi şirketin companyfacts geçmişinde HİÇ raporlanmamışsa pencere boyunca 0 sayılır (not_reported); kalem bazı yıllarda raporlanmış ama pencere yılında yoksa None kalır. Raporlama bilgisi çekim anında company.context_reporting'e yazılır; v1.16 öncesi çekilmiş kayıtta bu bilgi yoktur ('yeni kalemler için veriler yeniden çekilmeli').",
+   "Eşikler, K0–K3 ve §4 'girdi None → not_evaluated' kuralı değişmedi (Kleene uygulanmaz)."
+  ],
+  "computed_at": "2026-12-07T08:29:19+00:00",
+  "disclaimer": "FinSight AI eğitim ve araştırma amaçlı bir prototiptir. Sunulan analizler yatırım tavsiyesi değildir.",
+  "run": "ikinci çalıştırma: ön kayıt §7 düzeltmesi (hiç raporlanmamış dağıtım kalemi = 0) sonrası",
+  "previous_run": {
+   "note": "ilk çalıştırma: §7 düzeltmesinden önce (hiç raporlanmamış kalem de bilinmiyor sayıldı); karşılaştırma için korunur",
+   "description": "Ön kayıt §6 sonuç raporu: capital_return_low_equity kontrolünün yerel veritabanındaki şirketlerde durumu ve üç bağlam göstergesi. Skoru değiştirmez; yatırım tavsiyesi değildir.",
+   "preregistration": "docs/dogrulama-plani-baglam.md §2–§4, §6 (commit f1946eb); Q20 docs/olcumler/baglam-esik.json (commit cd4676e)",
+   "thresholds_applied": {
+    "equity_to_assets_q20": 0.276,
+    "distributions_to_equity": 1.0,
+    "interest_coverage": 8.5,
+    "k0_sic_excluded": [
+     6000,
+     6999
+    ]
+   },
+   "thresholds_changed": false,
+   "data": {
+    "database": "backend/finsight.db KOPYASI (gerçek veritabanına yazılmadı; SHA-256 öncesi/sonrası aynı)",
+    "refetch": "her şirket jobs.run_ingest_job(analyze=False); SecClient disk önbelleği kullanıldı",
+    "refetched_at": "2026-12-07",
+    "basis": "yıllık 10-K değerleri (TTM kullanılmaz)"
+   },
+   "summary": {
+    "companies": 12,
+    "status_counts": {
+     "not_evaluated": 9,
+     "clear": 3
+    },
+    "triggered": []
+   },
+   "sensitivity": {
+    "description": "Yalnızca rapor (ön kayıt §6); uygulama değişmez. q10: K1 eşiği 0,200; coverage_12_5: K3 eşiği 12,5 (Damodaran 2017 küçük şirket AAA).",
+    "triggered": {
+     "q10": [],
+     "coverage_12_5": [],
+     "q10_and_coverage_12_5": []
+    }
+   },
+   "companies": [
+    {
+     "ticker": "AAPL",
+     "sic": "3571",
+     "as_of_period": "2026-09-26",
+     "status": "not_evaluated",
+     "reason": "faiz gideri yok veya raporlanmadı",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.2771,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": 2.8407,
+       "reason": null
+      },
+      "interest_coverage": {
+       "value": null,
+       "reason": "faiz gideri yok veya raporlanmadı"
+      }
+     },
+     "distribution_years": [
+      "2024-09-28",
+      "2025-09-27",
+      "2026-09-26"
+     ],
+     "cumulative_net_income_3y_usd": 337921000000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": true,
+      "K3": null
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [
+       "PaymentsOfDividends"
+      ],
+      "interest_expense": [
+       "InterestExpense"
+      ]
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    },
+    {
+     "ticker": "AMD",
+     "sic": "3674",
+     "as_of_period": "2025-12-27",
+     "status": "not_evaluated",
+     "reason": "veri yok",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.819,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": null,
+       "reason": "veri yok"
+      },
+      "interest_coverage": {
+       "value": 28.1985,
+       "reason": null
+      }
+     },
+     "distribution_years": [
+      "2023-12-30",
+      "2024-12-28",
+      "2025-12-27"
+     ],
+     "cumulative_net_income_3y_usd": 6830000000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": null,
+      "K3": true
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [],
+      "interest_expense": [
+       "InterestExpense"
+      ]
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    },
+    {
+     "ticker": "ANT",
+     "sic": "7372",
+     "as_of_period": null,
+     "status": "not_evaluated",
+     "reason": "veri yok",
+     "indicators": {
+      "equity_to_assets": {
+       "value": null,
+       "reason": "veri yok"
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": null,
+       "reason": "veri yok"
+      },
+      "interest_coverage": {
+       "value": null,
+       "reason": "veri yok"
+      }
+     },
+     "distribution_years": [],
+     "cumulative_net_income_3y_usd": null,
+     "conditions_with_available_inputs": {
+      "K1": null,
+      "K2": null,
+      "K3": null
+     },
+     "tags_used": {
+      "share_repurchases": [],
+      "dividends_paid": [],
+      "interest_expense": []
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     },
+     "note": "analiz edilmemiş şirket (skor yok); veritabanında yıllık 10-K kalemi yok"
+    },
+    {
+     "ticker": "COHR",
+     "sic": "3827",
+     "as_of_period": "2026-06-30",
+     "status": "not_evaluated",
+     "reason": "veri yok",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.5958,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": null,
+       "reason": "veri yok"
+      },
+      "interest_coverage": {
+       "value": null,
+       "reason": "faiz gideri yok veya raporlanmadı"
+      }
+     },
+     "distribution_years": [
+      "2024-06-30",
+      "2025-06-30",
+      "2026-06-30"
+     ],
+     "cumulative_net_income_3y_usd": 698208000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": null,
+      "K3": null
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [],
+      "interest_expense": [
+       "InterestExpense"
+      ]
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    },
+    {
+     "ticker": "INTC",
+     "sic": "3674",
+     "as_of_period": "2025-12-27",
+     "status": "not_evaluated",
+     "reason": "veri yok",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.5405,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": null,
+       "reason": "veri yok"
+      },
+      "interest_coverage": {
+       "value": -2.0293,
+       "reason": null
+      }
+     },
+     "distribution_years": [
+      "2023-12-30",
+      "2024-12-28",
+      "2025-12-27"
+     ],
+     "cumulative_net_income_3y_usd": -17334000000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": null,
+      "K3": false
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [
+       "PaymentsOfDividendsCommonStock"
+      ],
+      "interest_expense": [
+       "InterestExpenseNonoperating"
+      ]
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    },
+    {
+     "ticker": "KO",
+     "sic": "2080",
+     "as_of_period": "2025-12-31",
+     "status": "clear",
+     "reason": null,
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.3069,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": 0.9301,
+       "reason": null
+      },
+      "interest_coverage": {
+       "value": 8.3204,
+       "reason": null
+      }
+     },
+     "distribution_years": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cumulative_net_income_3y_usd": 34452000000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": false,
+      "K3": false
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [
+       "PaymentsOfDividends"
+      ],
+      "interest_expense": [
+       "InterestExpenseNonoperating"
+      ]
+     },
+     "sensitivity": {
+      "q10": "clear",
+      "coverage_12_5": "clear",
+      "q10_and_coverage_12_5": "clear"
+     }
+    },
+    {
+     "ticker": "LLY",
+     "sic": "2834",
+     "as_of_period": "2025-12-31",
+     "status": "not_evaluated",
+     "reason": "veri yok",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.2359,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": 0.8099,
+       "reason": null
+      },
+      "interest_coverage": {
+       "value": null,
+       "reason": "veri yok"
+      }
+     },
+     "distribution_years": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cumulative_net_income_3y_usd": 36470000000.0,
+     "conditions_with_available_inputs": {
+      "K1": true,
+      "K2": false,
+      "K3": null
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [
+       "PaymentsOfDividends"
+      ],
+      "interest_expense": [
+       "InterestExpenseNonoperating"
+      ]
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    },
+    {
+     "ticker": "MSFT",
+     "sic": "7372",
+     "as_of_period": "2026-06-30",
+     "status": "clear",
+     "reason": null,
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.5833,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": 0.2944,
+       "reason": null
+      },
+      "interest_coverage": {
+       "value": 50.8807,
+       "reason": null
+      }
+     },
+     "distribution_years": [
+      "2024-06-30",
+      "2025-06-30",
+      "2026-06-30"
+     ],
+     "cumulative_net_income_3y_usd": 323717000000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": false,
+      "K3": true
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [
+       "PaymentsOfDividendsCommonStock"
+      ],
+      "interest_expense": [
+       "InterestExpenseNonoperating"
+      ]
+     },
+     "sensitivity": {
+      "q10": "clear",
+      "coverage_12_5": "clear",
+      "q10_and_coverage_12_5": "clear"
+     }
+    },
+    {
+     "ticker": "NFLX",
+     "sic": "7841",
+     "as_of_period": "2025-12-31",
+     "status": "not_evaluated",
+     "reason": "veri yok",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.4787,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": null,
+       "reason": "veri yok"
+      },
+      "interest_coverage": {
+       "value": 17.1622,
+       "reason": null
+      }
+     },
+     "distribution_years": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cumulative_net_income_3y_usd": 25100822000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": null,
+      "K3": true
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [],
+      "interest_expense": [
+       "InterestExpenseNonoperating"
+      ]
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    },
+    {
+     "ticker": "NVDA",
+     "sic": "3674",
+     "as_of_period": "2026-01-25",
+     "status": "clear",
+     "reason": null,
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.7606,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": 0.5437,
+       "reason": null
+      },
+      "interest_coverage": {
+       "value": 503.4247,
+       "reason": null
+      }
+     },
+     "distribution_years": [
+      "2024-01-28",
+      "2025-01-26",
+      "2026-01-25"
+     ],
+     "cumulative_net_income_3y_usd": 222707000000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": false,
+      "K3": true
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [
+       "PaymentsOfDividends"
+      ],
+      "interest_expense": [
+       "InterestExpenseNonoperating"
+      ]
+     },
+     "sensitivity": {
+      "q10": "clear",
+      "coverage_12_5": "clear",
+      "q10_and_coverage_12_5": "clear"
+     }
+    },
+    {
+     "ticker": "PLTR",
+     "sic": "7372",
+     "as_of_period": "2025-12-31",
+     "status": "not_evaluated",
+     "reason": "veri yok",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.83,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": null,
+       "reason": "veri yok"
+      },
+      "interest_coverage": {
+       "value": null,
+       "reason": "faiz gideri yok veya raporlanmadı"
+      }
+     },
+     "distribution_years": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cumulative_net_income_3y_usd": 2297048000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": null,
+      "K3": null
+     },
+     "tags_used": {
+      "share_repurchases": [
+       "PaymentsForRepurchaseOfCommonStock"
+      ],
+      "dividends_paid": [],
+      "interest_expense": [
+       "InterestExpense"
+      ]
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    },
+    {
+     "ticker": "WVE",
+     "sic": "2834",
+     "as_of_period": "2025-12-31",
+     "status": "not_evaluated",
+     "reason": "yeni kalemler için veriler yeniden çekilmeli",
+     "indicators": {
+      "equity_to_assets": {
+       "value": 0.8118,
+       "reason": null
+      },
+      "shareholder_distributions_3y_to_equity": {
+       "value": null,
+       "reason": "yeni kalemler için veriler yeniden çekilmeli"
+      },
+      "interest_coverage": {
+       "value": null,
+       "reason": "yeni kalemler için veriler yeniden çekilmeli"
+      }
+     },
+     "distribution_years": [
+      "2023-12-31",
+      "2024-12-31",
+      "2025-12-31"
+     ],
+     "cumulative_net_income_3y_usd": -358899000.0,
+     "conditions_with_available_inputs": {
+      "K1": false,
+      "K2": null,
+      "K3": null
+     },
+     "tags_used": {
+      "share_repurchases": [],
+      "dividends_paid": [],
+      "interest_expense": []
+     },
+     "sensitivity": {
+      "q10": "not_evaluated",
+      "coverage_12_5": "not_evaluated",
+      "q10_and_coverage_12_5": "not_evaluated"
+     }
+    }
+   ],
+   "score_invariance": {
+    "description": "Toplam, %90 aralık, bant kararlılığı ve level: v1.16 öncesi kayıtlı son skor ↔ yeni kodla yeniden hesap (python -m finsight.reliability) ve aynı veride bağlam kalemleri çıkarılarak hesap.",
+    "all_unchanged": true,
+    "rows": [
+     {
+      "ticker": "AAPL",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       69.2,
+       69.2
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 62.4,
+        "high": 73.9,
+        "level": 0.9
+       },
+       {
+        "low": 62.4,
+        "high": 73.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.968,
+       0.968
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "AAPL",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       69.2,
+       69.2
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 62.4,
+        "high": 73.9,
+        "level": 0.9
+       },
+       {
+        "low": 62.4,
+        "high": 73.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.968,
+       0.968
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "AAPL",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "AMD",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       89.8,
+       89.8
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 85.4,
+        "high": 91.5,
+        "level": 0.9
+       },
+       {
+        "low": 85.4,
+        "high": 91.5,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "AMD",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       89.8,
+       89.8
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 85.4,
+        "high": 91.5,
+        "level": 0.9
+       },
+       {
+        "low": 85.4,
+        "high": 91.5,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "AMD",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "COHR",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       63.3,
+       63.3
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 57.4,
+        "high": 69.0,
+        "level": 0.9
+       },
+       {
+        "low": 57.4,
+        "high": 69.0,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.831,
+       0.831
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "COHR",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       63.3,
+       63.3
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 57.4,
+        "high": 69.0,
+        "level": 0.9
+       },
+       {
+        "low": 57.4,
+        "high": 69.0,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.831,
+       0.831
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "COHR",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "INTC",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       52.6,
+       52.6
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 47.5,
+        "high": 57.9,
+        "level": 0.9
+       },
+       {
+        "low": 47.5,
+        "high": 57.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.986,
+       0.986
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "INTC",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       52.6,
+       52.6
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 47.5,
+        "high": 57.9,
+        "level": 0.9
+       },
+       {
+        "low": 47.5,
+        "high": 57.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.986,
+       0.986
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "INTC",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "KO",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       75.5,
+       75.5
+      ],
+      "level": [
+       "low",
+       "low"
+      ],
+      "interval": [
+       {
+        "low": 70.6,
+        "high": 79.9,
+        "level": 0.9
+       },
+       {
+        "low": 70.6,
+        "high": 79.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.589,
+       0.589
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "KO",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       75.5,
+       75.5
+      ],
+      "level": [
+       "low",
+       "low"
+      ],
+      "interval": [
+       {
+        "low": 70.6,
+        "high": 79.9,
+        "level": 0.9
+       },
+       {
+        "low": 70.6,
+        "high": 79.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.589,
+       0.589
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "KO",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "LLY",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       72.9,
+       72.9
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 66.8,
+        "high": 77.9,
+        "level": 0.9
+       },
+       {
+        "low": 66.8,
+        "high": 77.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.733,
+       0.733
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "LLY",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       72.9,
+       72.9
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 66.8,
+        "high": 77.9,
+        "level": 0.9
+       },
+       {
+        "low": 66.8,
+        "high": 77.9,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.733,
+       0.733
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "LLY",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "MSFT",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       88.3,
+       88.3
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 83.6,
+        "high": 91.8,
+        "level": 0.9
+       },
+       {
+        "low": 83.6,
+        "high": 91.8,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "MSFT",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       88.3,
+       88.3
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 83.6,
+        "high": 91.8,
+        "level": 0.9
+       },
+       {
+        "low": 83.6,
+        "high": 91.8,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "MSFT",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "NFLX",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       80.0,
+       80.0
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 75.0,
+        "high": 84.1,
+        "level": 0.9
+       },
+       {
+        "low": 75.0,
+        "high": 84.1,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.951,
+       0.951
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "NFLX",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       80.0,
+       80.0
+      ],
+      "level": [
+       "high",
+       "high"
+      ],
+      "interval": [
+       {
+        "low": 75.0,
+        "high": 84.1,
+        "level": 0.9
+       },
+       {
+        "low": 75.0,
+        "high": 84.1,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.951,
+       0.951
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "NFLX",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "NVDA",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       96.3,
+       96.3
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 93.5,
+        "high": 97.4,
+        "level": 0.9
+       },
+       {
+        "low": 93.5,
+        "high": 97.4,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "NVDA",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       96.3,
+       96.3
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 93.5,
+        "high": 97.4,
+        "level": 0.9
+       },
+       {
+        "low": 93.5,
+        "high": 97.4,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "NVDA",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "PLTR",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       99.4,
+       99.4
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 97.9,
+        "high": 100.0,
+        "level": 0.9
+       },
+       {
+        "low": 97.9,
+        "high": 100.0,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "PLTR",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       99.4,
+       99.4
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 97.9,
+        "high": 100.0,
+        "level": 0.9
+       },
+       {
+        "low": 97.9,
+        "high": 100.0,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       1.0,
+       1.0
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "PLTR",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     },
+     {
+      "ticker": "WVE",
+      "run": "ayni_veri_yeni_kod",
+      "total": [
+       41.2,
+       41.2
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 35.1,
+        "high": 47.3,
+        "level": 0.9
+       },
+       {
+        "low": 35.1,
+        "high": 47.3,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.867,
+       0.867
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "WVE",
+      "run": "yeniden_cekilmis_veri_yeni_kod",
+      "total": [
+       41.2,
+       41.2
+      ],
+      "level": [
+       "medium",
+       "medium"
+      ],
+      "interval": [
+       {
+        "low": 35.1,
+        "high": 47.3,
+        "level": 0.9
+       },
+       {
+        "low": 35.1,
+        "high": 47.3,
+        "level": 0.9
+       }
+      ],
+      "band_stability": [
+       0.867,
+       0.867
+      ],
+      "unchanged": true
+     },
+     {
+      "ticker": "WVE",
+      "run": "kalemli_kalemsiz_ayni_veri",
+      "unchanged": true
+     }
+    ]
+   },
+   "notes": [
+    "conditions_with_available_inputs: girdisi olan koşulların sonucu (bilgi amaçlı); ön kayıt §4 gereği girdilerden biri yoksa kontrol not_evaluated kalır.",
+    "Dağıtım göstergesi, son 3 yılın herhangi birinde geri alım veya temettü kalemi yoksa None'dur (ön kayıt §3); temettü ödemeyen şirketler bu yüzden değerlendirilemez. [§7 düzeltmesinden önce yazıldı; tarihsel kayıt]",
+    "'yeni kalemler için veriler yeniden çekilmeli' nedeni, şirkette üç bağlam kaleminin hiçbiri yoksa verilir; yeniden çekildiği hâlde bu kalemleri hiç raporlamayan şirkette (WVE) de aynı metin görünür (veritabanında ayırt edilemez)."
+   ],
+   "computed_at": "2026-12-07T08:20:05+00:00",
+   "disclaimer": "FinSight AI eğitim ve araştırma amaçlı bir prototiptir. Sunulan analizler yatırım tavsiyesi değildir."
+  }
+ }
+}

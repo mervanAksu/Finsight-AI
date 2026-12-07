@@ -1,0 +1,55 @@
+{
+ "description": "Özkaynak / toplam varlık dağılımının yüzdelikleri (bağlam katmanı K1 eşiği). Yalnızca evren istatistiği; şirket sonucu içermez.",
+ "preregistration": "docs/dogrulama-plani-baglam.md §5 (commit f1946eb)",
+ "universe": {
+  "source": "docs/olcumler/dogrulama-kayitlar.json → main.records (E2 ana örneği)",
+  "e2_data_date": "2026-12-02",
+  "sic_exclusion": "SIC 6000–6999 hariç (ön kayıt K0)",
+  "sic_source": "dogrulama-kayitlar.json main.companies[].sic (E2 toplanırken SEC submissions'tan alınan GÜNCEL SIC; EDGAR geçmiş SIC tutmaz)",
+  "value_rule": "PIT: kaydın t_fy tarihine kadar (filed ≤ t_fy) verilmiş 10-K/10-K/A olguları; kaydın period_end dönemi (±7 gün); xbrl.extract_all seçim kuralları (stockholders_equity, total_assets; xbrl.METRICS)",
+  "equity_tags": [
+   "StockholdersEquity",
+   "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"
+  ],
+  "assets_tags": [
+   "Assets"
+  ],
+  "inclusion": "özkaynak > 0 ve toplam varlık > 0 ve ikisi de var"
+ },
+ "method": "doğrusal enterpolasyonlu yüzdelik (numpy percentile varsayılanı), 3 basamağa yuvarlama",
+ "records_total": 887,
+ "firm_years_used": 694,
+ "firms_used": 130,
+ "firms_in_records": 149,
+ "excluded": {
+  "assets_missing": 1,
+  "equity_missing": 40,
+  "equity_nonpositive": 152
+ },
+ "excluded_total": 193,
+ "exclusion_text": {
+  "assets_missing": "PIT görünümde toplam varlık yok",
+  "equity_missing": "PIT görünümde özkaynak yok",
+  "equity_nonpositive": "özkaynak ≤ 0 (K1 alt sınırı dışı)"
+ },
+ "q10": 0.2,
+ "q20": 0.276,
+ "info": {
+  "min": 0.001,
+  "median": 0.45,
+  "max": 0.989
+ },
+ "tags_used": {
+  "assets:Assets": 694,
+  "equity:StockholdersEquity": 643,
+  "equity:StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": 51
+ },
+ "companyfacts_errors": 0,
+ "sec_requests": 0,
+ "computed_at": "2026-12-06T23:02:27+00:00",
+ "code": {
+  "git_head": "f1946eb",
+  "module": "backend/finsight/context_threshold.py",
+  "module_uncommitted_at_run": true
+ }
+}

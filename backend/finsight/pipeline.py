@@ -2,9 +2,10 @@
 
 from datetime import date
 
-from .edgar import older_filing_files, parse_filings, resolve_company
+from .edgar import (DEFAULT_FORMS, FOREIGN_FORMS, check_supported_filer, older_filing_files,
+                    parse_filings, resolve_company)
 from .sec_client import SecClient
-from .xbrl import extract_all, extract_quarterly, extract_ttm
+from .xbrl import context_items_reported, extract_all, extract_quarterly, extract_ttm
 
 
 def company_tickers(cik: str, requested: str | None, subs: dict,
@@ -40,9 +41,15 @@ def collect(client: SecClient, query: str, ticker_map: dict, years: int = 3,
     today = today or date.today()
     since = date(today.year - years, 1, 1)
 
-    filings = parse_filings(subs["filings"]["recent"], since=since)
+    # v1.14: ABD ve yabancı formlar aynı pencerede, aynı dosya kümesiyle tek geçişte taranır
+    # (fazladan SEC isteği yok); yabancı formlar yalnızca tespit için kullanılır, kaydedilmez.
+    scan_forms = DEFAULT_FORMS | frozenset(FOREIGN_FORMS)
+    scanned = parse_filings(subs["filings"]["recent"], forms=scan_forms, since=since)
     for name in older_filing_files(subs, since):
-        filings += parse_filings(client.submissions_file(name), since=since)
+        scanned += parse_filings(client.submissions_file(name), forms=scan_forms, since=since)
+    # Yabancı özel ihraççı: companyfacts isteğinden ÖNCE durulur; veritabanına bir şey yazılmaz.
+    check_supported_filer(scanned, cik, subs.get("name") or company["name"])
+    filings = [f for f in scanned if f["base_form"] in DEFAULT_FORMS]
 
     companyfacts = client.companyfacts(cik, fresh=fresh)
     all_annual = extract_all(companyfacts, years=0)
@@ -65,4 +72,6 @@ def collect(client: SecClient, query: str, ticker_map: dict, years: int = 3,
         "ttm": ttm,
         # FR-05 (sözleşme v1.7): son mali çeyrekler, QoQ / YoY
         "quarterly": extract_quarterly(companyfacts),
+        # v1.16 (ön kayıt §7): bağlam kalemi geçmişte hiç raporlanmış mı
+        "context_reporting": context_items_reported(companyfacts),
     }

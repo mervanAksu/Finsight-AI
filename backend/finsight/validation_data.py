@@ -413,17 +413,26 @@ def _outcomes(cf: dict, p: dict, points: list[dict], v: dict, ni: float | None,
             out["o2_censor"] = CENSOR_NO_ROA
         else:
             out["o2"] = out["next_roa"] - roa
-    horizon = _add_years(p["t_fy"], O3_HORIZON_YEARS)
-    hit = [e for e in events if p["t_fy"] < e <= horizon]
-    if hit:
-        out["o3"], out["o3_event_date"], out["o3_censor"] = 1, hit[0].isoformat(), None
-    elif horizon > data_date:
-        out["o3"], out["o3_event_date"], out["o3_censor"] = None, None, CENSOR_O3_WINDOW
-    elif last_filing is not None and last_filing < horizon:
-        out["o3"], out["o3_event_date"], out["o3_censor"] = None, None, CENSOR_O3_STOPPED
-    else:
-        out["o3"], out["o3_event_date"], out["o3_censor"] = 0, None, None
+    out.update(o3_outcome(p["t_fy"], events, data_date, last_filing))
     return out
+
+
+def o3_outcome(t: date, events: Iterable[date], data_date: date,
+               last_filing: date | None = None) -> dict:
+    """O3 etiketi (plan §4): (t, t + 24 ay] içindeki ilk Item 1.03 olayı → 1; pencere veri
+    tarihinden sonra bitiyorsa veya şirket olaysız biçimde pencere bitmeden başvuruyu
+    bıraktıysa sansürlü (None + neden); aksi halde 0. ``events`` artan sırada olmalı.
+    Dönüş: {"o3", "o3_event_date", "o3_censor"}. E3 (``finsight.backtest_ttm``) aynı kuralı
+    gözlem noktası t_Q ile kullanır."""
+    horizon = _add_years(t, O3_HORIZON_YEARS)
+    hit = [e for e in events if t < e <= horizon]
+    if hit:
+        return {"o3": 1, "o3_event_date": hit[0].isoformat(), "o3_censor": None}
+    if horizon > data_date:
+        return {"o3": None, "o3_event_date": None, "o3_censor": CENSOR_O3_WINDOW}
+    if last_filing is not None and last_filing < horizon:
+        return {"o3": None, "o3_event_date": None, "o3_censor": CENSOR_O3_STOPPED}
+    return {"o3": 0, "o3_event_date": None, "o3_censor": None}
 
 
 # --------------------------------------------------------------------------- SEC kabuğu

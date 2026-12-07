@@ -92,6 +92,8 @@ export function ComparePage({ tickers }: { tickers: string[] }) {
       )}
       {compare.state.status === "error" && <ErrorCard error={compare.state.error} onRetry={compare.reload} />}
       {compare.state.status === "success" && compare.state.data && <CompareView data={compare.state.data} />}
+      {/* NFR-12: baskıda tek uyarı (ekranda alt bilgi); her durumda (boş, yükleniyor, hata, sonuç). */}
+      <Disclaimer />
     </div>
   );
 }
@@ -219,10 +221,6 @@ function CompareView({ data }: { data: CompareResponse }) {
           <p className="panel-foot">{meta.higher_is_better ? t("fin.higherBetter") : t("fin.lowerBetter")}</p>
         </Panel>
       )}
-
-      <div className="span-12">
-        <Disclaimer text={data.disclaimer} />
-      </div>
     </div>
   );
 }

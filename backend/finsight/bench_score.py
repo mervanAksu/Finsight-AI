@@ -1,7 +1,8 @@
 """Skor duyarlılık analizi (FR-11; P1, 4. rapor "sonuçların yorumu").
 
-Soru: ağırlıklar ve eşikler ``v1-2026-11`` doğrulanmış bir model değil, başlangıç önerisidir
-(financial-analysis SKILL.md §3). Bu seçimler biraz değişince skor, bant ve şirketlerin
+Soru: ağırlıklar ve eşikler (v3: ağırlık sürümü ``v2-2026-12``, yalnızca 5 finansal bileşen;
+sözleşme v1.12) optimize edilmiş bir model değil, başlangıç önerisidir (financial-analysis
+SKILL.md §3). Bu seçimler biraz değişince skor, bant ve şirketlerin
 sıralaması ne kadar değişir?
 
 Kullanım:
@@ -9,7 +10,8 @@ Kullanım:
     python -m finsight.bench_score MSFT AAPL NVDA --json sonuc.json
 
 Senaryolar (her biri üretimdeki ``scoring.compute_score`` ile, yalnızca ``components_spec``
-değiştirilerek hesaplanır; veri, oranlar ve metin sinyalleri aynıdır):
+değiştirilerek hesaplanır; veri ve oranlar aynıdır. v3'te metin sinyalleri skora girmez,
+yalnızca eski çağrı uyumu için geçirilir):
 
 - ``agirlik``: her bileşenin ağırlığı ayrı ayrı +5 / −5 puan; toplam yeniden oranlanır. Ağırlığı
   0'a düşüren adım atlanır (o bir "çıkarma" senaryosudur, ``cikar`` ailesinde zaten var).
@@ -19,7 +21,9 @@ değiştirilerek hesaplanır; veri, oranlar ve metin sinyalleri aynıdır):
   sıkılaştır (a + 0,2w, b + 0,2w: aynı puan için daha iyi değer gerekir),
   gevşet (a − 0,2w, b − 0,2w). Örnek: net kâr marjı %0–%20 → sıkılaştır %4–%24.
 - ``cikar``: her bileşen tek tek çıkarılır (ağırlık 0).
-- ``esit``: yedi bileşen eşit ağırlıklı (toplam 100 korunur).
+- ``esit``: beş finansal bileşen eşit ağırlıklı (20'şer; toplam 100). Toplam üretimdeki 85'ten
+  farklıdır ama toplam ağırlıklı ortalama olduğu için ölçek sonucu değiştirmez; mutlak
+  "kullanılan ağırlık ≥ 50" kuralı her iki ölçekte de en az 3 bileşen ister.
 
 Ölçülenler: şirket başına en büyük mutlak skor değişimi, bant değişen senaryo sayısı; şirketler
 arası sıralama kararlılığı (Spearman sıra korelasyonu, taban sıralamaya göre en düşük değer);
@@ -192,7 +196,8 @@ def analyze(inputs: dict[str, dict],
 
 def load_inputs(session, tickers: Sequence[str] | None = None) -> dict[str, dict]:
     """Veritabanındaki analiz edilmiş şirketler için skor girdileri (jobs.compute_and_save_score
-    ile aynı kaynaklar: yıllık + TTM seri, metin sinyalleri, son risk farkı)."""
+    ile aynı kaynaklar: yıllık + TTM seri; metin sinyalleri ve son risk farkı v3'te skora
+    girmez, uyum için yüklenir)."""
     from sqlalchemy import select
 
     from . import repository as repo

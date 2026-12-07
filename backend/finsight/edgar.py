@@ -80,6 +80,80 @@ def parse_filings(arrays: dict, forms=DEFAULT_FORMS, since: date | None = None) 
     return out
 
 
+# --- Yabancı özel ihraççı tespiti (sözleşme v1.14, FR-01, FR-02) ---------------------------
+
+# Yabancı özel ihraççı (foreign private issuer) formları, sözleşmedeki sabit sırayla.
+FOREIGN_FORMS: tuple[str, ...] = ("20-F", "40-F", "6-K")
+FOREIGN_ANNUAL_FORMS = frozenset({"20-F", "40-F"})
+# Pencerede bunlardan biri varsa şirket ABD formu veriyor sayılır (8-K tek başına yetmez).
+US_PERIODIC_FORMS = frozenset({"10-K", "10-Q"})
+ERROR_CODE_FOREIGN_FILER = "foreign_filer"
+
+
+class UnsupportedFilerError(ValueError):
+    """Şirket FinSight'ın işleyemediği formlarla rapor veriyor (v1.14: yabancı özel ihraççı).
+
+    ``code`` makine tarafından okunan hata türüdür (``/jobs`` yanıtında ``error_code``),
+    ``info`` ise ``error_info`` nesnesidir (cik, name, annual_form, forms). Mesaj Türkçe yedek
+    metindir; yeni arayüz kendi metnini ``info``'dan kurar."""
+
+    def __init__(self, message: str, *, code: str, info: dict) -> None:
+        super().__init__(message)
+        self.code = code
+        self.info = dict(info)
+
+
+def foreign_filer_info(filings: list[dict], cik: str, name: str | None) -> dict | None:
+    """Pencereye giren başvurulardan (``parse_filings`` çıktısı; ABD ve yabancı formlar birlikte)
+    yabancı özel ihraççı bilgisini çıkarır. Saf fonksiyon.
+
+    Kural (v1.14): pencerede hiç 10-K / 10-Q (veya /A) yoksa ve en az bir 20-F / 40-F / 6-K
+    (veya /A) varsa ``{"cik", "name", "annual_form", "forms"}`` döner; aksi hâlde None.
+    ``annual_form``: pencerede birden çok yıllık yabancı form varsa en son verileni (başvuru
+    tarihine göre; eşitlikte sabit sıradaki ilk); yoksa None. ``forms``: taban adlar, tekrarsız,
+    sabit sırada (20-F, 40-F, 6-K)."""
+    bases = {f.get("base_form") for f in filings}
+    if bases & US_PERIODIC_FORMS:
+        return None
+    foreign = [f for f in filings if f.get("base_form") in FOREIGN_FORMS]
+    if not foreign:
+        return None
+    annual = [f for f in foreign if f.get("base_form") in FOREIGN_ANNUAL_FORMS]
+    annual_form = None
+    if annual:
+        latest = max(annual, key=lambda f: (f.get("filing_date") or date.min,
+                                            -FOREIGN_FORMS.index(f["base_form"])))
+        annual_form = latest["base_form"]
+    return {
+        "cik": pad_cik(cik),
+        "name": name or None,
+        "annual_form": annual_form,
+        "forms": [form for form in FOREIGN_FORMS if form in bases],
+    }
+
+
+def foreign_filer_message(info: dict) -> str:
+    """Türkçe yedek hata metni (eski arayüz için; yeni arayüz ``error_code`` ile kendi metnini
+    kurar). Yalnızca pencerede gerçekten bulunan formlar parantezde anılır."""
+    name = info.get("name") or "Bu şirket"
+    parts = []
+    if info.get("annual_form"):
+        parts.append(f"yıllık rapor {info['annual_form']}")
+    if "6-K" in (info.get("forms") or []):
+        parts.append("ara dönem ve olay bildirimleri 6-K")
+    detail = f" ({', '.join(parts)})" if parts else ""
+    return (f"{name}, SEC'e yabancı özel ihraççı olarak rapor veriyor{detail}. "
+            "FinSight yalnızca 10-K, 10-Q ve 8-K veren şirketleri analiz edebiliyor.")
+
+
+def check_supported_filer(filings: list[dict], cik: str, name: str | None) -> None:
+    """Yabancı özel ihraççıysa ``UnsupportedFilerError`` yükseltir; değilse hiçbir şey yapmaz."""
+    info = foreign_filer_info(filings, cik, name)
+    if info is not None:
+        raise UnsupportedFilerError(foreign_filer_message(info),
+                                    code=ERROR_CODE_FOREIGN_FILER, info=info)
+
+
 def older_filing_files(submissions: dict, since: date) -> list[str]:
     """filings.files içinden 'since' tarihine uzanan ek dosyaların adları."""
     names = []

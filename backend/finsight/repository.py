@@ -67,6 +67,8 @@ def company_dict(row: Company) -> dict:
         "exchanges": loads(row.exchanges, []) or [],
         "tickers": company_tickers(row),
         "analysis_updated_at": row.analysis_updated_at,
+        # v1.16: bağlam kalemi hiç raporlanmış mı (iç kullanım; API'de gösterilmez)
+        "context_reporting": loads(row.context_reporting, None),
     }
 
 
@@ -110,11 +112,23 @@ def load_company_by_id(session: Session, company_id: int) -> dict | None:
     return company_dict(row) if row is not None else None
 
 
+# Periyodik raporlar (değişiklik başvuruları hariç; sözleşme v1.12 last_periodic_filing_date).
+PERIODIC_FORMS = ("10-K", "10-Q")
+
+
 def list_companies(session: Session) -> list[dict]:
-    """GET /companies girdisi: [{"company", "analyzed", "last_filing_date", "score"}]."""
+    """GET /companies girdisi: [{"company", "analyzed", "last_filing_date",
+    "last_periodic_filing_date", "score"}].
+
+    ``last_periodic_filing_date`` (sözleşme v1.12): en son 10-K / 10-Q başvurusunun tarihi;
+    değişiklik başvuruları (10-K/A, 10-Q/A) ve 8-K hariç; yoksa None."""
     companies = session.scalars(select(Company).order_by(Company.ticker, Company.id)).all()
     last_dates = dict(session.execute(
         select(Filing.company_id, func.max(Filing.filing_date)).group_by(Filing.company_id)
+    ).all())
+    last_periodic = dict(session.execute(
+        select(Filing.company_id, func.max(Filing.filing_date))
+        .where(Filing.form.in_(PERIODIC_FORMS)).group_by(Filing.company_id)
     ).all())
     analyzed_ids = set(session.scalars(
         select(Filing.company_id).where(Filing.analyzed.is_(True)).distinct()).all())
@@ -124,6 +138,7 @@ def list_companies(session: Session) -> list[dict]:
             "company": company_dict(c),
             "analyzed": c.id in analyzed_ids,
             "last_filing_date": last_dates.get(c.id),
+            "last_periodic_filing_date": last_periodic.get(c.id),
             "score": load_latest_score(session, c.id),
         })
     return out
@@ -249,6 +264,8 @@ def save_collected(session: Session, data: dict) -> Company:
                        for i in series}
         _save_ttm_points(session, company.id, (data.get("ttm") or {}).get("facts") or {},
                          facts_by_key, annual_keys)
+    if "context_reporting" in data:  # v1.16 (ön kayıt §7)
+        company.context_reporting = dumps(data["context_reporting"])
     if "quarterly" in data:  # FR-05: her çekimde yeniden hesaplanır (yeniden düzenlemeler dahil)
         company.quarterly = dumps(data["quarterly"])
     session.commit()
@@ -334,6 +351,45 @@ def load_ttm_facts(session: Session, company_id: int) -> dict[str, list[dict]]:
     for row in session.scalars(stmt):
         out.setdefault(row.metric, []).append(fact_dict(row))
     return out
+
+
+# v1.14: şirkete doğrudan bağlı (company_id yabancı anahtarlı) tablolar. Bölüm, duygu, parça,
+# gömme ve belge kayıtları başvuruya (Filing) bağlıdır; başvuru yoksa onlar da yoktur.
+_COMPANY_CHILD_MODELS = (Filing, FinancialFact, CompanyScore, RiskComparison, QALog)
+
+
+def _has_quarterly_data(text: str | None) -> bool:
+    """Saklanan çeyreklik JSON'da en az bir çeyrek veya kalem var mı (boş sonuç veri değildir)."""
+    value = loads(text, None)
+    if not isinstance(value, dict):
+        return False
+    return bool(value.get("quarters") or value.get("metrics"))
+
+
+def is_company_empty(session: Session, company: Company) -> bool:
+    """Şirket satırı hiç veri taşımıyor mu (v1.14): başvuru, finansal kalem, skor, risk
+    karşılaştırması, soru günlüğü ve çeyreklik veri yok. ``ttm_reasons`` yalnızca neden
+    metinleridir, veri sayılmaz."""
+    for model in _COMPANY_CHILD_MODELS:
+        if session.scalar(select(model.id).where(model.company_id == company.id).limit(1)) \
+                is not None:
+            return False
+    return not _has_quarterly_data(company.quarterly)
+
+
+def delete_company_if_empty(session: Session, cik: str) -> bool:
+    """v1.14: v1.14 öncesinden kalan boş şirket satırını (yabancı özel ihraççı) siler.
+
+    Yalnızca aynı CIK'li satır varsa ve ``is_company_empty`` doğruysa silinir ve commit edilir;
+    veri taşıyan kayda dokunulmaz. Silindiyse True. Şirketin ticker'ları ayrı bir tabloda
+    değil, satırın kendi ``tickers`` sütunundadır; ``job_lock`` şirkete yabancı anahtarla
+    bağlı değildir (iş bitince ``update_job`` serbest bırakır)."""
+    company = session.scalar(select(Company).where(Company.cik == pad_cik(cik)))
+    if company is None or not is_company_empty(session, company):
+        return False
+    session.delete(company)
+    session.commit()
+    return True
 
 
 def load_quarterly(session: Session, company_id: int) -> dict | None:
@@ -696,6 +752,8 @@ def load_chunks_for_rag(session: Session, company_id: int, embedding_model: str)
             "section_title": section.title or SECTION_TITLES.get(section.item_code),
             "form": filing.form,
             "filing_date": filing.filing_date.isoformat() if filing.filing_date else None,
+            # v1.13: `searched.documents[].report_date` (bilinmiyorsa None)
+            "report_date": filing.report_date.isoformat() if filing.report_date else None,
             "accession_no": filing.accession_no,
             "url": filing.url,
         })
@@ -782,6 +840,8 @@ def load_latest_score(session: Session, company_id: int) -> dict | None:
     payload.setdefault("band", row.band)
     payload.setdefault("as_of_period", row.as_of_period)
     payload.setdefault("weights_version", row.weights_version)
+    # v1.12: skorun hesaplandığı an (kayıt zamanı, saat dilimsiz UTC).
+    payload.setdefault("computed_at", row.created_at)
     return payload
 
 
@@ -806,9 +866,16 @@ def job_dict(row: IngestionJob) -> dict:
         "id": row.id,
         "ticker": row.ticker,
         "status": row.status,
+        "stage": row.stage,  # v1.13; sütundan önce oluşturulmuş işlerde None
+        # v1.13 iç alan: girilen aşamalar (giriş sırasıyla); sütundan önceki işlerde None.
+        "stages_reached": [x for x in row.stages_reached.split(",") if x]
+        if row.stages_reached is not None else None,
         "step": row.step,
         "progress": float(row.progress or 0.0),
         "error": row.error,
+        # v1.14: makine tarafından okunan hata türü ve ayrıntısı; diğer hatalarda / eski işte None
+        "error_code": row.error_code,
+        "error_info": _job_error_info(row.error_info),
         "request_count": int(row.request_count or 0),
         "analyze": bool(row.analyze),
         "warnings": loads(row.warnings, []) or [],
@@ -819,17 +886,24 @@ def job_dict(row: IngestionJob) -> dict:
     }
 
 
+def _job_error_info(text: str | None) -> dict | None:
+    """``error_info`` JSON metni → dict; boş, bozuk veya nesne olmayan değer None."""
+    value = loads(text, None)
+    return value if isinstance(value, dict) else None
+
+
 def create_job(session: Session, ticker: str, analyze: bool = True) -> dict:
     now = utcnow()
-    row = IngestionJob(ticker=ticker.upper(), status="queued", step="Sırada", progress=0.0,
+    row = IngestionJob(ticker=ticker.upper(), status="queued", stage="queued",
+                       stages_reached="queued", step="Sırada", progress=0.0,
                        request_count=0, analyze=analyze, created_at=now, updated_at=now)
     session.add(row)
     session.commit()
     return job_dict(row)
 
 
-_JOB_FIELDS = {"status", "step", "progress", "error", "request_count", "started_at",
-               "finished_at"}
+_JOB_FIELDS = {"status", "stage", "step", "progress", "error", "error_code", "error_info",
+               "request_count", "started_at", "finished_at"}
 
 
 def claim_job(session: Session, job_id: int) -> bool:
@@ -859,7 +933,16 @@ def update_job(session: Session, job_id: int, **fields) -> dict | None:
             if value is None:
                 continue
             value = min(1.0, max(0.0, float(value))) if key == "progress" else int(value)
+        elif key == "error_info" and value is not None and not isinstance(value, str):
+            value = dumps(value)  # v1.14: dict → JSON metni
         setattr(row, key, value)
+        if key == "stage" and value and row.stages_reached is not None:
+            # v1.13: girilen aşamalar `stages_reached`'te birikir (skipped_stages için). Sütundan
+            # önce oluşturulmuş işte (NULL) birikim yapılmaz: baştaki aşamalar bilinmediği için
+            # yanlış "atlandı" listesi çıkardı (2. inceleme Y2); skipped_stages [] kalır.
+            reached = [x for x in row.stages_reached.split(",") if x]
+            if value not in reached:
+                row.stages_reached = ",".join([*reached, str(value)])
     if row.status == "running" and row.started_at is None:
         row.started_at = utcnow()
     row.updated_at = utcnow()  # canlılık işareti (bkz. find_running_job)
@@ -1040,8 +1123,9 @@ def create_job_if_idle(session: Session, ticker: str, analyze: bool = True, *,
                 session.delete(existing)
                 session.commit()
             continue
-        job = IngestionJob(ticker=ticker.upper(), status="queued", step="Sırada",
-                           progress=0.0, request_count=0, analyze=analyze, created_at=stamp,
+        job = IngestionJob(ticker=ticker.upper(), status="queued", stage="queued",
+                           stages_reached="queued", step="Sırada", progress=0.0,
+                           request_count=0, analyze=analyze, created_at=stamp,
                            updated_at=stamp)
         session.add(job)
         session.flush()

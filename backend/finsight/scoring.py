@@ -1,14 +1,24 @@
 """100 puanlık açıklanabilir finansal sağlık skoru (FR-11; NFR-06, NFR-12).
 
-Kurallar .claude/skills/financial-analysis/SKILL.md §3 ile birebir aynıdır (ağırlık sürümü
-v1-2026-11; yöntem sürümü v2.2-2026-12-ttm: skor en son başvuruya dayanan dinamik seri
-üzerinde — son 10-K'dan sonra 10-Q varsa TTM, yoksa yıllık; docs/asama4-sozlesme.md §3).
-v2.1 (sözleşme v1.9.1): TTM'si olmayan kalemde yalnızca son mali yılın (E_A) yıllık değerine
-düşülür; kalem E_A'da raporlanmamışsa gösterge None + neden olur (eski yılın değeri
-kullanılmaz). v2.2 (sözleşme v1.10): TTM (E_Q) ve yıllık (E_A) girdiler aynı oranda bölünmez;
-oran None + neden olur. Eski yöntemle kaydedilmiş skorlar olduğu gibi gösterilir.
+Kurallar .claude/skills/financial-analysis/SKILL.md §3 ile birebir aynıdır.
+
+**v3 (sözleşme v1.12 "Model C"; yöntem v3-2026-12-ttm, ağırlık sürümü v2-2026-12).** Toplam
+yalnızca 5 finansal bileşenden hesaplanır: kârlılık 25, kaldıraç 20, likidite 15, nakit akışı
+kalitesi 15, büyüme 10 (toplam ağırlık 85). Göstergeler, eşikler, kural tabanlı puanlar ve
+``MIN_AVAILABLE_WEIGHT = 50`` (mutlak) v2.2 ile aynıdır; bu tanım tarihsel olarak test edilen
+skordur (docs/olcumler/README.md §8, metin bileşenleri hariç). Metin tonu ve risk değişimi
+skora GİRMEZ: puansız, betimleyici ``text_view`` alanında ayrıca gösterilir
+(``finsight.text_view``). Aşama 1 tasarımındaki 7 bileşenli dağılımdan bilinçli sapmadır
+(docs/geri-bildirim-arastirma-raporu.md §1–§2). Aynı girdiyle v3 toplamı, v2.2'nin metin
+sinyalleri olmadan ürettiği toplama eşittir (tests/test_scoring_v3.py).
+
+Veri dayanağı v2.2 ile aynıdır: skor en son başvuruya dayanan dinamik seri üzerinde — son
+10-K'dan sonra 10-Q varsa TTM, yoksa yıllık (docs/asama4-sozlesme.md §3). TTM'si olmayan
+kalemde yalnızca son mali yılın (E_A) yıllık değerine düşülür (v2.1); TTM (E_Q) ve yıllık (E_A)
+girdiler aynı oranda bölünmez (v2.2). Eski yöntemle (v1 / v2.x, 7 bileşen) kaydedilmiş skorlar
+olduğu gibi gösterilir.
 Skor bir özet göstergedir; derecelendirme veya yatırım tavsiyesi değildir. Ağırlıklar ve
-eşikler doğrulanmış bir model değil, başlangıç önerisidir.
+eşikler optimize edilmiş bir model değil, başlangıç önerisidir.
 
 - Her bileşen 0–100; bileşen puanı, kullanılabilen göstergelerin ortalamasıdır.
 - Toplam = Σ(ağırlık × puan) / Σ(kullanılabilen ağırlık); kullanılabilen ağırlık < 50 → None.
@@ -27,19 +37,32 @@ from .ratios import (
 )
 from .xbrl import BASIS_ANNUAL, BASIS_TTM, _near, build_dynamic, yoy_ratio
 
-WEIGHTS_VERSION = "v1-2026-11"
-# Yöntem sürümü (ağırlıklar ve eşikler değişmedi; veri dayanağı TTM oldu).
+# v2-2026-12 (sözleşme v1.12): bileşen kümesi değişti (metin bileşenleri çıktı); ağırlık
+# değerleri değişmedi. Önceki: v1-2026-11 (7 bileşen, toplam ağırlık 100).
+WEIGHTS_VERSION = "v2-2026-12"
+# Yöntem sürümü geçmişi (eski kayıtlar bu sürümlerle saklanır ve olduğu gibi gösterilir):
 # v2.1-2026-12-ttm (sözleşme v1.9.1): TTM'si olmayan kalemde yıllık geri düşüş yalnızca son
 # mali yılın (E_A) değeriyle; daha eski yılın değeri son dönem sayılmaz (NFR-06).
 # v2.2-2026-12-ttm (sözleşme v1.10): pay ve paydası farklı dönemden (E_Q / E_A) gelen oran
 # hesaplanmaz; net kâr ≤ 0 kuralında nakit akışının işareti aynı dönemden olmalıdır.
-METHOD_VERSION = "v2.2-2026-12-ttm"
+# v3-2026-12-ttm (sözleşme v1.12, Model C): yalnızca 5 finansal bileşen; metin tonu ve risk
+# değişimi skordan çıktı (text_view'de puansız). Veri dayanağı ve puan kuralları v2.2 ile aynı.
+METHOD_VERSION = "v3-2026-12-ttm"
+# Yalnızca finansal bileşenli (v3) yöntem sürümlerinin öneki. v1 / v2.x kayıtları metin
+# bileşenlerini içerir (7 bileşen) ve olduğu gibi döner.
+FINANCIAL_ONLY_METHOD_PREFIX = "v3"
 NOTE_GROWTH_ANNUAL_FALLBACK = "TTM büyümesi hesaplanamadı; yıllık YoY kullanıldı"
 MIN_AVAILABLE_WEIGHT = 50
+# Toplam açıklamasındaki sabit cümle (v3): metin göstergeleri skora girmez.
+NOTE_TEXT_EXCLUDED = ("Metin göstergeleri (MD&A ve risk bölümü tonu, risk değişimi) skora "
+                      "girmez; ayrı ve puansız metinsel risk görünümünde betimlenir.")
 
 _RATIO_LABELS = {d["key"]: d["label"] for d in RATIO_DEFS}
 
-# Gösterge: (key, label, gösterim türü, a, b) — puan = lin(değer, a, b)
+# Gösterge: (key, label, gösterim türü, a, b) — puan = lin(değer, a, b).
+# v3: yalnızca finansal bileşenler (toplam ağırlık 85). Ağırlıklar 100'e yeniden ölçeklenmez:
+# toplam zaten Σ(ağırlık × puan) / Σ(kullanılan ağırlık) olduğundan pay olarak aynıdır, yuvarlama
+# ise doğrulanan hesaptan sapma üretirdi (sözleşme v1.12).
 COMPONENTS: list[dict] = [
     {"key": "profitability", "label": "Kârlılık", "weight": 25, "indicators": [
         ("net_margin", _RATIO_LABELS["net_margin"], "percent", 0.0, 0.20),
@@ -62,14 +85,12 @@ COMPONENTS: list[dict] = [
         ("revenue_yoy", "Gelir büyümesi (YoY)", "percent", -0.10, 0.15),
         ("net_income_yoy", "Net kâr büyümesi (YoY)", "percent", -0.20, 0.20),
     ]},
-    {"key": "text_tone", "label": "Metin tonu", "weight": 10, "indicators": [
-        ("mdna_net_tone", "MD&A net tonu", "decimal", -0.40, 0.20),
-        ("risk_net_tone", "Risk bölümü net tonu", "decimal", -0.80, -0.20),
-    ]},
-    {"key": "risk_change", "label": "Risk değişimi", "weight": 5, "indicators": [
-        ("risk_added", "Eklenen risk paragrafı", "count", 15, 0),
-    ]},
 ]
+
+
+def is_financial_only(method_version: str | None) -> bool:
+    """Skor kaydı v3 (yalnızca finansal bileşen) yöntemiyle mi hesaplandı (sözleşme v1.12)."""
+    return str(method_version or "").startswith(FINANCIAL_ONLY_METHOD_PREFIX)
 
 
 def lin(x: float | None, a: float, b: float) -> float | None:
@@ -238,8 +259,7 @@ def _growth_value(spec: tuple, metric: str, cur: dict | None, prev: dict | None)
     return _from_value(spec, change, None if change is not None else "payda sıfır")
 
 
-def _build_component(comp: dict, latest: dict, view: _FactView, signals: dict
-                     ) -> tuple[dict, float | None]:
+def _build_component(comp: dict, latest: dict, view: _FactView) -> tuple[dict, float | None]:
     key, specs = comp["key"], comp["indicators"]
     override: float | None = None
     note: str | None = None
@@ -273,21 +293,9 @@ def _build_component(comp: dict, latest: dict, view: _FactView, signals: dict
                       _growth_indicator(ni_spec, view, "net_income")]
         notes = sorted({i["note"] for i in indicators if i["note"]})
         note = "; ".join(notes) or None
-    elif key == "text_tone":
-        mdna_spec, risk_spec = specs
-        mdna, risk = signals.get("mdna_net_tone"), signals.get("risk_net_tone")
-        if mdna is not None:
-            indicators = [_from_value(mdna_spec, mdna)]
-            indicators[0]["source"] = signals.get("mdna_filing")
-        elif risk is not None:
-            indicators = [_from_value(risk_spec, risk)]
-            indicators[0]["source"] = signals.get("risk_filing")
-        else:
-            indicators = [_from_value(mdna_spec, None, "MD&A tonu yok"),
-                          _from_value(risk_spec, None, "risk bölümü tonu yok")]
-    else:  # risk_change
-        indicators = [_from_value(specs[0], signals.get("risk_added"),
-                                  "karşılaştırılacak iki 10-K yok")]
+    else:
+        # v3: metin bileşenleri (text_tone, risk_change) skor yolunda yoktur (sözleşme v1.12).
+        raise ValueError(f"bilinmeyen skor bileşeni: {key}")
 
     points = [i["points"] for i in indicators if i["points"] is not None]
     if override is not None:
@@ -370,15 +378,16 @@ def coverage_fields(score: dict | None) -> dict:
 
 
 def compute_score(ratios: dict, facts: dict[str, list[dict]],
-                  text_signals: dict | None, dynamic: dict | None = None,
+                  text_signals: dict | None = None, dynamic: dict | None = None,
                   components_spec: list[dict] | None = None) -> dict:
     """Skoru hesaplar; çıktı API /score şeklidir (disclaimer hariç).
 
     ratios: ratios.compute_ratios çıktısı (dinamik seri için ``dynamic`` ile çağrılmış).
     facts: xbrl.extract_all çıktısı (yıllık seri). dynamic: xbrl.build_dynamic çıktısı;
     verilmezse yıllık seriden kurulur (basis "annual").
-    text_signals: {"mdna_net_tone", "risk_net_tone", "risk_added"} (değerler None olabilir;
-    isteğe bağlı "mdna_filing" / "risk_filing" ton göstergesinin kaynağı olarak eklenir).
+    text_signals: v3'te KULLANILMAZ (metin göstergeleri skora girmez, sözleşme v1.12); eski
+    çağıranlarla uyum için kabul edilir. Metin sinyalleri ``finsight.text_view`` ile ayrı,
+    puansız görünümde sunulur.
     Toplam 1 ondalığa yuvarlanır; bant yuvarlanmış toplamdan belirlenir.
 
     v1.4 alanları: ``basis`` ("ttm" | "annual"), ``as_of_filing`` ({form, accession_no,
@@ -389,8 +398,8 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
     components_spec: bileşen tanımları (varsayılan ``COMPONENTS``). Yalnızca duyarlılık analizi
     (``finsight.bench_score``) ağırlık / eşik değiştirmek için verir; uygulama vermez.
     """
+    del text_signals  # v3: skor metin bilgisi içermez
     spec = COMPONENTS if components_spec is None else components_spec
-    signals = text_signals or {}
     periods = (ratios or {}).get("periods") or []
     as_of = periods[-1] if periods else None
     latest = _latest_ratios(ratios, as_of)
@@ -404,7 +413,7 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
 
     components, weighted, used_weight = [], 0.0, 0
     for comp in spec:
-        out, raw = _build_component(comp, latest, view, signals)
+        out, raw = _build_component(comp, latest, view)
         components.append(out)
         if raw is not None:
             weighted += comp["weight"] * raw
@@ -422,7 +431,7 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
         )
     else:
         explanation = (
-            f"Toplam skor, kullanılabilen {len(components) - len(missing)} bileşenin "
+            f"Toplam skor, kullanılabilen {len(components) - len(missing)} finansal bileşenin "
             f"ağırlıklı ortalamasıdır (kullanılan ağırlık {used_weight}/{total_weight}"
             + (f"; eksik bileşenler: {missing_labels}; kalan ağırlıklar yeniden oranlandı"
                if missing else "")
@@ -436,7 +445,8 @@ def compute_score(ratios: dict, facts: dict[str, list[dict]],
                         f"(TTM){source}." if basis == BASIS_TTM else
                         f" Veri dayanağı: {_iso_text(as_of)} tarihinde biten mali yıl"
                         f"{source}.")
-    explanation += (f" Ağırlıklar ve eşikler (sürüm {WEIGHTS_VERSION}) doğrulanmış bir model "
+    explanation += " " + NOTE_TEXT_EXCLUDED
+    explanation += (f" Ağırlıklar ve eşikler (sürüm {WEIGHTS_VERSION}) optimize edilmiş bir model "
                     "değil, başlangıç önerisidir; bant gösterim içindir, derecelendirme "
                     "veya yatırım tavsiyesi değildir.")
 

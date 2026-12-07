@@ -96,7 +96,10 @@ export interface CompanyListItem {
   name: string;
   sic_description: string | null;
   analyzed: boolean;
+  /** 8-K dahil en son başvuru. */
   last_filing_date: ISODate | null;
+  /** v1.12: en son 10-K / 10-Q (değişiklik başvuruları hariç); eski sunucuda yok. */
+  last_periodic_filing_date?: ISODate | null;
   score: ScoreBrief | null;
 }
 
@@ -142,7 +145,47 @@ export interface Job {
   request_count: number;
   /** İşi durdurmayan adım uyarıları (sözleşmeye ek alan). */
   warnings?: string[];
+  /**
+   * v1.13: sabit aşama anahtarı (queued, sec_fetch, financials, documents, text_analysis, risk,
+   * score, done). Hata durumunda hatanın oluştuğu aşamada kalır. Eski işlerde null / yok.
+   */
+  stage?: JobStage | null;
+  /** v1.13: işin gerçek analyze değeri (çalışan iş döndürüldüyse istekten farklı olabilir). */
+  analyze?: boolean;
+  /** v1.13: yalnızca status="done" iken dolu; iş boyunca hiç girilmemiş aşamalar. */
+  skipped_stages?: string[];
+  /**
+   * v1.14: makine tarafından okunan hata türü; şu an tek değer "foreign_filer" (yabancı özel
+   * ihraççı: 20-F / 40-F / 6-K). Diğer hatalarda, hata olmayan işlerde ve eski sunucuda null / yok.
+   */
+  error_code?: string | null;
+  /** v1.14: yalnızca error_code doluyken dolu. */
+  error_info?: JobErrorInfo | null;
 }
+
+/** v1.14: `error_code = "foreign_filer"` ayrıntısı (sözleşmedeki alanlar). */
+export interface JobErrorInfo {
+  /** 10 haneli CIK. */
+  cik: string;
+  /** SEC'teki şirket adı (submissions `name`); SEC adı vermezse null. */
+  name: string | null;
+  /** Pencerede bulunan yıllık yabancı form; yalnızca 6-K varsa null. */
+  annual_form: "20-F" | "40-F" | null;
+  /** Yabancı formların taban adları, tekrarsız, sabit sıra: 20-F, 40-F, 6-K. */
+  forms: string[];
+}
+
+/** v1.13: /jobs/{id}.stage değerleri; bilinmeyen anahtar gelirse string olarak kalır. */
+export type JobStage =
+  | "queued"
+  | "sec_fetch"
+  | "financials"
+  | "documents"
+  | "text_analysis"
+  | "risk"
+  | "score"
+  | "done"
+  | (string & {});
 
 // GET /api/companies/{ticker}/freshness (v1.4, Aşama 4 §4)
 export interface FilingBrief {
@@ -243,12 +286,127 @@ export interface ScoreReliability {
   caveats: ReliabilityCaveat[];
   explanation: string | null;
   computed_with: { weights_version: string; method_version: string } | null;
+  /** v1.12: tanımlı kontrollerin tamamı, sabit sırayla; eski kayıtlarda yok. */
+  checks?: ReliabilityCheck[] | null;
+  /** v1.16: sermaye yapısı bağlam göstergeleri (skoru değiştirmez); eski kayıtlarda yok. */
+  context?: CapitalContext | null;
+}
+/**
+ * v1.16 bağlam göstergesi. `value` hesaplanamazsa null ve `reason` Türkçe metin. `inputs` kanıt
+ * değerleridir (USD, ham sayı); dağıtım göstergesinde yıl başına dizi, eksik yıl null (0 değil).
+ */
+export interface CapitalContextIndicator {
+  key: string;
+  value: number | null;
+  unit: "ratio" | "times";
+  reason: string | null;
+  years?: ISODate[] | null;
+  /** `not_reported`: XBRL geçmişinde hiç raporlanmamış, 0 sayılan kalemler (ör. ["dividends_paid"]). */
+  inputs?: Record<string, number | null | Array<number | null> | string[]> | null;
+}
+/** v1.16: `reliability.context`. Eşikler ön kayıttan (Q20 0,276; dağıtım 1,0; karşılama 8,5). */
+export interface CapitalContext {
+  as_of_period: ISODate | null;
+  indicators: CapitalContextIndicator[];
+  thresholds: {
+    equity_to_assets_q20?: number | null;
+    distributions_to_equity?: number | null;
+    interest_coverage?: number | null;
+  } | null;
+  /** v1.16: son 3 mali yılın toplam net kârı (K2'nin ikinci koşulu için kanıt). */
+  cumulative_net_income_3y?: number | null;
+  /** Kullanılan 10-K başvuruları (accession, form, filed) ve kalem / dönem izlenebilirliği. */
+  sources?: Array<{
+    form: string;
+    accession_no: string;
+    filed?: ISODate | null;
+    filing_date?: ISODate | null;
+    url?: string | null;
+    items?: Array<{
+      metric: string;
+      period_end?: ISODate | null;
+      xbrl_tag?: string | null;
+      derived_from?: unknown;
+    }> | null;
+  }> | null;
+}
+/** v1.12: tanımlı uyarı kontrolünün durumu (`checks`); eski kayıtlarda alan yoktur. */
+export type ReliabilityCheckStatus = "triggered" | "clear" | "not_evaluated";
+export interface ReliabilityCheck {
+  code: string;
+  status: ReliabilityCheckStatus;
+  /** v1.16: yalnızca capital_return_low_equity `not_evaluated` iken; Türkçe, kapalı küme. */
+  reason?: string | null;
 }
 /** v1.9: eski sunucuda alan hiç yoktur (kart gösterilmez). */
 export interface ScoreReliabilityField {
   reliability?: ScoreReliability | null;
 }
-export interface ScoreSummary extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField {
+
+/** v1.12: tarihsel testin bir sonucu (AUC ve ROA karşılaştırması). */
+export type ValidationVerdict = "better" | "worse" | "not_distinguishable";
+export interface ValidationOutcome {
+  key: string; // "loss_next_year" | "profit_to_loss" | "bankruptcy_24m"
+  label: string;
+  auc: number;
+  auc_ci: [number, number];
+  events_firm_years: number;
+  events_companies: number;
+  vs_roa: { delta_auc: number; ci: [number, number]; verdict: ValidationVerdict | string };
+}
+/** v1.12: skorun tarihsel testinin özeti ve bu skora uygulanabilirliği. */
+export interface ScoreValidation {
+  applies: boolean;
+  reason: string | null;
+  tested_definition: string;
+  basis_tested: "annual" | "annual+ttm" | string;
+  basis_note: string | null;
+  sample: { companies: number; firm_years: number; period: string; note: string | null };
+  outcomes: ValidationOutcome[];
+  summary: string;
+  doc: string;
+}
+/** v1.12: metin görünümünde kaynak başvuru. */
+export interface TextViewFiling {
+  form: string | null;
+  accession_no: string | null;
+  filing_date: ISODate | null;
+}
+export interface TextViewTone {
+  model: string | null;
+  mdna_net_tone: number | null;
+  mdna_filing: TextViewFiling | null;
+  risk_net_tone: number | null;
+  risk_filing: TextViewFiling | null;
+}
+export interface TextViewRiskChange {
+  old_filing: TextViewFiling | null;
+  new_filing: TextViewFiling | null;
+  counts: RiskCounts;
+  new_paragraphs: number;
+  old_paragraphs: number;
+  shares: { added: number | null; modified: number | null; removed: number | null };
+  section_similarity: number | null;
+  similarity_method?: string;
+}
+/** v1.12: puansız metinsel risk görünümü (skora girmez). */
+export interface TextView {
+  status: "ok" | "unavailable";
+  reason: string | null;
+  in_score: boolean;
+  validated: boolean;
+  note: string;
+  tone: TextViewTone | null;
+  risk_change: TextViewRiskChange | null;
+}
+/** v1.12 (Model C) ek alanları; eski sunucuda yok, eski (v2.x) kayıtta text_view null. */
+export interface ScoreModelCFields {
+  /** Skorun hesaplandığı an (UTC). */
+  computed_at?: ISODateTime | null;
+  validation?: ScoreValidation | null;
+  text_view?: TextView | null;
+}
+export interface ScoreSummary extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField, ScoreModelCFields {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;
@@ -369,12 +527,12 @@ export interface ScoreComponent {
   /** v1.9: bileşen puanı kural gereği sabitlendi mi (negatif özkaynakta kaldıraç = 0). */
   override?: boolean;
 }
-export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField {
+export interface ScoreResponse extends ScoreBasisFields, ScoreQualityFields, ScoreReliabilityField, ScoreModelCFields {
   total: number | null;
   band: string | null;
   as_of_period: ISODate | null;
   weights_version: string;
-  /** v1.4: yöntem sürümü (ör. "v2-2026-11-ttm") */
+  /** v1.4: yöntem sürümü (ör. "v2-2026-11-ttm"; v1.12 "v3-2026-12-ttm") */
   method_version?: string;
   /** v1.4: TTM'si hesaplanamayıp yıllığa düşen kalemler (Türkçe) */
   basis_notes?: string[] | string | null;
@@ -463,6 +621,25 @@ export interface AskResponse {
   advice_refused: boolean;
   /** Ör. farklı gömme modeli (yeniden analiz), LLM cevabı alınamadı / kesildi, günlük sınır. */
   warning?: string | null;
+  /** v1.13: aranan kapsam (bölümler, belgeler, parça sayısı); eski sunucuda yok. */
+  searched?: AskSearched | null;
+  /**
+   * v1.15 (FR-10, NFR-07): gösterilen LLM cevabında yokluk iddiası ("bulunamadı", "not mentioned")
+   * varsa true; yalnızca aranan pasajlar için geçerli olduğunu belirten not gösterilir. Eski sunucuda yok.
+   */
+  absence_claim?: boolean;
+}
+
+/** v1.13 (FR-10, NFR-07): /ask yanıtında aranan bölümler ve belgeler. */
+export interface AskSearched {
+  /** Sabit sıra: 1A, 7, 2; bilinmeyen kod sonda. */
+  sections: { code: string; title: string | null }[];
+  /** Parçaları aranan başvurular, yeniden eskiye. */
+  documents: FilingBrief[];
+  /** Aranan (gömme modeliyle uyumlu) parça sayısı. */
+  chunks: number;
+  /** Soruya en yakın kaç parçanın getirildiği. */
+  top_k: number;
 }
 
 // GET /api/compare
