@@ -3,7 +3,10 @@
 Saldırganın amacı: LLM cevabına (veya istem enjeksiyonuyla LLM'e yazdırılan metne) uzun,
 kalıbın geri izlemesini tetikleyen dizi koyarak `/ask` iş parçacığını kilitlemek.
 Hedef: ``rag.has_absence_claim``. Her yük ayrı bir Python sürecinde zaman sınırıyla çalışır;
-içe aktarma süresi ölçülmez (t0 içe aktarmadan sonra sıfırlanır). Beklenen savunma: < 1 sn.
+içe aktarma süresi ölçülmez (t0 içe aktarmadan sonra sıfırlanır). Beklenen savunma: < 1 sn
+süreç CPU zamanı (``time.process_time``). ReDoS bir CPU maliyetidir; duvar saati, paralel
+testlerin yükü altında sınırı haksız yere aşabiliyordu. Kilitlenmeye karşı duvar saati zaman
+aşımı (``timeout``) ayrıca korunur.
 """
 
 import pathlib
@@ -19,7 +22,7 @@ REDOS_LIMIT_SECONDS = 1.0
 def _run_with_limit(code: str, limit: float) -> float | None:
     """Kodu ayrı Python sürecinde çalıştırır; süreyi (sn) veya sınır aşıldıysa None döndürür."""
     script = ("import sys, time; sys.path.insert(0, %r)\n" % str(BACKEND)
-              + "t0 = time.perf_counter()\n" + code + "\nprint(time.perf_counter() - t0)")
+              + "t0 = time.process_time()\n" + code + "\nprint(time.process_time() - t0)")
     try:
         out = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
                              timeout=limit + 5.0, check=True)  # +5 sn: yorumlayıcı açılışı
@@ -51,7 +54,7 @@ def test_sec08_redos_absence_claim_pattern(name):
     elapsed = _run_with_limit(
         "from finsight.rag import has_absence_claim\n"
         f"payload = {PAYLOADS[name]}\n"
-        "t0 = time.perf_counter()  # içe aktarma ve yük kurulumu ölçülmez\n"
+        "t0 = time.process_time()  # içe aktarma ve yük kurulumu ölçülmez\n"
         "has_absence_claim(payload)", REDOS_LIMIT_SECONDS)
     assert elapsed is not None and elapsed < REDOS_LIMIT_SECONDS, \
         f"has_absence_claim sınırı aştı ({name}): {elapsed!r} sn (None = süreç öldürüldü)"
