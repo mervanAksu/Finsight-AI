@@ -268,8 +268,8 @@ Yorum:
     notu ve `growth_pair` seçimi) testlidir ama ayrıca bağımsız incelenmedi.
 - **Sınırlılıklar.**
   - Ölçüm yöntem belirsizliğidir. Veri hatası, sektör uygunluğu ve skorun geleceği öngörme gücü
-    ölçülmez; bunlar Paket B (Altman Z″ / Piotroski / Ohlson ile yakınsak geçerlilik) ve
-    Paket C (look-ahead bias olmadan geriye dönük test) işidir.
+    ölçülmez; bunlar Paket B (Altman Z″ / Piotroski ile yakınsak geçerlilik; Ohlson O-skoru kapsam
+    dışı bırakıldı) ve Paket C (look-ahead bias olmadan geriye dönük test) işidir.
   - 9 şirket küçük bir örneklemdir ve hepsi finans dışıdır.
   - Metin göstergeleri: MD&A tonu varsa risk bölümü tonu kullanılmaz (yedektir); dönemler arası
     ton değişimi skora girmez (tasarım belgesi §skor satırı daha geniştir). `risk_added` ham
@@ -314,6 +314,8 @@ Ham çıktılar:
 - **İflas ek örneği:** 35 şirket, 155 firma-yılı. Listedeki 8-K tarihleri SEC'teki ilk Item 1.03
   kaydıyla 35 / 35 uyumlu.
 - **Ölçülen skor:** FinSight finansal skoru, metin bileşenleri hariç (ağırlığın %85'i).
+- **Kıyas ölçütleri:** Altman Z″ katsayıları Altman vd. (1998) kaynağından alındı. F8, Piotroski
+  (2000) F-skorunun 8 sinyalli proje uyarlamasıdır (EQ_OFFER hariç).
 - **Güven aralıkları:** %95, şirket kümesi bootstrap, 1000 tekrar.
 
 ### B: yakınsak geçerlilik (ana evren, Spearman ρ)
@@ -337,7 +339,7 @@ yüksek korelasyon ROA ile (0,80); skor ağırlıklı olarak bir kârlılık bil
 Ölçütler ortak girdiler kullandığı için korelasyonun bir kısmı mekaniktir. Bu bulgu "aynı yapıyı
 ölçüyor" kanıtıdır, "doğruluk" kanıtı değildir.
 
-### C: geriye dönük test (ana evren, AUC; 0,5 rastgele, 1 tam ayırım)
+### C: geriye dönük test (ana evren, AUC; 0,5 rastgele, 1 tam ayırım; Hanley ve McNeil, 1982)
 
 | Sonuç (olaylı firma-yılı / şirket) | FinSight | ROA | Net marj | Altman Z″ | Piotroski F8 |
 | --- | --- | --- | --- | --- | --- |
@@ -705,3 +707,15 @@ SEC isteği 316 (`SecClient`, ≤ 8 istek/sn); companyfacts 147 şirket ağdan, 
 - `docs/olcumler/dogrulama-e3.json` (metrikler ve karar).
 - `docs/olcumler/dogrulama-e3-kayitlar.json` (firma-çeyrek kayıtları). Bununla
   `--records-in` ile SEC'e gitmeden yeniden analiz yapılabilir.
+
+## Kaynaklar
+
+- Altman, E. I., Hartzell, J., & Peck, M. (1998). Emerging market corporate bonds—A scoring
+  system. In R. M. Levich (Ed.), *Emerging market capital flows* (pp. 391–400). Springer.
+  https://doi.org/10.1007/978-1-4615-6197-2_25 (ilk yayın: Salomon Brothers, 1995)
+- Hanley, J. A., & McNeil, B. J. (1982). The meaning and use of the area under a receiver
+  operating characteristic (ROC) curve. *Radiology, 143*(1), 29–36.
+  https://doi.org/10.1148/radiology.143.1.7063747
+- Piotroski, J. D. (2000). Value investing: The use of historical financial statement
+  information to separate winners from losers. *Journal of Accounting Research, 38*(Suppl.),
+  1–41. https://doi.org/10.2307/2672906

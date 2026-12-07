@@ -67,7 +67,7 @@ Yatırım tavsiyesi değildir; skor bir derecelendirme modeli değildir.
 
 Gözlemler:
 - **Taban doygunluğu:** 10 şirketin 8'i 0 puanda. Bileşen bu örneklemde şirketleri ayırt etmiyor; büyük şirketlerin çoğuna sabit 5 puanlık ceza gibi davranıyor.
-- **Ölçek sorunu:** PLTR'nin risk bölümünün yalnızca %6'sı yeni, MSFT'ninki %25. İkisi de 0 puan. Mutlak sayı, risk bölümü uzun olan şirketi cezalandırıyor. Dyer, Lang ve Stice-Lawrence (2017) 10-K'ların ve özellikle risk faktörlerinin yıllar içinde uzadığını gösteriyor; bu yüzden zamanla daha fazla şirket tabana yığılır [Hipotez].
+- **Ölçek sorunu:** PLTR'nin risk bölümünün yalnızca %6'sı yeni, MSFT'ninki %25. İkisi de 0 puan. Mutlak sayı, risk bölümü uzun olan şirketi cezalandırıyor. Dyer vd. (2017) 10-K'ların ve özellikle risk faktörlerinin yıllar içinde uzadığını gösteriyor; bu yüzden zamanla daha fazla şirket tabana yığılır [Hipotez].
 - **Yön yok:** INTC'de çıkarılan paragraf (35) eklenenden (22) fazla, yine de 0. Eklenen bir paragraf "COVID riski azaldı" da diyebilir.
 - **Ölçüm geçerliliği belirsiz:** Yeniden yazılmış veya bölünmüş/birleştirilmiş paragraf 0,50 altında kalırsa "1 çıkarıldı + 1 eklendi" olur. Ekrandaki "eklendi" sayısının ne kadarının gerçekten yeni risk konusu olduğu bilinmiyor; insan etiketiyle ölçülmedi [Hipotez, bkz. Deney E5].
 
@@ -79,14 +79,14 @@ Gözlemler:
 | --- | --- | --- | --- | --- | --- |
 | R0 | Mutlak eklenen sayısı (mevcut) | Hayır | Hayır | Hayır | Doygun |
 | R1 | Oran: eklenen / yeni bölüm, (eklenen + çıkarılan) / toplam | Hayır | Hayır | Evet | Ucuz; yine yön yok |
-| R2 | Bölüm benzerliği (ardışık 10-K risk bölümlerinin kosinüs benzerliği) | Hayır | Kısmen | Evet | Cohen, Malloy ve Nguyen (2020) "Lazy Prices": metin değişikliğinin sonraki temel göstergelerle ilişkili olduğunu raporlar (künye ve bulgu kapsamı doğrulanmalı) |
-| R3 | Eklenen ile çıkarılan paragrafların olumsuzluk farkı (FinBERT veya Loughran–McDonald sözlüğü) | **Evet** | Kısmen | Evet | Altyapı var (`sentiment.py`); ton ≠ risk uyarısı geçerli |
+| R2 | Bölüm benzerliği (ardışık 10-K risk bölümlerinin kosinüs benzerliği) | Hayır | Kısmen | Evet | Cohen vd. (2020) "Lazy Prices": metin değişikliğinin sonraki temel göstergelerle ilişkili olduğunu raporlar |
+| R3 | Eklenen ile çıkarılan paragrafların olumsuzluk farkı (FinBERT veya Loughran–McDonald sözlüğü; Loughran ve McDonald, 2011) | **Evet** | Kısmen | Evet | Altyapı var (`sentiment.py`); ton ≠ risk uyarısı geçerli |
 | R4 | Konu sınıflandırma: eklenen paragrafların risk türüne atanması (siber, düzenleme, tedarik, dava, likidite, makro…) | Kısmen | **Evet** | Evet | Campbell vd. (2014) ve Bao ve Datta (2014) risk türlerini metinden ayırır. Gömme altyapısı var |
-| R5 | Özgüllük / kalıp metin filtresi | Hayır | **Evet** | Evet | Hope, Hu ve Lu (2016): özgül risk açıklamalarının bilgi değeri. Kalıp (boilerplate) eklemeleri ayıklar |
+| R5 | Özgüllük / kalıp metin filtresi | Hayır | **Evet** | Evet | Hope vd. (2016): özgül risk açıklamalarının bilgi değeri. Kalıp (boilerplate) eklemeleri ayıklar |
 | R6 | LLM ile önem ve yön etiketi (kaynak paragrafa atıflı) | Evet | Evet | Evet | Tekrarlanabilirlik, maliyet ve hata payı; insan etiketli ölçüm şart |
 
-Literatürün ana mesajı [Varsayım: künyeler `researcher` ile doğrulanmalı]:
-- Risk faktörü metni bilgi taşır (Campbell vd., 2014; Kogan vd., 2009).
+Literatürün ana mesajı:
+- Risk faktörü metni bilgi taşır (Campbell vd., 2014); 10-K metni (MD&A) sonraki oynaklığı öngörmeye katkı sağlar (Kogan vd., 2009).
 - Değişimin kendisi bir sinyaldir (Cohen vd., 2020).
 - Ama bu kanıt ağırlıkla **piyasa** sonuçlarına (getiri, oynaklık) dayanır. FinSight'ın amacı finansal dayanıklılık; aynı ilişkinin bizim sonuçlarımızda (O1/O1b/O3) var olduğu ayrıca gösterilmeli.
 
@@ -380,13 +380,13 @@ Bugün ekranda üç ayrı kaynaktan üç tarih var:
 
 ## Kaynaklar
 
-Künyeler `researcher` ajanıyla doğrulanmadı. Rapora girmeden önce doğrulanmalıdır (CLAUDE.md, `academic-report`).
+Künyeler 7 Aralık 2026'da Crossref, ACL Anthology ve RePEc üzerinden doğrulandı.
 
-- Bao, Y., & Datta, A. (2014). Simultaneously discovering and quantifying risk types from textual risk disclosures. *Management Science, 60*(6), 1371–1391.
-- Campbell, J. L., Chen, H., Dhaliwal, D. S., Lu, H., & Steele, L. B. (2014). The information content of mandatory risk factor disclosures in corporate filings. *Review of Accounting Studies, 19*(1), 396–455.
-- Cohen, L., Malloy, C., & Nguyen, Q. (2020). Lazy prices. *The Journal of Finance, 75*(3), 1371–1415.
-- Dyer, T., Lang, M., & Stice-Lawrence, L. (2017). The evolution of 10-K textual disclosure: Evidence from Latent Dirichlet Allocation. *Journal of Accounting and Economics, 64*(2–3), 221–245.
-- Hope, O.-K., Hu, D., & Lu, H. (2016). The benefits of specific risk-factor disclosures. *Review of Accounting Studies, 21*(4), 1005–1045.
-- Kogan, S., Levin, D., Routledge, B. R., Sagi, J. S., & Smith, N. A. (2009). Predicting risk from financial reports with regression. *Proceedings of NAACL HLT 2009*, 272–280.
-- Loughran, T., & McDonald, B. (2011). When is a liability not a liability? Textual analysis, dictionaries, and 10-Ks. *The Journal of Finance, 66*(1), 35–65.
+- Bao, Y., & Datta, A. (2014). Simultaneously discovering and quantifying risk types from textual risk disclosures. *Management Science, 60*(6), 1371–1391. https://doi.org/10.1287/mnsc.2014.1930
+- Campbell, J. L., Chen, H., Dhaliwal, D. S., Lu, H.-M., & Steele, L. B. (2014). The information content of mandatory risk factor disclosures in corporate filings. *Review of Accounting Studies, 19*(1), 396–455. https://doi.org/10.1007/s11142-013-9258-3
+- Cohen, L., Malloy, C., & Nguyen, Q. (2020). Lazy prices. *The Journal of Finance, 75*(3), 1371–1415. https://doi.org/10.1111/jofi.12885
+- Dyer, T., Lang, M., & Stice-Lawrence, L. (2017). The evolution of 10-K textual disclosure: Evidence from Latent Dirichlet Allocation. *Journal of Accounting and Economics, 64*(2–3), 221–245. https://doi.org/10.1016/j.jacceco.2017.07.002
+- Hope, O.-K., Hu, D., & Lu, H. (2016). The benefits of specific risk-factor disclosures. *Review of Accounting Studies, 21*(4), 1005–1045. https://doi.org/10.1007/s11142-016-9371-1
+- Kogan, S., Levin, D., Routledge, B. R., Sagi, J. S., & Smith, N. A. (2009). Predicting risk from financial reports with regression. In *Proceedings of Human Language Technologies: The 2009 Annual Conference of the North American Chapter of the Association for Computational Linguistics* (pp. 272–280). Association for Computational Linguistics. https://aclanthology.org/N09-1031/
+- Loughran, T., & McDonald, B. (2011). When is a liability not a liability? Textual analysis, dictionaries, and 10-Ks. *The Journal of Finance, 66*(1), 35–65. https://doi.org/10.1111/j.1540-6261.2010.01625.x
 - Altman (1968), Piotroski (2000) ve Sloan (1996) için: `docs/dogrulama-plani.md` (doğrulanmış künyeler).
