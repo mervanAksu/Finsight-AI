@@ -2128,6 +2128,11 @@ table {
   color: var(--ink-2);
   font-size: 12.5px;
 }
+/* v1.15: cevaptaki yokluk iddiasının kapsam notu; cevap metninin hemen altında, kaynaklardan önce. */
+.msg-note.absence-note {
+  margin: 10px 0 0;
+  max-width: 72ch;
+}
 .msg-meta {
   margin-top: 10px;
   color: var(--ink-3);
@@ -3444,6 +3449,11 @@ table {
   font-size: 14px;
   line-height: 1.5;
 }
+.rel-caveat-info {
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
 .rel-caveat-ev {
   margin-top: 4px;
   color: var(--ink-2);
@@ -4086,6 +4096,169 @@ table {
 .rel-check.is-not_evaluated .rel-check-status {
   color: var(--ink-3);
 }
+.rel-check-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+/* v1.16: sermaye yapısı bağlamı (katlanır; skoru değiştirmez). */
+.rel-ctx {
+  margin-bottom: 14px;
+}
+.rel-ctx-body {
+  margin-top: 8px;
+}
+.rel-ctx-lead {
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-ctx-list {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule-strong);
+}
+.rel-ctx-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(9.5rem, auto);
+  gap: 4px 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.rel-ctx-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+.rel-ctx-desc {
+  margin-top: 2px;
+  max-width: 60ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.rel-ctx-inputs {
+  margin-top: 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.rel-ctx-val {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  text-align: right;
+}
+.rel-ctx-num {
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.rel-ctx-thr {
+  color: var(--ink-2);
+  font-size: 12.5px;
+}
+.rel-ctx-meets {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.rel-ctx-meets.is-met {
+  color: var(--ink);
+}
+.rel-ctx-meets.is-unmet {
+  color: var(--ink-3);
+}
+.rel-ctx-na {
+  max-width: 28ch;
+  color: var(--ink-3);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.rel-ctx-rule {
+  margin-top: 10px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-ctx-status {
+  color: var(--ink);
+  font-weight: 500;
+}
+.rel-ctx-footer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 10px;
+  max-width: 72ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rel-ctx-footer svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.rel-ctx-tech {
+  margin-top: 8px;
+}
+.rel-ctx-srchead {
+  color: var(--ink);
+  font-weight: 500;
+}
+.rel-ctx-sources {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rel-ctx-source {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.rel-ctx-sources .rel-caveat-src {
+  margin-top: 0;
+}
+.rel-ctx-items {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.rel-ctx-items li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+}
+.rel-ctx-tag {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 720px) {
+  .rel-ctx-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rel-ctx-val {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    text-align: left;
+  }
+  .rel-ctx-na {
+    max-width: none;
+  }
+}
 @media (max-width: 720px) {
   .score-dates {
     gap: 8px 20px;
@@ -4350,17 +4523,20 @@ table {
   /* v1.12: test sonuçları ve kontrol listesi kapalı olsa da açık basılır (FR-16). */
   .val-body[hidden],
   .tv-src-body[hidden],
-  .rel-check-list[hidden] {
+  .rel-check-list[hidden],
+  .rel-ctx-body[hidden] {
     display: block !important;
   }
   .val .comp-chev,
   .tv-srcwrap .comp-chev,
-  .rel-checks .comp-chev {
+  .rel-checks .comp-chev,
+  .rel-ctx .comp-chev {
     display: none;
   }
   .val-res,
   .tv-section,
   .rel-check,
+  .rel-ctx-row,
   .tv-row,
   .score-dates {
     break-inside: avoid;

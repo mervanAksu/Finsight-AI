@@ -5,7 +5,7 @@ from datetime import date
 from .edgar import (DEFAULT_FORMS, FOREIGN_FORMS, check_supported_filer, older_filing_files,
                     parse_filings, resolve_company)
 from .sec_client import SecClient
-from .xbrl import extract_all, extract_quarterly, extract_ttm
+from .xbrl import context_items_reported, extract_all, extract_quarterly, extract_ttm
 
 
 def company_tickers(cik: str, requested: str | None, subs: dict,
@@ -72,4 +72,6 @@ def collect(client: SecClient, query: str, ticker_map: dict, years: int = 3,
         "ttm": ttm,
         # FR-05 (sözleşme v1.7): son mali çeyrekler, QoQ / YoY
         "quarterly": extract_quarterly(companyfacts),
+        # v1.16 (ön kayıt §7): bağlam kalemi geçmişte hiç raporlanmış mı
+        "context_reporting": context_items_reported(companyfacts),
     }

@@ -88,7 +88,7 @@ def test_assess_is_deterministic_and_matches_contract_shape():
     assert set(a) == {"status", "reason", "level", "method", "samples", "seed", "perturbation",
                       "interval", "band_stability", "band_distribution", "nearest_band_edge",
                       "saturated_indicators", "used_indicators", "caveats", "checks",
-                      "explanation", "computed_with"}
+                      "explanation", "computed_with", "context"}  # v1.16: context
     assert a["status"] == "ok" and a["reason"] is None and a["method"] == "mc-v2"
     assert a["samples"] == 1000 and a["seed"] == 20261201
     assert a["perturbation"] == {"weight_points": 5, "threshold_share": 0.2}
@@ -705,19 +705,24 @@ def _checks(facts, signals=SIGNALS, sic="7372", dynamic=None, score_patch=None):
 
 
 def test_checks_contain_ten_codes_in_fixed_order():
-    """Kabul 5 (sözleşme v1.12; FR-11, NFR-06): 10 kod, sabit sırayla, geçerli durumlar."""
+    """Kabul 5 (sözleşme v1.12; FR-11, NFR-06): sabit sıra, geçerli durumlar. v1.16: 11. kod
+    ``capital_return_low_equity`` sona eklendi; eski 10 kod aynı yerde."""
     assert rel.CHECK_CODES == ("financial_sector", "low_coverage", "negative_equity_profitable",
                                "nonoperating_gain", "nonoperating_loss", "high_accruals",
                                "small_revenue_base", "large_asset_change", "restated_data",
-                               "near_band_edge")
+                               "near_band_edge", "capital_return_low_equity")
     _, r = run(full_facts(), sic="7372")
     assert [c["code"] for c in r["checks"]] == list(rel.CHECK_CODES)
-    assert all(set(c) == {"code", "status"} for c in r["checks"])
+    assert all(set(c) == {"code", "status"} for c in r["checks"][:10])
+    assert set(r["checks"][10]) <= {"code", "status", "reason"}
     assert {c["status"] for c in r["checks"]} <= {"triggered", "clear", "not_evaluated"}
     # tam veri, yıllık dayanak: yalnızca restated_data değerlendirilemez
     status = {c["code"]: c["status"] for c in r["checks"]}
     assert status["restated_data"] == "not_evaluated"
-    assert all(v == "clear" for k, v in status.items() if k != "restated_data")
+    assert all(v == "clear" for k, v in status.items()
+               if k not in ("restated_data", "capital_return_low_equity"))
+    # v1.16: fixture'da geri alım / temettü / faiz kalemi yok → değerlendirilemez
+    assert status["capital_return_low_equity"] == "not_evaluated"
 
 
 def test_checks_triggered_set_equals_caveat_codes():
@@ -799,8 +804,10 @@ def test_checks_financial_sector_and_near_band_edge_statuses():
 
 def test_explanation_reports_check_counts():
     _, r = run(full_facts(), sic="7372")
-    assert "Tanımlı uyarı kontrolleri: 10 kontrolden 0 tetiklendi" in r["explanation"]
-    assert "1 kontrol veri yetersizliğinden değerlendirilemedi" in r["explanation"]
+    # v1.16: 11 kontrol; bağlam kalemleri olmayan fixture'da capital_return_low_equity de
+    # değerlendirilemez (1 + 1).
+    assert "Tanımlı uyarı kontrolleri: 11 kontrolden 0 tetiklendi" in r["explanation"]
+    assert "2 kontrol veri yetersizliğinden değerlendirilemedi" in r["explanation"]
 
 
 def test_monte_carlo_uses_five_financial_components():

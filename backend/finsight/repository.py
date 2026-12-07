@@ -67,6 +67,8 @@ def company_dict(row: Company) -> dict:
         "exchanges": loads(row.exchanges, []) or [],
         "tickers": company_tickers(row),
         "analysis_updated_at": row.analysis_updated_at,
+        # v1.16: bağlam kalemi hiç raporlanmış mı (iç kullanım; API'de gösterilmez)
+        "context_reporting": loads(row.context_reporting, None),
     }
 
 
@@ -262,6 +264,8 @@ def save_collected(session: Session, data: dict) -> Company:
                        for i in series}
         _save_ttm_points(session, company.id, (data.get("ttm") or {}).get("facts") or {},
                          facts_by_key, annual_keys)
+    if "context_reporting" in data:  # v1.16 (ön kayıt §7)
+        company.context_reporting = dumps(data["context_reporting"])
     if "quarterly" in data:  # FR-05: her çekimde yeniden hesaplanır (yeniden düzenlemeler dahil)
         company.quarterly = dumps(data["quarterly"])
     session.commit()

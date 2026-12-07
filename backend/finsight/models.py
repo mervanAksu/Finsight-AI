@@ -55,6 +55,9 @@ class Company(Base):
     # xbrl.extract_quarterly çıktısı). financial_fact'e yazılmaz: 4. çeyrek ve son çeyrek
     # yıllık / TTM noktalarıyla aynı dönem sonunu paylaşır (uq_fact_period). NULL = v1.7 öncesi.
     quarterly: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # v1.16 (ön kayıt §7): bağlam kalemlerinin companyfacts geçmişinde hiç raporlanıp
+    # raporlanmadığı (JSON: metric → bool; xbrl.context_items_reported). NULL = v1.16 öncesi çekim.
+    context_reporting: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     filings: Mapped[list["Filing"]] = relationship(back_populates="company")
 

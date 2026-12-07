@@ -330,8 +330,9 @@ def compute_and_save_score(session: Session, company_id: int, *,
             f"{text_view.REASON_TEXT_VIEW_ERROR_PREFIX}: {safe_error(exc)[:200]}")
     started = time.perf_counter()
     try:
-        score["reliability"] = reliability.assess(score, ratios, facts, None, dynamic,
-                                                  company.get("sic"))
+        score["reliability"] = reliability.assess(
+            score, ratios, facts, None, dynamic, company.get("sic"), cik=company.get("cik"),
+            reported=company.get("context_reporting"))
     except Exception as exc:  # güvenilirlik ölçümü skoru kaydetmeyi engellemez
         log.warning("Skor güvenilirliği hesaplanamadı (şirket %s): %s", company_id,
                     type(exc).__name__, exc_info=True)

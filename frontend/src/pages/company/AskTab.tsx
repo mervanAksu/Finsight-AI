@@ -16,6 +16,7 @@ import { api } from "../../api";
 import { Panel, cx, errorHint, errorMessage, errorTitle } from "../../components/ui";
 import { fmtDate, fmtNumber, fmtPercent } from "../../format";
 import { sectionLabel, sectionShortLabel, serverReason, useI18n } from "../../i18n";
+import { isNotFound, showAbsenceNote } from "../../lib/askNotes";
 import type { AskResponse, AskSearched, AskSource } from "../../types";
 
 const MAX_LEN = 500;
@@ -226,7 +227,7 @@ function Answer({ response, turnId }: { response: AskResponse; turnId: number })
   }
   if (last < response.answer.length) parts.push(response.answer.slice(last));
 
-  const notFound = response.mode === "not_found" || !response.found;
+  const notFound = isNotFound(response);
 
   return (
     <div className={cx("msg msg-bot", notFound && "is-notfound")}>
@@ -267,6 +268,13 @@ function Answer({ response, turnId }: { response: AskResponse; turnId: number })
         </div>
       ) : (
         <p className={cx("answer", response.mode === "extractive" && "is-extractive")}>{parts}</p>
+      )}
+      {/* v1.15: yokluk iddiası yalnızca aranan pasajlar için geçerlidir; cevap metninin hemen altında. */}
+      {showAbsenceNote(response) && (
+        <p className="msg-note absence-note" role="note">
+          <LuInfo aria-hidden="true" />
+          <span>{t("ask.absenceNote")}</span>
+        </p>
       )}
       {notFound && response.searched && <SearchedScope searched={response.searched} prominent />}
       {response.sources.length > 0 && (

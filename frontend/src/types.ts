@@ -288,12 +288,55 @@ export interface ScoreReliability {
   computed_with: { weights_version: string; method_version: string } | null;
   /** v1.12: tanımlı kontrollerin tamamı, sabit sırayla; eski kayıtlarda yok. */
   checks?: ReliabilityCheck[] | null;
+  /** v1.16: sermaye yapısı bağlam göstergeleri (skoru değiştirmez); eski kayıtlarda yok. */
+  context?: CapitalContext | null;
+}
+/**
+ * v1.16 bağlam göstergesi. `value` hesaplanamazsa null ve `reason` Türkçe metin. `inputs` kanıt
+ * değerleridir (USD, ham sayı); dağıtım göstergesinde yıl başına dizi, eksik yıl null (0 değil).
+ */
+export interface CapitalContextIndicator {
+  key: string;
+  value: number | null;
+  unit: "ratio" | "times";
+  reason: string | null;
+  years?: ISODate[] | null;
+  /** `not_reported`: XBRL geçmişinde hiç raporlanmamış, 0 sayılan kalemler (ör. ["dividends_paid"]). */
+  inputs?: Record<string, number | null | Array<number | null> | string[]> | null;
+}
+/** v1.16: `reliability.context`. Eşikler ön kayıttan (Q20 0,276; dağıtım 1,0; karşılama 8,5). */
+export interface CapitalContext {
+  as_of_period: ISODate | null;
+  indicators: CapitalContextIndicator[];
+  thresholds: {
+    equity_to_assets_q20?: number | null;
+    distributions_to_equity?: number | null;
+    interest_coverage?: number | null;
+  } | null;
+  /** v1.16: son 3 mali yılın toplam net kârı (K2'nin ikinci koşulu için kanıt). */
+  cumulative_net_income_3y?: number | null;
+  /** Kullanılan 10-K başvuruları (accession, form, filed) ve kalem / dönem izlenebilirliği. */
+  sources?: Array<{
+    form: string;
+    accession_no: string;
+    filed?: ISODate | null;
+    filing_date?: ISODate | null;
+    url?: string | null;
+    items?: Array<{
+      metric: string;
+      period_end?: ISODate | null;
+      xbrl_tag?: string | null;
+      derived_from?: unknown;
+    }> | null;
+  }> | null;
 }
 /** v1.12: tanımlı uyarı kontrolünün durumu (`checks`); eski kayıtlarda alan yoktur. */
 export type ReliabilityCheckStatus = "triggered" | "clear" | "not_evaluated";
 export interface ReliabilityCheck {
   code: string;
   status: ReliabilityCheckStatus;
+  /** v1.16: yalnızca capital_return_low_equity `not_evaluated` iken; Türkçe, kapalı küme. */
+  reason?: string | null;
 }
 /** v1.9: eski sunucuda alan hiç yoktur (kart gösterilmez). */
 export interface ScoreReliabilityField {
@@ -580,6 +623,11 @@ export interface AskResponse {
   warning?: string | null;
   /** v1.13: aranan kapsam (bölümler, belgeler, parça sayısı); eski sunucuda yok. */
   searched?: AskSearched | null;
+  /**
+   * v1.15 (FR-10, NFR-07): gösterilen LLM cevabında yokluk iddiası ("bulunamadı", "not mentioned")
+   * varsa true; yalnızca aranan pasajlar için geçerli olduğunu belirten not gösterilir. Eski sunucuda yok.
+   */
+  absence_claim?: boolean;
 }
 
 /** v1.13 (FR-10, NFR-07): /ask yanıtında aranan bölümler ve belgeler. */

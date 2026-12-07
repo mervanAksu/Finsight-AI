@@ -8,6 +8,7 @@ import { DeltaBadge, EmptyState, ErrorCard, Figure, Panel, Segmented, SkeletonBl
 import { fmtMoneyShort, fmtMonthYear, fmtPercent, fmtPeriodHead } from "../../format";
 import { metricLabel, serverReason, useI18n } from "../../i18n";
 import type { Lang, MsgKey, TFunc } from "../../i18n";
+import { displayPeriods } from "../../lib/factPeriods";
 import { useAsync } from "../../lib/useAsync";
 import type { FactMetric, FactValue, FactsResponse, QuarterMetric, QuarterValue, QuartersResponse } from "../../types";
 
@@ -32,6 +33,13 @@ const GROUPS: Array<{ title: MsgKey; keys: string[] }> = [
     keys: ["total_assets", "current_assets", "current_liabilities", "total_liabilities", "stockholders_equity"],
   },
 ];
+
+/** Tabloda ve grafiklerde gösterilen kalemler; dönem sütunları yalnızca bunlardan kurulur. */
+const SHOWN_KEYS = new Set<string>([
+  ...FLOW_METRICS,
+  ...BALANCE.map((b) => b.key),
+  ...GROUPS.flatMap((g) => g.keys),
+]);
 
 function pointsFor(metric: FactMetric | undefined, periods: string[], latestPeriod: string | null) {
   if (!metric) return null;
@@ -105,10 +113,8 @@ function FinancialsView({
 }) {
   const { t } = useI18n();
   const metricMap = new Map(facts.metrics.map((m) => [m.metric, m]));
-  const periods = Array.from(new Set(facts.metrics.flatMap((m) => m.values.map((v) => v.period_end)))).sort();
-  const lastAnnual = periods[periods.length - 1] ?? "";
-  const latestPeriod =
-    facts.metrics.map((m) => m.latest?.period_end).find((p): p is string => !!p && p > lastAnnual) ?? null;
+  // v1.16: sütunlar yalnızca gösterilen kalemlerin dönemlerinden (bağlam kalemleri boş sütun açmasın).
+  const { periods, latestPeriod } = displayPeriods(facts.metrics, SHOWN_KEYS);
   const chartPeriods = latestPeriod ? [...periods, latestPeriod] : periods;
   const ttmIndex = latestPeriod ? periods.length : null;
 

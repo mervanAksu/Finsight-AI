@@ -24,6 +24,20 @@ Değişiklik gerekiyorsa önce bu dosya güncellenir.
 | current_liabilities | anlık | LiabilitiesCurrent | — |
 | total_liabilities | anlık | Liabilities | LiabilitiesAndStockholdersEquity − (StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest, yoksa StockholdersEquity) |
 | stockholders_equity | anlık | StockholdersEquity, StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest | — |
+| share_repurchases | süreli (yalnızca yıllık) | PaymentsForRepurchaseOfCommonStock, PaymentsForRepurchaseOfEquity | — |
+| dividends_paid | süreli (yalnızca yıllık) | PaymentsOfDividendsCommonStock, PaymentsOfDividends | — |
+| interest_expense | süreli (yalnızca yıllık) | InterestExpenseNonoperating, InterestExpense, InterestExpenseDebt | — |
+
+**Bağlam kalemleri (v1.16; ön kayıt `docs/dogrulama-plani-baglam.md` §2).** Son üç kalem
+yalnızca sermaye yapısı bağlam katmanı (`capital_context.py`, `reliability.context`) için
+okunur: her dönemde ön kayıttaki sırayla ilk bulunan etiket alınır (birincil etiket kuralı
+bu üç kalemde UYGULANMAZ), toplanmaz; geri alım ve temettüde eksi işaretli değer mutlak değere
+çevrilir (faiz gideri çevrilmez: ≤ 0 → karşılama `None`); TTM, çeyreklik seri ve dinamik görünüm üretilmez (`xbrl.CONTEXT_METRICS`,
+`xbrl.TTM_METRICS`). Skora, oranlara, `key_metrics`'e girmez. Nakit ödenen faiz
+(`InterestPaidNet`) kullanılmaz. Eksik yıl 0 değildir (gösterge `None`, neden "veri yok").
+İstisna (ön kayıt §7): geri alım veya temettü şirketin companyfacts geçmişinde **hiç**
+raporlanmamışsa (`xbrl.context_items_reported`, çekimde `company.context_reporting`'e yazılır)
+pencere boyunca 0 sayılır ve `inputs.not_reported` ile işaretlenir.
 
 - Yalnızca `form ∈ {10-K, 10-K/A}` kayıtları; süreli kalemde 330–400 gün; anlık kalemde `start` yok.
 - **Birincil etiket kuralı:** her kalem için birincil etiket, adaylar arasında en son

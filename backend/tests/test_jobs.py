@@ -115,7 +115,8 @@ def test_ingest_job_end_to_end_steps_progress_and_results(factory, monkeypatch, 
         assert [c["code"] for c in score["reliability"]["checks"]] == [
             "financial_sector", "low_coverage", "negative_equity_profitable",
             "nonoperating_gain", "nonoperating_loss", "high_accruals", "small_revenue_base",
-            "large_asset_change", "restated_data", "near_band_edge"]
+            "large_asset_change", "restated_data", "near_band_edge",
+            "capital_return_low_equity"]  # v1.16
         assert all(c["key"] != "text_tone" for c in score["components"])
         text_view = score["text_view"]
         assert text_view["status"] == "ok" and text_view["in_score"] is False

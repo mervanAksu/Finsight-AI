@@ -1,4 +1,4 @@
-# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12; v1.13; v1.14)
+# FinSight AI — API Sözleşmesi (v1, son ek v1.11; v1.12; v1.13; v1.14; v1.15; v1.16)
 
 Backend ile frontend arasındaki tek doğruluk kaynağıdır. Alan eklemek serbesttir; alan adı
 değiştirmek veya silmek bu dosya güncellenmeden yapılmaz.
@@ -533,6 +533,190 @@ en yakın bant sınırı, uyarı listesi (önem sırasıyla) ve "Nasıl ölçül
   aynıdır. Daha önce `"v2-2026-11-ttm"` ile kaydedilmiş skorlar olduğu gibi döner;
   `/compare` sürüm farkı notu mevcut kuralla gösterilir. Yeniden hesaplama:
   `python -m finsight.reliability`.
+
+## v1.16 — Sermaye yapısı bağlam katmanı ve `capital_return_low_equity` (yalnızca ekleme; skor aynı)
+
+Durum: **uygulandı (iki tur inceleme; 7 Aralık 2026)**. Tanımların ve eşiklerin tek kaynağı ön kayıttır:
+`docs/dogrulama-plani-baglam.md` (commit f1946eb; Q20 = 0,276, commit cd4676e). Bu bölüm
+yalnızca API şeklini ve arayüzü tanımlar. Ön kayıtla çelişen bir şey varsa ön kayıt geçerlidir.
+
+**Skor, ağırlıklar, eşikler, bant ve Monte Carlo değişmez.** Yöntem sürümü artmaz.
+
+### Yeni XBRL kalemleri (FR-03)
+
+`xbrl.METRICS`'e eklenir (yıllık, süreli kalemler; ön kayıt §2'deki okuma sırası, ilk bulunan
+alınır): `share_repurchases`, `dividends_paid`, `interest_expense`. Veritabanına diğer kalemler
+gibi kaydedilir ve `/facts`'te görünür. "Temel kalemler" ve Finansallar tablosunda
+**gösterilmez** (arayüz yalnızca bilinen anahtarları listeler). TTM ve çeyreklik seri üretilmez.
+Geri alım ve temettü değerleri negatif işaretli gelirse (bazı şirketler çıkışı eksi yazar) mutlak
+değer alınır. Faiz gideri mutlak değere çevrilmez: ≤ 0 ise `interest_coverage` `null` ("faiz
+gideri yok veya raporlanmadı").
+- "İlk bulunan": her mali yıl için ön kayıttaki sırayla ilk etiketin değeri alınır (diğer
+  kalemlerdeki "birincil etiket" kuralı bu üç kalemde uygulanmaz; toplama yok).
+- `/export.csv` (FR-16) bu üç kalemi de diğer kalemler gibi `section = "fact"` satırları olarak
+  içerir (kaynaklı ham değer: etiket, form, accession).
+
+Var olan şirketlerde yeni kalemler, şirket yeniden çekilince (`POST /ingest`, `analyze=false`
+yeterli) dolar. O zamana kadar göstergeler `None` + neden ("yeni kalemler için veriler yeniden
+çekilmeli") ve kontrol `not_evaluated` olur.
+
+### `/score.reliability.context` (yeni nesne; eski kayıtta yok)
+
+```jsonc
+{"context": {
+  "as_of_period": "2025-09-27",          // son yıllık (10-K) dönem sonu
+  "indicators": [
+    {"key": "equity_to_assets", "value": 0.214, "unit": "ratio", "reason": null,
+     "inputs": {"stockholders_equity": 7.4e10, "total_assets": 3.6e11}},
+    {"key": "shareholder_distributions_3y_to_equity", "value": 3.92, "unit": "times",
+     "reason": null, "years": ["2023-09-30", "2024-09-28", "2025-09-27"],
+     "inputs": {"share_repurchases": [7.7e10, 9.5e10, 9.0e10], "dividends_paid": [0, 0, 0],
+                "stockholders_equity": 7.4e10,
+                "not_reported": ["dividends_paid"]}},   // yalnızca varsa: geçmişte hiç raporlanmamış → 0 sayıldı (§7)
+    {"key": "interest_coverage", "value": 33.1, "unit": "times", "reason": null,
+     "inputs": {"operating_income": 1.2e11, "interest_expense": 3.6e9}}],
+  "thresholds": {"equity_to_assets_q20": 0.276, "distributions_to_equity": 1.0,
+                 "interest_coverage": 8.5},
+  "cumulative_net_income_3y": 2.9e11,   // K2 kanıtı: son 3 mali yıl net kâr toplamı (eksik yıl → null)
+  "sources": [{"form": "10-K", "accession_no": "…", "filed": "2025-10-31", "url": "…",
+               "items": [{"metric": "stockholders_equity", "period_end": "2025-09-27",
+                          "xbrl_tag": "us-gaap:StockholdersEquity", "derived_from": null}]}]}}
+```
+
+(Değerler örnektir.) Kurallar:
+- Her gösterge hesaplanamazsa `value: null`, `reason` Türkçe metin (NFR-07). "Sonsuz" yazılmaz.
+- `inputs` kanıt değerleridir (USD, ham sayı). Eksik yıl kalemi `null`'dır, 0 değildir.
+- Finansal sektörde (SIC 6000–6999) göstergeler yine hesaplanır ama kontrol `not_evaluated`
+  ("finansal sektörde değerlendirilmez") olur.
+
+### `checks` ve `caveats`
+
+- `CHECK_CODES` sonuna 11. kod eklenir: `capital_return_low_equity`. Sıra değişmez; eski 10 kod
+  aynı yerde.
+- Tetiklenince `caveats`'e şiddeti `"info"` olan kayıt eklenir. `message` ön kayıt §4'teki metin;
+  `evidence` üç gösterge değeri ve eşikler. `level` hesabına **katılmaz** (bilgi uyarısı skorun
+  güvenilirlik seviyesini düşürmez).
+- `not_evaluated` nedenleri: finansal sektör, gösterge girdisi eksik, özkaynak ≤ 0 (bu durum
+  `negative_equity_profitable` kapsamındadır).
+- `checks` içindeki 11. kayıt, `not_evaluated` iken ek alan `reason` (Türkçe, kapalı küme) taşır.
+  Kapalı küme (`capital_context.REASONS`): "veri yok", "yeni kalemler için veriler yeniden
+  çekilmeli", "faiz gideri yok veya raporlanmadı", "finansal sektörde değerlendirilmez",
+  "özkaynak negatif veya sıfır; oran anlamlı değil", "toplam varlık sıfır veya negatif; oran
+  anlamlı değil", "sektör kodu (SIC) yok" (SIC bilinmiyor; EN "no industry code (SIC)").
+  Diğer 10 kayıt `{code, status}` olarak kalır. Arayüz nedeni bu alandan okur, tahmin etmez.
+- `context.sources[]` öğesi: `{form, accession_no, filed, url, items: [{metric, period_end,
+  xbrl_tag, derived_from}]}` (kalem ve dönem izlenebilirliği, NFR-06). `context` ayrıca
+  `cumulative_net_income_3y` taşır (K2 koşulu için kanıt).
+- Kalemi şirketin XBRL geçmişinde hiç raporlanmamış temettü/geri alım, pencere boyunca 0 sayılır ve
+  `inputs` içinde `"not_reported": ["dividends_paid"]` gibi işaretlenir (ön kayıt §7 düzeltmesi).
+  Arayüz bunu "raporlanmamış (0 sayıldı)" diye gösterir.
+
+### Arayüz (TR / EN)
+
+- Güvenilirlik kartındaki kontrol listesi 11 kontrolü gösterir. Sayı metinde sabit yazılıysa
+  listeden türetilir.
+- Yeni kontrolün etiketi: "Düşük özkaynak hissedar dağıtımından mı?" / "Is low equity due to
+  shareholder payouts?". Tetiklenmişse açıklama ön kayıttaki mesaj (EN karşılığıyla).
+- Kartta katlanır küçük bir bölüm: "Sermaye yapısı bağlamı" / "Capital structure context". Üç
+  göstergenin değeri (veya "hesaplanamadı: neden"), yanında eşik ve sade dille ne anlama geldiği:
+  - Özkaynak / varlık: "Varlıkların ne kadarının özkaynakla finanse edildiği."
+  - Son 3 yıl hissedar dağıtımı / özkaynak: "Son üç yılda hisse geri alımı ve temettüyle
+    dağıtılan tutarın bugünkü özkaynağa oranı."
+  - Faiz karşılama: "Faaliyet kârının faiz giderini kaç kez karşıladığı."
+  - Altta tek cümle: "Bu göstergeler skoru değiştirmez; yalnızca kaldıraç sonucunu yorumlamaya
+    yardım eder."
+- Eşiklerin kaynağı (Damodaran, evren yüzdeliği) "Teknik ayrıntılar" altında düz metinle; dosya
+  yolu gösterilmez.
+
+### Kabul ölçütleri
+
+1. Birim testleri: her koşulun sınır değerleri (Q20 tam sınırda, dağıtım 1,0, karşılama 8,5),
+   `None` girdiler, eksik yıl, negatif işaretli nakit çıkışı, faiz gideri 0, finansal SIC 6800,
+   özkaynak ≤ 0, 3 yıl kümülatif net kâr ≤ 0.
+2. Skor ve güvenilirlik sonucu (toplam, aralık, bant kararlılığı, `level`) değişmez: mevcut
+   veritabanındaki şirketlerde `python -m finsight.reliability` öncesi/sonrası aynı toplamlar
+   (test veya rapor).
+3. `checks` 11 kod, sıra testli; eski kayıtlarda `context` yok, arayüz kırılmaz.
+4. Uygulamadan sonra veritabanındaki şirketlerde tetiklenen / `not_evaluated` olanlar raporlanır
+   (ön kayıt §6). Eşikler sonuca göre değiştirilmez.
+5. Arayüz TR/EN, ekran görüntüsü (tetiklenmiş, temiz, değerlendirilemedi; açık ve koyu tema).
+
+## v1.15 — Cevap içindeki yokluk iddialarının kapsamı (yalnızca ekleme)
+
+Durum: **uygulandı (7 Aralık 2026; iki bağımsız inceleme turu)**. Gerekçe: `docs/geri-bildirim-arastirma-raporu.md` §6.3 madde 3.
+v1.13 `found=false` cümlesini kapsamlı yaptı. Ama `found=true` bir LLM cevabı, cevabın bir kısmını
+verip başka bir kısmı için kendi sözleriyle yokluk iddiası ekleyebiliyor: "Kaynaklarda Çin'deki
+tesislere ilişkin bilgi bulunamadı." / "The filing does not mention a dividend policy." Bu
+cümleler atıfsız olsa da `_ALLOWED_UNCITED` izin listesinden geçiyor ve "raporun tamamında yok"
+gibi okunuyor. Oysa yalnızca Risk Faktörleri ve MD&A'dan soruya en yakın `top_k` pasaj arandı.
+
+### Karar: işaretle ve açıkla, LLM metnini yeniden yazma
+
+- LLM cümlesi yeniden yazılmaz. Konu bilgisini ("Çin'deki tesisler") ve cümle–atıf ilişkisini
+  bozma riski var. Sistem istemi de **değişmez** (M-03 ölçümü geçerli kalır; kural 4 SHA testi).
+- Son işlemde, kullanıcıya gösterilecek `answer` içinde yokluk iddiası taşıyan cümle varsa
+  yanıtta `absence_claim: true` döner. Arayüz cevap metninin hemen altında (kaynaklardan önce)
+  yerelleştirilmiş bir kapsam notu gösterir.
+
+### `/ask`: `absence_claim` (bool, her modda, her zaman var)
+
+- `true` yalnızca `found=true` VE `mode="llm"` VE gösterilen `answer`'ın (filtre sonrası) en az bir
+  cümlesi yokluk iddiası kalıbına uyuyorsa. `extractive` ve `not_found` modlarında her zaman
+  `false` (`not_found` cümlesi zaten kapsamlı).
+- Yokluk iddiası kalıbı (`rag._ABSENCE_CLAIM`, TR + EN, büyük/küçük harf duyarsız). Örnek
+  biçimler:
+  - TR: "bulunamadı / bulunmamaktadır / bulunmuyor", "yer almıyor / yer almamaktadır",
+    "bahsedilmiyor / bahsedilmemiş / bahsedilmemektedir", "değinilmiyor / değinilmemiş",
+    "belirtilmiyor / belirtilmemiş", "açıklanmıyor / açıklanmamış", "bilgi yok / bilgi
+    verilmemiş".
+  - EN: "not found", "not / n't (been) mentioned / disclosed / discussed / addressed / specified /
+    provided" (kısaltmalar dahil: isn't, aren't, wasn't, weren't, haven't been), "does not / do not /
+    did not (mention|contain|include|disclose|discuss|address|provide|specify|say)", "no
+    (information|mention|disclosure|details?|reference|indication)" (edat şartı yok), "none of the …
+    mention", "nothing in the … addresses", "is silent (on)", "could not find".
+  - TR ek biçimler: "bahsi geçmiyor / geçmemektedir", "bilgiye ulaşılamadı", "tespit edilemedi",
+    "mevcut değil(dir)", "-mış değildir", "bulunmaz", "yer almaz".
+  - "not merely / simply / just / only … but" kalıpları eşleşmez.
+  - Olumsuzluk taşımayan cümleler eşleşmez: "Şirket risklerini açıkladı.", "The company
+    disclosed …". "not only … but also" gibi kalıplar eşleşmez.
+- Değerlendirme filtre SONRASI `answer` üzerindedir. Atıfsız bir yokluk cümlesi yalnızca
+  `_ALLOWED_UNCITED` izin listesindeyse ("bulunamad", "not found", "does not contain|include|
+  mention") gösterilir. Atıfsız "yer almıyor / bahsedilmiyor / not disclosed" cümleleri v1.13'teki
+  gibi filtrede atılır; bunlar yalnızca atıflı hâlleriyle `absence_claim=true` üretir.
+- Raporun kendisindeki olgusal olumsuzluklar ("The company did not disclose …", "… bulunmamaktadır [1]")
+  de işaretlenir; not bu durumda da doğrudur (yokluk yine yalnızca aranan pasajlar için söylenmiştir).
+- **Değişmez kural:** `_ALLOWED_UNCITED` izin listesinin yokluk dallarına uyan (atıfsız
+  gösterilebilen) her cümle `has_absence_claim` ile `true` döner (test). Atıflı yokluk cümleleri
+  için kalıp en iyi çabadır; listede olmayan biçimler kaçabilir.
+- Olgusal SEC ifadeleri ("not found to be material", "not covered by insurance", "not provided
+  for") mümkün olduğunca eşleşmez.
+- Ölçüt yanlış pozitife eğilimlidir. Fazladan not göstermek zararsızdır; kaçırmak ise "raporda
+  yok" yanılgısını bırakır.
+
+### Arayüz (`AskTab`, TR / EN)
+
+`absence_claim === true` iken cevap metninin hemen altında (kaynak listesinden önce; cevaptan
+uzak kalmasın) sakin not (`role="note"`)
+(bilgi simgesi, ikincil metin rengi):
+
+- TR: "Cevaptaki "bulunamadı / yer almıyor" ifadeleri yalnızca aranan bölümlerde soruya en yakın
+  bulunan pasajlar için geçerlidir. Bilginin raporun başka bir bölümünde olmadığı anlamına gelmez."
+- EN: "Statements in this answer that something was "not found" or "not mentioned" apply only to
+  the passages closest to the question in the searched sections. They do not mean the information
+  is absent from other parts of the filing."
+- Alan yoksa (eski sunucu) not gösterilmez.
+
+### Kabul ölçütleri
+
+1. Kalıp TR ve EN örneklerinde (her biçimden en az biri) `true`; olumsuzluk taşımayan benzer
+   cümlelerde `false` (birim test).
+2. Sahte LLM: atıflı içerik + atıfsız "… bilgi bulunamadı." cümlesi → `found=true`, `mode="llm"`,
+   `absence_claim=true`, cümle `answer`'da aynen duruyor. Yokluk cümlesi yok → `false`.
+3. `extractive` ve `not_found` yanıtlarında (tavsiye niyetli `not_found` dahil) `false`; tavsiye
+   reddi + LLM cevabında yalnızca LLM kısmı değerlendirilir (ret cümlesi sayılmaz); filtre yokluk cümlesini attıysa
+   (gösterilmiyorsa) `false`.
+4. Sistem istemi değişmedi (mevcut SHA testi geçer). Mevcut RAG testlerinin hepsi geçer.
+5. Arayüz notu TR / EN, eski sunucuda yok; ekran görüntüsü.
 
 ## v1.14 — Yabancı özel ihraççı: açık "kapsam dışı" sonucu (yalnızca ekleme + bir davranış değişikliği)
 

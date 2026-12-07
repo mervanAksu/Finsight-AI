@@ -56,7 +56,47 @@ METRICS: dict[str, tuple[list[str], bool]] = {
         "StockholdersEquity",
         "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
     ], True),
+    # v1.16 bağlam kalemleri (ön kayıt docs/dogrulama-plani-baglam.md §2): yalnızca yıllık
+    # süreli; her dönemde ön kayıttaki okuma sırasıyla İLK BULUNAN etiket (birincil etiket kuralı
+    # uygulanmaz), toplanmaz. TTM / çeyreklik üretilmez (CONTEXT_METRICS); skor ve oranlara girmez.
+    "share_repurchases": ([
+        "PaymentsForRepurchaseOfCommonStock",
+        "PaymentsForRepurchaseOfEquity",
+    ], False),
+    "dividends_paid": ([
+        "PaymentsOfDividendsCommonStock",
+        "PaymentsOfDividends",
+    ], False),
+    "interest_expense": ([
+        "InterestExpenseNonoperating",
+        "InterestExpense",
+        "InterestExpenseDebt",
+    ], False),
 }
+
+# v1.16: yalnızca yıllık okunan bağlam kalemleri. TTM'leri hesaplanmaz, dinamik görünüme
+# (skor / oran / key_metrics) girmez.
+CONTEXT_METRICS = ("share_repurchases", "dividends_paid", "interest_expense")
+# Nakit çıkışı (geri alım, temettü) bazı şirketlerce eksi yazılır → mutlak değer (sözleşme v1.16).
+# Faiz gideri DEĞİL: negatif faiz gideri ön kayıt §3 gereği "≤ 0 → None" kuralına girer.
+ABSOLUTE_VALUE_METRICS = frozenset({"share_repurchases", "dividends_paid"})
+# Ön kayıt §2: bu kalemlerde her dönem için okuma sırasıyla ilk bulunan etiket alınır.
+FIRST_FOUND_METRICS = frozenset(CONTEXT_METRICS)
+# TTM ve dinamik görünüm (build_dynamic) kalemleri: v1.16 öncesi METRICS ile aynı küme ve sıra.
+TTM_METRICS = tuple(m for m in METRICS if m not in CONTEXT_METRICS)
+
+
+def context_items_reported(companyfacts: dict) -> dict[str, bool]:
+    """v1.16 (ön kayıt §7 düzeltmesi): bağlam kalemi şirketin companyfacts geçmişinde HİÇ
+    raporlanmış mı? Kalemin etiketlerinden herhangi birinde, herhangi bir form / dönem / birimde
+    en az bir olgu varsa True. Veritabanı yalnızca son yılları sakladığı için bu bilgi çekim
+    anında hesaplanıp şirket kaydında tutulur ("hiç raporlanmamış" ile "bu yıl eksik" ayrımı)."""
+    us_gaap = (companyfacts or {}).get("facts", {}).get("us-gaap", {})
+    out = {}
+    for metric in CONTEXT_METRICS:
+        out[metric] = any(facts for tag in METRICS[metric][0]
+                          for facts in (us_gaap.get(tag, {}).get("units") or {}).values())
+    return out
 
 METRIC_LABELS: dict[str, str] = {
     "revenue": "Gelir",
@@ -71,6 +111,9 @@ METRIC_LABELS: dict[str, str] = {
     "current_liabilities": "Kısa vadeli yükümlülükler",
     "total_liabilities": "Toplam yükümlülükler",
     "stockholders_equity": "Özkaynak",
+    "share_repurchases": "Hisse geri alımı",
+    "dividends_paid": "Ödenen temettü",
+    "interest_expense": "Faiz gideri",
 }
 
 DERIVED_TAG = "derived"
@@ -118,15 +161,18 @@ def _tag_order(per_tag: list[tuple[str, list[dict]]]) -> list[str]:
 
 
 def _extract_tags(companyfacts: dict, metric: str, tags: list[str], is_instant: bool,
-                  unit: str = "USD") -> list[dict]:
+                  unit: str = "USD", *, primary_rule: bool = True) -> list[dict]:
     """Verilen öncelik sıralı etiketlerden tüm yıllık dönemleri, eskiden yeniye döndürür.
 
     Etiket sırası `_tag_order` ile belirlenir (birincil etiket önce); aynı dönemde sırası
-    önde olan etiket, aynı etikette en son `filed` kazanır.
+    önde olan etiket, aynı etikette en son `filed` kazanır. primary_rule=False (v1.16 bağlam
+    kalemleri, ön kayıt §2): birincil etiket kuralı uygulanmaz, her dönemde verilen sıradaki
+    ilk bulunan etiket alınır.
     """
     us_gaap = companyfacts.get("facts", {}).get("us-gaap", {})
     per_tag = [(tag, _valid_annual_facts(us_gaap, tag, is_instant, unit)) for tag in tags]
-    rank = {tag: i for i, tag in enumerate(_tag_order(per_tag))}
+    order = _tag_order(per_tag) if primary_rule else [t for t, facts in per_tag if facts]
+    rank = {tag: i for i, tag in enumerate(order)}
 
     chosen: dict[tuple, dict] = {}  # (start, end) -> seçilen kayıt
     for tag, facts in per_tag:
@@ -177,7 +223,12 @@ def extract_annual(companyfacts: dict, metric: str, years: int = 3, unit: str = 
     if metric not in METRICS:
         raise KeyError(f"Bilinmeyen kalem: {metric}")
     tags, is_instant = METRICS[metric]
-    series = _extract_tags(companyfacts, metric, tags, is_instant, unit)
+    series = _extract_tags(companyfacts, metric, tags, is_instant, unit,
+                           primary_rule=metric not in FIRST_FOUND_METRICS)
+    if metric in ABSOLUTE_VALUE_METRICS:  # v1.16: eksi işaretli nakit çıkışı → mutlak değer
+        for item in series:
+            if isinstance(item["value"], (int, float)):
+                item["value"] = abs(item["value"])
     return series[-years:] if years else series
 
 
@@ -642,7 +693,8 @@ def extract_ttm(companyfacts: dict, annual: dict[str, list[dict]] | None = None,
     us_gaap = companyfacts.get("facts", {}).get("us-gaap", {})
     out: dict[str, list[dict]] = {}
     reasons: dict[str, str] = {}
-    for metric, (tags, is_instant) in METRICS.items():
+    for metric in TTM_METRICS:  # v1.16 bağlam kalemlerinin TTM'si üretilmez
+        tags, is_instant = METRICS[metric]
         # TTM yalnızca yıllık serinin birincil etiketinden üretilir: A ile YTD parçaları aynı
         # tanımlı olmalı; başka etikete geçilmez (inceleme kararı).
         primary = annual_primary_tag(us_gaap, tags, is_instant, unit)
@@ -734,7 +786,7 @@ def build_dynamic(annual: dict[str, list[dict]], ttm: dict[str, list[dict]] | No
 
     latest: dict[str, dict | None] = {}
     prior: dict[str, dict | None] = {}
-    for metric in METRICS:
+    for metric in TTM_METRICS:  # v1.16 bağlam kalemleri dinamik görünüme girmez
         series = sorted(annual.get(metric) or [], key=lambda i: i["period_end"])
         a_last = series[-1] if series else None
         # v1.9.1 (NFR-06): yıllık geri düşüş yalnızca son mali yılın (E_A) değeriyle yapılır;

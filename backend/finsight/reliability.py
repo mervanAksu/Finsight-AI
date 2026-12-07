@@ -10,9 +10,12 @@ Soru: "Bu puanın güvenilirliği nasıl test edildi, hangi koşullarda yanılt�
   Bu aralık istatistiksel güven aralığı DEĞİLDİR; yalnızca ağırlık / eşik seçiminin etkisidir.
 - **Paket D — yanıltıcı olabilecek koşullar (``caveats``).** Skorun dayandığı dönem (TTM varsa
   TTM) için kural tabanlı uyarılar; her biri kanıt değerleri ve mümkünse kaynak başvuruyla döner.
-- **Kontrol listesi (``checks``, sözleşme v1.12).** Tanımlı 10 kontrolün tamamı sabit sırayla
+- **Kontrol listesi (``checks``, sözleşme v1.12).** Tanımlı kontrollerin tamamı sabit sırayla
   ``triggered | clear | not_evaluated`` durumuyla döner; girdisi olmayan veya dönemi skorla
   eşleşmeyen kural artık sessizce atlanmaz, ``not_evaluated`` olarak görünür.
+- **Sermaye yapısı bağlamı (``context``, sözleşme v1.16).** 11. kontrol
+  ``capital_return_low_equity`` (şiddet ``info``; ``level``'a katılmaz) ve üç bağlam göstergesi
+  (``capital_context`` modülü; ön kayıt ``docs/dogrulama-plani-baglam.md``). Skoru değiştirmez.
 
 v3 (sözleşme v1.12, Model C): Monte Carlo yalnızca 5 finansal bileşen üzerinde çalışır (metin
 tonu ve risk değişimi skora girmez); bu yüzden ``fallback_tone_model`` uyarısı üretilmez (duygu
@@ -53,6 +56,7 @@ from .scoring import (
     band,
     compute_score,
 )
+from . import capital_context
 from .ratios import MATCH_TOLERANCE_DAYS
 from .xbrl import _materially_restated, build_dynamic
 
@@ -81,7 +85,8 @@ SEVERITY_ORDER = {"high": 0, "medium": 1, "info": 2}
 # Sözleşme v1.12 ``checks``: tanımlı uyarı kontrolleri, sabit sırayla.
 CHECK_CODES = ("financial_sector", "low_coverage", "negative_equity_profitable",
                "nonoperating_gain", "nonoperating_loss", "high_accruals", "small_revenue_base",
-               "large_asset_change", "restated_data", "near_band_edge")
+               "large_asset_change", "restated_data", "near_band_edge",
+               capital_context.CHECK_CODE)  # v1.16: 11. kod sona eklendi, sıra değişmez
 TRIGGERED, CLEAR, NOT_EVALUATED = "triggered", "clear", "not_evaluated"
 # restated_data için bakılan temel kalemler (skorun oranları ve büyüme göstergeleri).
 CORE_METRICS = ("revenue", "net_income", "operating_income", "operating_cash_flow", "capex",
@@ -313,7 +318,8 @@ def _has_sic(sic) -> bool:
 
 
 def evaluate(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
-             dynamic: dict | None, sic=None) -> tuple[list[dict], list[dict]]:
+             dynamic: dict | None, sic=None, *, context: dict | None = None, cik=None,
+             reported: dict | None = None) -> tuple[list[dict], list[dict]]:
     """Paket D kuralları: (``caveats``, ``checks``).
 
     ``caveats``: tetiklenen uyarılar, önem sırasıyla (high → medium → info), kural sırası
@@ -321,7 +327,12 @@ def evaluate(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
     ``triggered | clear | not_evaluated`` (sözleşme v1.12). Kalem erişimi skorla aynıdır
     (``scoring._FactView``: TTM varsa TTM, ±7 gün); girdisi olmayan veya dönemi skorun dönemiyle
     eşleşmeyen kural ``not_evaluated`` olur. ``text_signals`` v3'te kullanılmaz (ton skora
-    girmez; ``fallback_tone_model`` üretilmez), eski çağıranlarla uyum için kabul edilir."""
+    girmez; ``fallback_tone_model`` üretilmez), eski çağıranlarla uyum için kabul edilir.
+
+    v1.16: ``capital_return_low_equity`` yıllık (10-K) bağlam göstergeleriyle değerlendirilir
+    (``context``: ``capital_context.build_context(facts, cik, reported)``; verilmezse burada
+    aynı parametrelerle kurulur, ``assess`` ile tutarlı).
+    ``not_evaluated`` ise check kaydında ek ``reason`` alanı bulunur."""
     del text_signals
     facts = facts or {}
     if dynamic is None:
@@ -509,20 +520,37 @@ def evaluate(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
             "değişiklik bandı değiştirebilir.",
             {"total": total, **edge}, score_source))
 
+    # capital_return_low_equity (v1.16, ön kayıt §4): bilgi uyarısı, level'a katılmaz.
+    if context is None:
+        context = capital_context.build_context(facts, cik, reported)
+    cap = capital_context.evaluate_check(context, sic)
+    status[capital_context.CHECK_CODE] = cap["status"]
+    if cap["status"] == TRIGGERED:
+        out.append(_caveat(capital_context.CHECK_CODE, capital_context.SEVERITY,
+                           capital_context.MESSAGE, capital_context.caveat_evidence(context),
+                           capital_context.caveat_source(context)))
+
     out.sort(key=lambda c: SEVERITY_ORDER[c["severity"]])  # kararlı sıralama
-    return out, [{"code": code, "status": status[code]} for code in CHECK_CODES]
+    check_list = [{"code": code, "status": status[code]} for code in CHECK_CODES]
+    if cap["status"] == NOT_EVALUATED:
+        check_list[-1]["reason"] = cap["reason"]
+    return out, check_list
 
 
 def caveats(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
-            dynamic: dict | None, sic=None) -> list[dict]:
+            dynamic: dict | None, sic=None, *, cik=None,
+            reported: dict | None = None) -> list[dict]:
     """Sözleşme v1.9 Paket D: tetiklenen uyarılar (``evaluate``'in ilk öğesi)."""
-    return evaluate(score, ratios, facts, text_signals, dynamic, sic)[0]
+    return evaluate(score, ratios, facts, text_signals, dynamic, sic, cik=cik,
+                    reported=reported)[0]
 
 
 def checks(score: dict, ratios: dict, facts: dict, text_signals: dict | None,
-           dynamic: dict | None, sic=None) -> list[dict]:
-    """Sözleşme v1.12 ``checks``: 10 kontrolün durumu, sabit sırayla."""
-    return evaluate(score, ratios, facts, text_signals, dynamic, sic)[1]
+           dynamic: dict | None, sic=None, *, cik=None,
+           reported: dict | None = None) -> list[dict]:
+    """Sözleşme v1.12 ``checks`` (v1.16: 11 kontrol): her kontrolün durumu, sabit sırayla."""
+    return evaluate(score, ratios, facts, text_signals, dynamic, sic, cik=cik,
+                    reported=reported)[1]
 
 
 # --------------------------------------------------------------------------- seviye ve özet
@@ -570,10 +598,19 @@ def _explanation(samples: int, valid: int, interval: dict | None, base_band: str
     medium = sum(c["severity"] == "medium" for c in caveat_list)
     info = len(caveat_list) - high - medium
     if check_list is not None:
-        skipped = sum(c["status"] == NOT_EVALUATED for c in check_list)
-        parts.append(f"Tanımlı uyarı kontrolleri: {len(check_list)} kontrolden "
-                     f"{len(caveat_list)} tetiklendi (yüksek {high}, orta {medium}, bilgi "
-                     f"{info}); {skipped} kontrol veri yetersizliğinden değerlendirilemedi.")
+        # v1.16: kapsam dışı (finansal sektör / özkaynak ≤ 0) olan bağlam kontrolü veri
+        # yetersizliği sayılmaz, ayrı belirtilir.
+        out_of_scope = sum(c["status"] == NOT_EVALUATED
+                           and c.get("reason") in capital_context.OUT_OF_SCOPE_REASONS
+                           for c in check_list)
+        skipped = sum(c["status"] == NOT_EVALUATED for c in check_list) - out_of_scope
+        text = (f"Tanımlı uyarı kontrolleri: {len(check_list)} kontrolden "
+                f"{len(caveat_list)} tetiklendi (yüksek {high}, orta {medium}, bilgi "
+                f"{info}); {skipped} kontrol veri yetersizliğinden değerlendirilemedi")
+        if out_of_scope:
+            text += (f"; {out_of_scope} kontrol kapsam dışı olduğu için (finansal sektör veya "
+                     "sıfır / negatif özkaynak) uygulanmadı")
+        parts.append(text + ".")
     else:
         parts.append(f"Yanıltıcı olabilecek koşul: {len(caveat_list)} uyarı (yüksek {high}, "
                      f"orta {medium}, bilgi {info}).")
@@ -583,12 +620,14 @@ def _explanation(samples: int, valid: int, interval: dict | None, base_band: str
 
 def assess(score: dict | None, ratios: dict, facts: dict, text_signals: dict | None,
            dynamic: dict | None = None, sic=None, *, samples: int = SAMPLES,
-           seed: int = SEED) -> dict:
+           seed: int = SEED, cik=None, reported: dict | None = None) -> dict:
     """Skorun güvenilirliği (sözleşme v1.9 ``reliability``; v1.12 ``checks``). Saf ve
     deterministiktir.
 
     score: ``compute_score`` çıktısı (aynı ratios / facts / dynamic ile). ``text_signals`` v3'te
     skoru etkilemez (uyum için kabul edilir). Toplam None ise ``unavailable``.
+    ``cik`` (v1.16, isteğe bağlı) yalnızca ``context.sources[].url`` için kullanılır.
+    ``reported`` (v1.16, ön kayıt §7): ``xbrl.context_items_reported`` çıktısı (şirket kaydı).
     """
     if not score:
         return unavailable(REASON_NO_SCORE, samples=samples, seed=seed)
@@ -612,7 +651,9 @@ def assess(score: dict | None, ratios: dict, facts: dict, text_signals: dict | N
     else:  # tüm örneklerde kullanılan ağırlık < 50 (yalnızca sınırdaki kapsamda olası)
         interval, distribution, stability, raw_stability = None, None, None, None
 
-    caveat_list, check_list = evaluate(score, ratios, facts, text_signals, dynamic, sic)
+    context = capital_context.build_context(facts, cik, reported)
+    caveat_list, check_list = evaluate(score, ratios, facts, text_signals, dynamic, sic,
+                                       context=context, cik=cik, reported=reported)
     saturated, used = indicator_usage(score)
     coverage = _num(score.get("coverage"))
     return {
@@ -630,6 +671,7 @@ def assess(score: dict | None, ratios: dict, facts: dict, text_signals: dict | N
         "explanation": _explanation(samples, len(valid), interval, base_band, stability,
                                     caveat_list, check_list),
         "computed_with": {"weights_version": WEIGHTS_VERSION, "method_version": METHOD_VERSION},
+        "context": capital_context.public_context(context),  # v1.16; eski kayıtlarda yok
     }
 
 

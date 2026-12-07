@@ -3,6 +3,7 @@
 // için İngilizce etiketler aşağıdaki eşlemelerden okunur.
 import { createContext, useContext } from "react";
 import { fmtNumber, fmtPercent, fmtSignedPercent } from "./format";
+import { countNotEvaluated } from "./lib/capitalContext";
 
 export type Lang = "tr" | "en";
 
@@ -178,9 +179,14 @@ const tr = {
   "rel.distribution": "Örneklerin bantlara dağılımı",
   "rel.distributionLabel": "Bant dağılımı: {list}",
   "rel.caveats": "Tanımlı uyarı kontrolleri",
-  "rel.noCaveats": "Tanımlı {n} kontrolün hiçbiri tetiklenmedi ({m} kontrol veri yetersizliğinden değerlendirilemedi). Bu, skorun yanıltıcı olamayacağı anlamına gelmez: sektör, değerleme ve iş modeli farkları kontrol edilmez.",
+  "rel.noCaveats": "Tanımlı {n} kontrolün hiçbiri tetiklenmedi ({detail}). Bu, skorun yanıltıcı olamayacağı anlamına gelmez: sektör, değerleme ve iş modeli farkları kontrol edilmez.",
   "rel.noCaveatsLegacy": "Yanıltıcı olabilecek koşul saptanmadı.",
+  "rel.noCaveatsSkipped": "{m} kontrol veri yetersizliğinden değerlendirilemedi",
+  "rel.noCaveatsScope": "{o} kontrol kapsam dışı olduğu için uygulanmadı: finansal sektör veya sıfır / negatif özkaynak",
+  "rel.infoNote": "Bilgi uyarısıdır; kararlılık ve kapsam seviyesini etkilemez.",
   "rel.checks": "Kontrol listesi ({n} kontrol: {k} tetiklendi, {s} değerlendirilemedi)",
+  "rel.checksScope": "Kontrol listesi ({n} kontrol: {k} tetiklendi, {s} değerlendirilemedi, {o} kapsam dışı)",
+  "rel.check.out_of_scope": "Kapsam dışı",
   "rel.checksLabel": "Tanımlı uyarı kontrolleri ve durumları",
   "rel.check.triggered": "Tetiklendi",
   "rel.check.clear": "Temiz",
@@ -199,6 +205,51 @@ const tr = {
   "rel.unavailableTitle": "Güvenilirlik ölçümü yok",
   "rel.unavailableDefault": "Bu skor için güvenilirlik ölçümü bulunmuyor.",
   "rel.openEdgar": "{form} başvurusunu EDGAR'da aç",
+  // v1.16 sermaye yapısı bağlam katmanı (skoru değiştirmez)
+  "ctx.title": "Sermaye yapısı bağlamı",
+  "ctx.lead": "Kaldıraç sonucunu yorumlamak için üç ek gösterge. Dayanak: son yıllık rapor (10-K), dönem sonu {date}.",
+  "ctx.leadNoDate": "Kaldıraç sonucunu yorumlamak için üç ek gösterge. Dayanak: yıllık raporlar (10-K).",
+  "ctx.ind.equity_to_assets": "Özkaynak / varlık",
+  "ctx.ind.shareholder_distributions_3y_to_equity": "Son 3 yıl hissedar dağıtımı / özkaynak",
+  "ctx.ind.interest_coverage": "Faiz karşılama",
+  "ctx.desc.equity_to_assets": "Varlıkların ne kadarının özkaynakla finanse edildiği.",
+  "ctx.desc.shareholder_distributions_3y_to_equity":
+    "Son üç yılda hisse geri alımı ve temettüyle dağıtılan tutarın bugünkü özkaynağa oranı.",
+  "ctx.desc.interest_coverage": "Faaliyet kârının faiz giderini kaç kez karşıladığı.",
+  "ctx.threshold": "Eşik {op} {t}",
+  "ctx.meets": "koşul sağlanıyor",
+  "ctx.notMeets": "koşul sağlanmıyor",
+  "ctx.na": "Hesaplanamadı",
+  "ctx.naReason": "Hesaplanamadı: {reason}",
+  "ctx.rule":
+    "Kontrol, üç koşul birlikte sağlandığında ve son üç yılın toplam net kârı pozitif olduğunda tetiklenir.",
+  "ctx.status": "Kontrolün durumu: {status}.",
+  "ctx.cause.missing_inputs": "Göstergelerden en az biri hesaplanamadığı için kontrol değerlendirilemedi.",
+  "ctx.cause.nonpositive_equity":
+    "Özkaynak sıfır veya negatif olduğu için bu kontrol değerlendirilmedi; bu durum özkaynağın sıfır veya negatif olduğu ayrı kontrolde ele alınır.",
+  "ctx.cause.financial_sector":
+    "Bu kontrol finansal sektördeki şirketlerde (SIC 6000–6999) değerlendirilmez; göstergeler yalnızca bilgi için gösteriliyor.",
+  "ctx.footer": "Bu göstergeler skoru değiştirmez; yalnızca kaldıraç sonucunu yorumlamaya yardım eder.",
+  "ctx.in.stockholders_equity": "Özkaynak",
+  "ctx.in.total_assets": "Toplam varlık",
+  "ctx.in.share_repurchases": "Hisse geri alımı",
+  "ctx.in.dividends_paid": "Ödenen temettü",
+  "ctx.in.operating_income": "Faaliyet kârı",
+  "ctx.in.interest_expense": "Faiz gideri",
+  "ctx.in.net_income": "Net kâr",
+  "ctx.notReported": "raporlanmamış (0 sayıldı)",
+  "ctx.cumNetIncome": "Son 3 yıl toplam net kâr {v}",
+  "ctx.reason": "Neden: {reason}.",
+  "ctx.inSum": "{label} ({n} yıl toplamı) {v}",
+  "ctx.years": "Yıllar: {list}",
+  "ctx.tech": "Teknik ayrıntılar",
+  "ctx.techThresholds":
+    "Faiz karşılama eşiği {cov}: Damodaran (Ocak 2026) büyük şirketler için sentetik kredi notu tablosunda en yüksek notun alt sınırı. Özkaynak / varlık eşiği {eta}: 2016–2023 mali yıllarında 130 finansal olmayan şirketin 694 firma-yılı gözleminde 20. yüzdelik. Dağıtım eşiği {dist}: dağıtılan tutarın bugünkü özkaynağı aşması.",
+  "ctx.netIncomeNotPositive": "3 yıllık net kâr şartı sağlanmıyor",
+  "ctx.netIncomeUnknown": "3 yıllık net kâr bilinmiyor; koşul belirsiz",
+  "ctx.derived": "türetilmiş ({list})",
+  "ctx.sicRange": "SIC 6000–6999",
+  "ctx.sources": "Kullanılan yıllık raporlar",
   "overview.keyMetrics": "Temel kalemler",
   "overview.toneTitle": "Metin tonu",
   "overview.mdnaTone": "MD&A net tonu",
@@ -558,6 +609,8 @@ const tr = {
   "ask.searchedDocs": "Aranan belgeler",
   "ask.searchedMore": "+{n} belge daha",
   "ask.searchedChunks": "{n} parça arasında soruya en yakın {k} parça",
+  "ask.absenceNote":
+    "Cevaptaki “bulunamadı / yer almıyor” ifadeleri yalnızca aranan bölümlerde soruya en yakın bulunan pasajlar için geçerlidir. Bilginin raporun başka bir bölümünde olmadığı anlamına gelmez.",
   // v1.13 (FR-15): iş aşamaları
   "ingest.stagesLabel": "Analiz aşamaları",
   "ingest.stage.sec_fetch": "SEC verisi",
@@ -747,9 +800,14 @@ const en: Record<MsgKey, string> = {
   "rel.distribution": "Distribution of samples across bands",
   "rel.distributionLabel": "Band distribution: {list}",
   "rel.caveats": "Defined warning checks",
-  "rel.noCaveats": "None of the {n} defined checks was triggered ({m} could not be evaluated for lack of data). This does not mean the score cannot mislead: sector, valuation and business-model differences are not checked.",
+  "rel.noCaveats": "None of the {n} defined checks was triggered ({detail}). This does not mean the score cannot mislead: sector, valuation and business-model differences are not checked.",
   "rel.noCaveatsLegacy": "No potentially misleading condition detected.",
+  "rel.noCaveatsSkipped": "{m} could not be evaluated for lack of data",
+  "rel.noCaveatsScope": "{o} not applied because out of scope: financial sector or zero / negative equity",
+  "rel.infoNote": "Informational caveat; it does not change the stability and coverage level.",
   "rel.checks": "Checklist ({n} checks: {k} triggered, {s} not evaluated)",
+  "rel.checksScope": "Checklist ({n} checks: {k} triggered, {s} not evaluated, {o} out of scope)",
+  "rel.check.out_of_scope": "Out of scope",
   "rel.checksLabel": "Defined warning checks and their status",
   "rel.check.triggered": "Triggered",
   "rel.check.clear": "Clear",
@@ -768,6 +826,51 @@ const en: Record<MsgKey, string> = {
   "rel.unavailableTitle": "No reliability measurement",
   "rel.unavailableDefault": "No reliability measurement is available for this score.",
   "rel.openEdgar": "Open the {form} filing on EDGAR",
+  // v1.16 capital structure context (does not change the score)
+  "ctx.title": "Capital structure context",
+  "ctx.lead": "Three additional indicators to help interpret the leverage result. Basis: latest annual report (10-K), period ending {date}.",
+  "ctx.leadNoDate": "Three additional indicators to help interpret the leverage result. Basis: annual reports (10-K).",
+  "ctx.ind.equity_to_assets": "Equity / assets",
+  "ctx.ind.shareholder_distributions_3y_to_equity": "Shareholder payouts over 3 years / equity",
+  "ctx.ind.interest_coverage": "Interest coverage",
+  "ctx.desc.equity_to_assets": "How much of the assets is financed by stockholders' equity.",
+  "ctx.desc.shareholder_distributions_3y_to_equity":
+    "Amount paid out through share buybacks and dividends over the last three years, relative to current equity.",
+  "ctx.desc.interest_coverage": "How many times operating income covers interest expense.",
+  "ctx.threshold": "Threshold {op} {t}",
+  "ctx.meets": "condition met",
+  "ctx.notMeets": "condition not met",
+  "ctx.na": "Could not be computed",
+  "ctx.naReason": "Could not be computed: {reason}",
+  "ctx.rule":
+    "The check is triggered when all three conditions hold and cumulative net income over the last three years is positive.",
+  "ctx.status": "Check status: {status}.",
+  "ctx.cause.missing_inputs": "The check could not be evaluated because at least one indicator could not be computed.",
+  "ctx.cause.nonpositive_equity":
+    "This check was not evaluated because equity is zero or negative; that case is covered by the separate zero-or-negative equity check.",
+  "ctx.cause.financial_sector":
+    "This check is not evaluated for financial-sector companies (SIC 6000–6999); the indicators are shown for information only.",
+  "ctx.footer": "These indicators do not change the score; they only help interpret the leverage result.",
+  "ctx.in.stockholders_equity": "Equity",
+  "ctx.in.total_assets": "Total assets",
+  "ctx.in.share_repurchases": "Share buybacks",
+  "ctx.in.dividends_paid": "Dividends paid",
+  "ctx.in.operating_income": "Operating income",
+  "ctx.in.interest_expense": "Interest expense",
+  "ctx.in.net_income": "Net income",
+  "ctx.notReported": "not reported (counted as 0)",
+  "ctx.cumNetIncome": "3-year cumulative net income {v}",
+  "ctx.reason": "Reason: {reason}.",
+  "ctx.inSum": "{label} ({n}-year total) {v}",
+  "ctx.years": "Years: {list}",
+  "ctx.tech": "Technical details",
+  "ctx.techThresholds":
+    "Interest coverage threshold {cov}: the lower bound of the highest rating in Damodaran's (January 2026) synthetic credit rating table for large companies. Equity / assets threshold {eta}: the 20th percentile across 694 firm-year observations of 130 non-financial companies, fiscal years 2016–2023. Payout threshold {dist}: the amount paid out exceeds current equity.",
+  "ctx.netIncomeNotPositive": "3-year net income condition not met",
+  "ctx.netIncomeUnknown": "3-year net income unknown; condition undetermined",
+  "ctx.derived": "derived ({list})",
+  "ctx.sicRange": "SIC 6000–6999",
+  "ctx.sources": "Annual reports used",
   "overview.keyMetrics": "Key figures",
   "overview.toneTitle": "Text tone",
   "overview.mdnaTone": "MD&A net tone",
@@ -1125,6 +1228,8 @@ const en: Record<MsgKey, string> = {
   "ask.searchedDocs": "Searched filings",
   "ask.searchedMore": "+{n} more filings",
   "ask.searchedChunks": "the {k} passages closest to the question out of {n}",
+  "ask.absenceNote":
+    "Statements in this answer that something was “not found” or “not mentioned” apply only to the passages closest to the question in the searched sections. They do not mean the information is absent from other parts of the filing.",
   "ingest.stagesLabel": "Analysis stages",
   "ingest.stage.sec_fetch": "SEC data",
   "ingest.stage.financials": "Financials",
@@ -1415,6 +1520,12 @@ export function caveatMessage(
         "Some items used by the score were later restated; the most recently reported value was used and the " +
         "originally reported value is shown in the evidence."
       );
+    case "capital_return_low_equity":
+      // v1.16, ön kayıt §4 mesajının karşılığı (sayı içermez).
+      return (
+        "Low equity may stem from share buybacks and dividend payments. Because interest coverage is high, " +
+        "the leverage indicators may not signal difficulty in servicing debt in this case."
+      );
     case "near_band_edge": {
       const total = evNum(ev, "total");
       const edge = evNum(ev, "edge");
@@ -1464,6 +1575,13 @@ const SERVER_TEXT_EN: Record<string, string> = {
   "önceki yılın aynı YTD dönemi yok": "no matching YTD period in the prior year",
   "10-Q bilanço değeri yok": "no 10-Q balance sheet value",
   "yıllık veri yok": "no annual data",
+  // v1.16 sermaye yapısı bağlam göstergeleri (reliability.context.indicators[].reason). Türkçe
+  // metinler sözleşme ve ön kayıttaki ifadelerdir; backend sabitleriyle birebir tutulur.
+  "yeni kalemler için veriler yeniden çekilmeli": "the data must be fetched again for the new items",
+  "faiz gideri yok veya raporlanmadı": "no interest expense, or it was not reported",
+  "finansal sektörde değerlendirilmez": "not evaluated in the financial sector",
+  "toplam varlık sıfır veya negatif; oran anlamlı değil": "total assets are zero or negative; ratio not meaningful",
+  "sektör kodu (SIC) yok": "no industry code (SIC)",
   "son 10-K'dan sonra yayımlanmış 10-Q verisi yok": "no 10-Q data published after the latest 10-K",
   "TTM parçaları eksik": "TTM components are missing",
   // xbrl.py (çeyreklik)
@@ -1782,7 +1900,7 @@ export function reliabilityExplanation(
     interval: { low: number; high: number; level: number } | null;
     band_stability: number | null;
     caveats: Array<{ severity: string }>;
-    checks?: Array<{ status: string }> | null;
+    checks?: Array<{ status: string; reason?: string | null }> | null;
   },
   baseBand: string | null,
 ): string | null {
@@ -1811,9 +1929,13 @@ export function reliabilityExplanation(
   const medium = r.caveats.filter((c) => c.severity === "medium").length;
   const info = r.caveats.length - high - medium;
   if (hasChecks && r.checks) {
-    const skipped = r.checks.filter((c) => c.status === "not_evaluated").length;
+    // v1.16: kapsam dışı (finansal sektör / özkaynak ≤ 0) kontrol veri eksikliği sayılmaz (sunucu ile aynı).
+    const { lackOfData: skipped, outOfScope } = countNotEvaluated(r.checks);
     parts.push(
-      `Defined warning checks: ${r.caveats.length} of ${r.checks.length} checks triggered (high ${high}, medium ${medium}, info ${info}); ${skipped} check${skipped === 1 ? "" : "s"} could not be evaluated for lack of data.`,
+      `Defined warning checks: ${r.caveats.length} of ${r.checks.length} checks triggered (high ${high}, medium ${medium}, info ${info}); ${skipped} check${skipped === 1 ? "" : "s"} could not be evaluated for lack of data` +
+        (outOfScope
+          ? `; ${outOfScope} check${outOfScope === 1 ? " was" : "s were"} not applied because ${outOfScope === 1 ? "it is" : "they are"} out of scope (financial sector or zero / negative equity).`
+          : "."),
     );
     parts.push("Not investment advice.");
   } else {
@@ -1870,6 +1992,11 @@ const CHECK_DEF: Record<string, { tr: string; en: string }> = {
   near_band_edge: {
     tr: "Toplam skor bir bant sınırına 2,5 puandan yakın",
     en: "Total score within 2.5 points of a band edge",
+  },
+  // v1.16 (ön kayıt §4): bilgi uyarısı; güvenilirlik seviyesine katılmaz.
+  capital_return_low_equity: {
+    tr: "Düşük özkaynak hissedar dağıtımından mı?",
+    en: "Is low equity due to shareholder payouts?",
   },
 };
 
