@@ -438,14 +438,114 @@ def clean_citations(answer: str, n_sources: int) -> tuple[str, set[int]]:
 
 
 # K4: atıfsız cümle yalnızca bağlaç / başlık / zorunlu uyarı olabilir; içerik iddiası atıfsız
-# olamaz (NFR-06).
-_ALLOWED_UNCITED = re.compile(
-    r"yat[ıi]r[ıi]m\s+tavsiye\w*\s+(?:ver|değil|degil|niteli|sunmaz|olarak)|"
-    r"\binvestment\s+advice\b|bulunamad|\bnot\s+(?:found|available)\b|"
-    r"\bcould\s+not\s+(?:find|locate)\b|\bdo(?:es)?\s+not\s+(?:contain|include|mention)\b",
-    re.I)
+# olamaz (NFR-06). İzin listesi iki dalın birleşimidir (eşleştirdiği küme v1.13 ile birebir
+# aynı): tavsiye reddi dalları ve yokluk dalları. v1.15 değişmez kuralı: yokluk dallarına uyan
+# her atıfsız cümle `has_absence_claim` ile işaretlenir.
+_UNCITED_ADVICE = (r"yat[ıi]r[ıi]m\s+tavsiye\w*\s+(?:ver|değil|degil|niteli|sunmaz|olarak)|"
+                   r"\binvestment\s+advice\b")
+_UNCITED_ABSENCE = (r"bulunamad|\bnot\s+(?:found|available)\b|"
+                    r"\bcould\s+not\s+(?:find|locate)\b|\bdo(?:es)?\s+not\s+(?:contain|include|mention)\b")
+_ALLOWED_UNCITED = re.compile(_UNCITED_ADVICE + "|" + _UNCITED_ABSENCE, re.I)
+_UNCITED_ABSENCE_RE = re.compile(_UNCITED_ABSENCE, re.I)
 CONNECTIVE_MAX_WORDS = 3
 HEADING_MAX_WORDS = 8
+
+# v1.15 (FR-10, NFR-07): `found=true` LLM cevabında modelin kendi sözleriyle yazdığı yokluk
+# iddiası ("… bilgi bulunamadı", "The filing does not mention …"). Cevap metni değiştirilmez;
+# yalnızca `absence_claim` işaretlenir ve arayüz kapsam notu gösterir. Ölçüt bilerek yanlış
+# pozitife eğilimlidir (fazladan not zararsız, kaçırmak "raporda yok" yanılgısı bırakır); ama
+# olumsuzluk eki / "not" / "no" taşımayan cümleler ("açıkladı", "disclosed", "not only … but
+# also") eşleşmez. Türkçe kalıplar olumsuzluk ekiyle (-me/-ma, -eme/-ama) bağlanır; olumlu
+# biçimler ("bulunmaktadır", "yer almaktadır", "açıklamadır") dışarıda kalır.
+# Olumsuzluk ekinden sonra: -mIyor, -mAktA, -mIş, -DI(k/ğ), geniş zaman olumsuzu -z (-mez/-maz).
+_TR_NEG = r"(?:[ıiuü]yor|m[ae]kt[ae]|m[ae]k\w*|m[ıiuü]ş|d[ıiuü]\b|d[ıiuü][kğ]|z\b)"
+# EN olumsuzluk ile fiil arasına girebilen zarflar: kapalı liste. Açık `\w+ly` hem "not only /
+# merely … but", "Not surprisingly" gibi olumsuzluk taşımayan kalıpları yakalıyordu hem de
+# uzun kelimede ikinci dereceden geri izleme yapıyordu (SEC-08).
+_EN_ADV = (r"(?:(?:explicitly|specifically|directly|expressly|separately|publicly|clearly|fully|"
+           r"formally|individually|currently|previously|otherwise|ever|yet|further)\s+)?")
+# Olgusal SEC ifadeleri yokluk iddiası değildir: "not found to be material", "not provided for",
+# "not covered by insurance", "not described as significant", "not specified in the agreement".
+_EN_FACTUAL = (r"(?!\s+(?:to\s+be\b|for\b|by\b|as\b|in\s+(?:the|this|that|such|any)\s+"
+               r"(?:agreement|contract|plan|indenture|segment|calculation|determination|"
+               r"computation|measure)\w*))")
+_EN_LIST = r"(?:the|these|those|its|any|our)\s+(?:\w+\s+){0,2}"  # sınırlı: en çok iki ara kelime
+_ABSENCE_CLAIM = re.compile(
+    # TR: bulunamadı / bulunamıyor / bulunamamaktadır / bulunmamaktadır / bulunmuyor / bulunmaz /
+    # bulunmamakla birlikte ("bulunabilir", "bulunmaktadır", "bulunması" olumlu)
+    r"\bbulun(?:ama(?:d[ıi]|m[ıi]ş|mak|z)|am[ıi]yor|ma(?:mak|m[ıi]ş|d[ıi]|mas[ıi]|z)|muyor)|"
+    # yer almıyor / yer almamaktadır / yer almamış / yer almadı / yer almaz
+    r"\byer\s+al(?:m[ıi]yor|ma(?:mak|m[ıi]ş|d[ıi]|z))|"
+    # verilmiyor / verilmemektedir / verilmemiş (yer / bilgi / yanıt verilmemiş)
+    r"\bverilm(?:iyor|e" + _TR_NEG + r")|"
+    # bahsedilmiyor / bahsedilmemiş / bahsedilmemektedir; bahsetmiyor; söz edilmiyor
+    r"\bbahsedilm(?:iyor|e" + _TR_NEG + r")|\bbahsetm(?:iyor|e" + _TR_NEG + r")|"
+    r"\bsöz\s+edilm(?:iyor|e" + _TR_NEG + r")|"
+    # geçmiyor / geçmemektedir ("bahsi geçmiyor", "bir şey geçmiyor"; "geçmektedir" olumlu)
+    r"\bge[çc]m(?:iyor|e" + _TR_NEG + r")|"
+    # değinilmiyor / değinilmemiş; değinmiyor
+    r"\bde[ğg]inilm(?:iyor|e" + _TR_NEG + r")|\bde[ğg]inm(?:iyor|e" + _TR_NEG + r")|"
+    # belirtilmiyor / belirtilmemiş / belirtilmez; belirtmiyor
+    r"\bbelirtilm(?:iyor|e" + _TR_NEG + r")|\bbelirtm(?:iyor|e" + _TR_NEG + r")|"
+    # açıklanmıyor / açıklanmamış / açıklanmaz; açıklamıyor / açıklamamaktadır ("açıklamadır")
+    r"\ba[çc][ıi]klanm(?:[ıi]yor|a" + _TR_NEG + r")|"
+    r"\ba[çc][ıi]klam(?:[ıi]yor|a(?:mak|m[ıi]ş|d[ıi]\b|d[ıi][kğ]|z\b))|"
+    # açıklama / atıf yapılmamıştır
+    r"\b(?:a[çc][ıi]klama|at[ıi]f|bilgilendirme|de[ğg]erlendirme|yorum)\w*\s+"
+    r"yap[ıi]lm(?:[ıi]yor|a" + _TR_NEG + r")|"
+    # içermiyor / içermemektedir / içermez; kapsamıyor / kapsamamaktadır / kapsamaz
+    r"\bi[çc]erm(?:iyor|e" + _TR_NEG + r")|"
+    r"\bkapsa(?:m[ıi]yor|ma(?:mak|m[ıi]ş|d[ıi]\b|d[ıi][kğ]|z\b))|"
+    # rastlanmadı / rastlanamadı / rastlanmıyor; ulaşılamadı; tespit edilemedi
+    r"\brastlan(?:ama|ma)(?:d[ıi]|m[ıi]ş|mak)|\brastlan(?:am|m)[ıi]yor|"
+    r"\bula[şs][ıi]l(?:ama|ma)(?:d[ıi]|m[ıi]ş|mak|z)|\bula[şs][ıi]l(?:am|m)[ıi]yor|"
+    r"\btespit\s+edil(?:eme|me)(?:d[ıi]|m[ıi]ş|mek|z)|"
+    # sunulmamış / sunulmuyor; bilgi yok / veri yok; mevcut değil(dir); -mış değildir
+    r"\bsunulm(?:uyor|a" + _TR_NEG + r")|"
+    r"\b(?:bilgi|veri|ayr[ıi]nt[ıi]|detay)\w*\s+yok|"
+    r"\bmevcut\s+de[ğg]il|\b\w+m[ıiuü]ş\s+de[ğg]il|"
+    # EN: not / n't (be|been) (explicitly) found / mentioned / disclosed / ... (isn't, wasn't,
+    # aren't, weren't, haven't been, can't be, cannot be); olgusal ifadeler hariç
+    r"(?:\b(?:can)?not\s+|n['’]t\s+)(?:be\s+|been\s+)?" + _EN_ADV +
+    r"(?:found|mentioned|disclosed|discussed|addressed|specified|provided|stated|described|"
+    r"covered|referenced|included|given|available)\b" + _EN_FACTUAL + "|"
+    # does not / do not / did not (appear / seem to) + fiil
+    r"\b(?:does|do|did)(?:\s+not|n['’]t)\s+(?:(?:appear|seem)\s+to\s+)?" + _EN_ADV +
+    r"(?:mention|contain|include|disclose|discuss|address|provide|specify|say|state|describe|"
+    r"reference|cover|give)\b|"
+    # no (specific) information / mention / disclosure / details / reference / indication
+    r"\bno\s+(?:(?:specific|explicit|further|additional|detailed|direct|relevant|other)\s+)?"
+    r"(?:information|mention|disclosure|details?|discussion|reference|indication)\b|"
+    # no data on … / no figures are given ("no data breach" olgusal: edat / fiil şartı)
+    r"\bno\s+(?:(?:specific|further|additional|detailed|relevant)\s+)?(?:data|figures?|numbers?)\s+"
+    r"(?:on|about|regarding|for|in|is|are|was|were)\b|"
+    # None of the passages mention …; Neither passage mentions …; Nothing in the sources …
+    r"\bnone\s+of\s+" + _EN_LIST +
+    r"(?:mention|discuss|address|disclose|refer|contain|specif|provid|includ|say|cover)\w*|"
+    r"\bneither\s+(?:of\s+)?(?:\w+\s+){0,2}"
+    r"(?:mention|discuss|address|disclose|refer|contain|specif|provid|includ|say|cover)\w*|"
+    r"\bnothing\s+in\s+" + _EN_LIST +
+    r"(?:mention|address|discuss|disclose|refer|indicat|say|suggest|specif)\w*|"
+    r"\b(?:is|are|was|were|remains?)\s+silent\b|"
+    r"\b(?:could|can)\s*(?:not|n['’]t)\s+(?:find|locate|identify)\b|\bunable\s+to\s+(?:find|locate)\b",
+    re.I)
+
+
+def has_absence_claim(text: str) -> bool:
+    """v1.15: metnin en az bir cümlesi yokluk iddiası kalıbına (`_ABSENCE_CLAIM`) uyuyor mu.
+
+    Cümleler `filter_answer` ile aynı bölücüyle ayrılır; atıflar kalıbı bozmasın diye silinir.
+    Değişmez kural: atıfsız cümle izin listesinin yokluk dallarına (`_UNCITED_ABSENCE`) uyuyorsa
+    -- yani filtre onu yokluk iddiası olduğu için gösteriyorsa -- her zaman işaretlenir; olgusal
+    ifade istisnaları (`_EN_FACTUAL`) yalnızca atıflı cümlelerde uygulanır."""
+    for line in str(text or "").split("\n"):
+        for sentence in _split_answer(line.strip()):
+            bare = " ".join(re.sub(r"\[\d+\]", " ", sentence).split())
+            if _ABSENCE_CLAIM.search(bare):
+                return True
+            if not _VALID_CITATION.search(sentence) and _UNCITED_ABSENCE_RE.search(bare):
+                return True
+    return False
 
 
 def _uncited_allowed(sentence: str) -> bool:
@@ -934,6 +1034,9 @@ def searched_scope(chunks: Sequence[dict], top_k: int) -> dict:
 def _response(answer: str, found: bool, sources: list[dict], mode: str, model, t0: float,
               advice: bool = False, warning: str | None = None,
               searched: dict | None = None) -> dict:
+    # v1.15: yalnızca LLM'in (filtre sonrası) gösterilen kısmı değerlendirilir; tavsiye reddi
+    # cümlesi henüz eklenmedi. `extractive` alıntıları ve `not_found` cümlesi sayılmaz.
+    absence = bool(found and mode == "llm" and has_absence_claim(answer))
     if advice:
         # R3: bilgi bulunamadıysa "aşağıda özetlenmiştir" diyen ret cümlesi kullanılmaz.
         if mode == "not_found":
@@ -951,6 +1054,8 @@ def _response(answer: str, found: bool, sources: list[dict], mode: str, model, t
         "advice_refused": advice,
         # v1.13: her modda var; verilmezse boş kapsam.
         "searched": searched if searched is not None else searched_scope([], 0),
+        # v1.15: her modda var; cevapta kapsamı aranan pasajlarla sınırlı yokluk iddiası.
+        "absence_claim": absence,
     }
     if warning:
         out["warning"] = warning
